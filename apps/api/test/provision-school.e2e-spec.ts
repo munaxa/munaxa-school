@@ -3,8 +3,9 @@
  * nothing, an applied run creates the school, its roles and a Munaxa-only administrator, and a
  * second run changes nothing.
  */
+import { generateKeyPairSync } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
-import { provisionSchool, readInput } from '../src/ops/provision-school';
+import { inviteAdministrator, provisionSchool, readInput } from '../src/ops/provision-school';
 import { withPlatform } from '../src/prisma/tenant.helpers';
 
 const prisma = new PrismaClient();
@@ -84,5 +85,90 @@ describe('provision-school', () => {
       'school "provision-e2e" exists (ACTIVE), left as it is',
       'administrator principal@provision-e2e.example exists, left as it is',
     ]);
+  });
+
+  it("forgets the administrator's previous Munaxa account only when asked (ADMIN_RECONNECT)", async () => {
+    const tenant = await withPlatform(prisma, (tx) =>
+      tx.tenant.findUniqueOrThrow({ where: { slug: SLUG } }),
+    );
+    await withPlatform(prisma, (tx) =>
+      tx.user.updateMany({
+        where: { tenantId: tenant.id, email: input.adminEmail },
+        data: { identitySubject: 'old-organisation-subject' },
+      }),
+    );
+    const plain = await provisionSchool(prisma, input, true);
+    expect(plain.at(-1)).toMatch(/exists, left as it is/);
+
+    const reconnect = { ...input, reconnectAdmin: true };
+    const dry = await provisionSchool(prisma, reconnect, false);
+    expect(dry.at(-1)).toMatch(/forget its previous Munaxa account/);
+    const stillLinked = await withPlatform(prisma, (tx) =>
+      tx.user.findFirstOrThrow({ where: { tenantId: tenant.id, email: input.adminEmail } }),
+    );
+    expect(stillLinked.identitySubject).toBe('old-organisation-subject');
+
+    await provisionSchool(prisma, reconnect, true);
+    const admin = await withPlatform(prisma, (tx) =>
+      tx.user.findFirstOrThrow({ where: { tenantId: tenant.id, email: input.adminEmail } }),
+    );
+    expect(admin.identitySubject).toBeNull();
+    expect(admin.status).toBe('ACTIVE');
+    const audit = await withPlatform(prisma, (tx) =>
+      tx.auditLog.count({ where: { tenantId: tenant.id, action: 'auth.identity.unlinked' } }),
+    );
+    expect(audit).toBe(1);
+  });
+
+  it("invites the administrator through Identity with the school's client (INVITE_ADMIN)", async () => {
+    const env = {
+      IDENTITY_SIGN_IN: 'enabled',
+      IDENTITY_ISSUER: 'https://id.test.munaxa.com',
+      IDENTITY_SIGN_IN_CLIENTS: `${SLUG}|school-${SLUG}|test-school`,
+      IDENTITY_SIGN_IN_CLIENT_SECRETS: `school-${SLUG}=${'s'.repeat(43)}`,
+      IDENTITY_PUBLIC_KEYS: JSON.stringify([
+        {
+          kid: 'k1',
+          publicKey: generateKeyPairSync('ec', { namedCurve: 'P-256' })
+            .publicKey.export({ type: 'spki', format: 'pem' })
+            .toString(),
+        },
+      ]),
+    };
+    const calls: { url: string; authorization: string; body: string }[] = [];
+    const realFetch = global.fetch;
+    global.fetch = jest.fn((url: string | URL, init?: RequestInit) => {
+      const headers = (init?.headers ?? {}) as Record<string, string>;
+      calls.push({
+        url: String(url),
+        authorization: headers.authorization ?? '',
+        body: typeof init?.body === 'string' ? init.body : '',
+      });
+      return Promise.resolve({
+        ok: true,
+        status: 201,
+        json: () => Promise.resolve({ result: 'invited', sub: 's' }),
+      } as Response);
+    }) as typeof fetch;
+    try {
+      const invited = { ...input, inviteAdmin: true };
+      expect(await inviteAdministrator(invited, false, env)).toBe(
+        'invite the administrator to Munaxa',
+      );
+      expect(calls).toHaveLength(0);
+      expect(await inviteAdministrator(invited, true, env)).toBe(
+        'Munaxa invitation for the administrator: invited',
+      );
+      expect(calls).toEqual([
+        {
+          url: 'https://id.test.munaxa.com/api/auth/oidc/accounts',
+          authorization: `Basic ${Buffer.from(`school-${SLUG}:${'s'.repeat(43)}`).toString('base64')}`,
+          body: JSON.stringify({ email: 'principal@provision-e2e.example' }),
+        },
+      ]);
+      expect(await inviteAdministrator(invited, true, {})).toMatch(/does not sign in with Munaxa/);
+    } finally {
+      global.fetch = realFetch;
+    }
   });
 });
