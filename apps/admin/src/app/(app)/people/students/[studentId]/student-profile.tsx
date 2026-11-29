@@ -8,6 +8,7 @@ import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import { Badge, Button, Card, Spinner, Tabs, TabsList, TabsTrigger, useToast } from '@munaxa/ui';
 import { useConfirm } from '@/components/confirm';
+import { AppAccessButton } from '@/components/app-access';
 import { fullNameAr, fullNameEn, studentsApi, type Student } from '@/lib/people';
 import { StudentEditor } from '../student-editor';
 import { PlaceholderTab } from './tabs/placeholder-tab';
@@ -103,7 +104,7 @@ export function StudentProfile() {
       // Template-literal path isn't statically a typed Route; cast as elsewhere in the app.
       // Required for `next build` (typedRoutes); local type-aware lint lacks .next/types and
       // sees it as redundant — disable that rule here.
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+
       router.push(`${pathname}?${qs.toString()}` as never);
     },
     [router, pathname, searchParams],
@@ -211,7 +212,12 @@ export function StudentProfile() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <AppAccessButton
+              kind="students"
+              recordId={student.id}
+              hasAccess={Boolean(student.userId)}
+            />
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               {t('people.edit')}
             </Button>

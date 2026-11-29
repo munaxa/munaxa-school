@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { staffPasswordSignIn, type StaffPasswordSignIn } from '../services/staff-password-sign-in';
 import { handoffKey } from './identity-app-handoff';
 import {
+  accountsEndpoint,
   beginSignIn,
   parseIdentityClients,
   parseIdentityKeys,
@@ -18,6 +19,24 @@ import {
 export type IdentityCompletion =
   | { readonly ok: true; readonly claims: IdentityClaims; readonly school: string }
   | { readonly ok: false; readonly reason: string };
+
+/**
+ * What Identity did when School asked it to invite a staff member (POST /api/auth/oidc/accounts).
+ * `invited`/`reinvited`: an email with a "choose your password" link went out. `exists`: they
+ * already have a Munaxa account. `company-sign-in`: they sign in with Microsoft or Google.
+ * `disabled`: their Munaxa account is disabled. `unavailable`: not sent (Identity unreachable,
+ * invitations off there, or the email did not leave); the admin can send it again later.
+ */
+export type StaffInvitation =
+  'invited' | 'reinvited' | 'exists' | 'company-sign-in' | 'disabled' | 'refused' | 'unavailable';
+
+const INVITATION_RESULTS = new Set<string>([
+  'invited',
+  'reinvited',
+  'exists',
+  'company-sign-in',
+  'disabled',
+]);
 
 /** How long the token endpoint may take before the sign-in fails closed. */
 const TOKEN_TIMEOUT_MS = 10_000;
@@ -142,6 +161,44 @@ export class IdentitySignInService {
       return { ok: false, reason: checked.reason };
     }
     return { ok: true, claims: checked.claims, school: client.school };
+  }
+
+  /**
+   * Ask Identity to create (or re-invite) this school's staff member, with the school's own client
+   * credentials: Identity creates accounts only in the organisation the client is bound to. Never
+   * throws; the address is never logged.
+   */
+  async inviteStaff(school: string, email: string): Promise<StaffInvitation> {
+    const client = this.clientFor(school);
+    if (client === undefined) return 'unavailable';
+    try {
+      const response = await fetch(accountsEndpoint(this.issuer), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          authorization: `Basic ${Buffer.from(
+            `${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.secret)}`,
+          ).toString('base64')}`,
+        },
+        body: JSON.stringify({ email }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        result?: unknown;
+        error?: unknown;
+      };
+      if (response.ok && typeof body.result === 'string' && INVITATION_RESULTS.has(body.result)) {
+        return body.result as StaffInvitation;
+      }
+      const error = typeof body.error === 'string' ? body.error.slice(0, 64) : 'unknown';
+      this.logger.warn(`Identity account invitation refused: ${response.status} ${error}`);
+      return response.status === 400 || response.status === 409 ? 'refused' : 'unavailable';
+    } catch (error) {
+      this.logger.warn(`Identity accounts endpoint unreachable: ${(error as Error).name}`);
+      return 'unavailable';
+    }
   }
 
   private clientFor(school: string): IdentityClient | undefined {

@@ -17,7 +17,7 @@ import { RbacService } from './rbac.service';
 import { MailService } from '../../mail/mail.service';
 import { SubscriptionService } from '../../subscription/subscription.service';
 import type { AuthenticatedUser, TokenPair } from '../auth.types';
-import { staffPasswordSignIn } from './staff-password-sign-in';
+import { staffPasswordSignIn, usesSchoolPassword } from './staff-password-sign-in';
 import type {
   LoginDto,
   SessionExchangeDto,
@@ -41,7 +41,6 @@ const PRIVILEGED_SCHOOL_ROLES = new Set<string>([
 ]);
 
 /** Roles that keep signing in with a School password (the parent and student apps). */
-const PASSWORD_ROLES = new Set<string>(['Parent', 'Student']);
 
 const isPrivileged = (roles: readonly string[]): boolean =>
   roles.some((r) => isPlatformRole(r) || PRIVILEGED_SCHOOL_ROLES.has(r));
@@ -92,7 +91,7 @@ export class AuthService {
     const mode = staffPasswordSignIn(this.config.get<string>('STAFF_PASSWORD_SIGN_IN'));
     if (mode === 'enabled') return { allowed: true, emergency: false };
     const { roles } = await this.rbac.loadUserAuthz(tx, user.id);
-    if (roles.length > 0 && roles.every((r) => PASSWORD_ROLES.has(r))) {
+    if (usesSchoolPassword(roles)) {
       return { allowed: true, emergency: false };
     }
     if (mode === 'emergency' && roles.some((r) => isPlatformRole(r) || r === 'SchoolAdmin')) {
@@ -302,6 +301,35 @@ export class AuthService {
       if (blocked) {
         await this.audit(tx, user.tenantId, user.id, 'auth.login.blocked', { blocked }, meta);
         return { kind: 'blocked' as const, message: blocked };
+      }
+      // A temporary School password this person never changed is discarded once they sign in with
+      // Munaxa: their password lives at Identity now, so School must not send them to its own
+      // change-password page, and the temporary one must not stay usable either. An invited
+      // account becomes active on its first Munaxa sign-in.
+      if (user.mustChangePassword) {
+        user = await tx.user.update({
+          where: { id: user.id },
+          data: {
+            mustChangePassword: false,
+            passwordHash: null,
+            passwordResetIssuedAt: null,
+            passwordResetExpiresAt: null,
+          },
+        });
+        await this.audit(
+          tx,
+          user.tenantId,
+          user.id,
+          'auth.identity.temporary_password_discarded',
+          {},
+          meta,
+        );
+      }
+      if (user.status === UserStatus.INVITED) {
+        user = await tx.user.update({
+          where: { id: user.id },
+          data: { status: UserStatus.ACTIVE },
+        });
       }
       const principal = await this.buildPrincipal(tx, user);
       // Every sign-in, not only the first: roles change after linking (review R-2).

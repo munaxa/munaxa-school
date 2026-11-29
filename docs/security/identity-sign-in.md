@@ -115,17 +115,39 @@ client has no secret, or when a client secret equals another secret School holds
 2. The same secret goes into School's secret bundle as `IDENTITY_SIGN_IN_CLIENT_SECRETS`.
 3. Add `<slug>|school-<slug>|<identity organisation>` to `IDENTITY_SIGN_IN_CLIENTS` and switch
    `IDENTITY_SIGN_IN=enabled`.
-4. Make sure each person who should sign in this way has a School user with the same email as
-   their Identity account, and that the address is checked in Identity (company sign-in, or
-   `operator-cli account-email-verified`). Administrators turn on two-step verification in
-   Identity.
+4. Turn on invitations in Identity (`IDENTITY_OIDC_ACCOUNT_INVITES=enabled`, which needs its
+   password recovery and email delivery). Then the school adds its own staff: on **Users** (New
+   user) or on an employee's page (**Give app access**), School creates the School user without a
+   School password and asks Identity, with the school's client credentials, to invite the person.
+   Identity creates the account in the school's organisation only and emails a link to choose a
+   password; using it checks the address. Someone who already has a Munaxa account, or whose
+   domain uses company sign-in, gets no email and simply signs in. **Send Munaxa invitation
+   again** on the user re-sends it. Without invitations, an operator creates the account as
+   before (`operator-cli`). Administrators turn on two-step verification in Identity.
+
+## App access (connecting accounts to people)
+
+The parent app, the student app, the teacher app and staff self-service find a person by the
+School account connected to their record (`Parent`, `Student`, `Teacher`, `Employee` `userId`).
+**Give app access** on a parent (Parents list), a student or an employee page finds the School
+user with that email (any letter case) or creates one, and connects it:
+
+- parents and students get a temporary School password, shown once to the admin and emailed;
+- staff are invited through Munaxa as above (role: Teacher when the employee teaches, otherwise
+  the role the admin picks), and the employee's teacher record is connected too.
+
+A user created on **Users** is connected automatically to the one parent record (Parent role) or
+employee record (staff roles) with the same email, when exactly one such record is not yet
+connected. A record or an account already connected is never moved. All routes need
+`user:manage` (`POST /api/v1/users/app-access/{parents|students|employees}/:id`).
 
 ## Known limits
 - `GET /api/v1/auth/identity/start` answers differently for a school code that is configured and
   one that is not. School codes are not secret (people type them on the sign-in page), and the
   route is rate limited; accepted.
 
-- A School user whose `mustChangePassword` is set is still sent to the change-password page after
-  signing in through Identity, as after any sign-in.
+- A temporary School password that was never changed is discarded at the person's first sign-in
+  through Identity (audit `auth.identity.temporary_password_discarded`), so they are not sent to
+  School's change-password page; an invited user becomes active then.
 - Removing a person in Identity stops new sign-ins at once; an existing School session lasts until
   its refresh token expires or the person signs out (School sessions are School's own).

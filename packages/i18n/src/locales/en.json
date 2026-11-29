@@ -877,7 +877,9 @@
     "firstNameAr": "First name (Arabic)",
     "lastNameAr": "Last name (Arabic)",
     "neverLoggedIn": "never logged in",
-    "lastLogin": "last login"
+    "lastLogin": "last login",
+    "resendInvitation": "Send Munaxa invitation again",
+    "awaitingMunaxa": "Invited to Munaxa, has not signed in yet"
   },
   "academics": {
     "homework": "Homework",
@@ -2062,5 +2064,29 @@
     "absenceRate": "Absence rate",
     "latenessRate": "Lateness rate",
     "activeLocksHint": "Active locks:"
+  },
+  "appAccess": {
+    "give": "Give app access",
+    "hasAccess": "Has app access",
+    "linked": "App access connected to the existing account",
+    "failed": "Could not give app access",
+    "doneTitle": "App access given",
+    "role": "Role at the school",
+    "roleTeacherDefault": "Teacher (for teaching staff)",
+    "munaxaFor": "Munaxa sign-in for",
+    "explain": {
+      "parents": "The parent signs in to the parent app with this email and sees their children. They get a temporary password by email, shown here once.",
+      "students": "The student signs in to the student app with this email. They get a temporary password, shown here once.",
+      "employees": "Staff sign in with Munaxa. They get an email with a link to choose their password, then sign in to the teacher app or the school portal with this email."
+    },
+    "invitation": {
+      "invited": "Invitation sent: they get an email with a link to choose their password, valid for 3 days.",
+      "reinvited": "Invitation sent again. The earlier link no longer works.",
+      "exists": "They already have a Munaxa account: they sign in with it, nothing was sent.",
+      "company-sign-in": "They sign in with their Microsoft or Google work account: nothing was sent.",
+      "disabled": "Their Munaxa account is disabled. Ask Munaxa support to enable it.",
+      "refused": "Munaxa did not accept this email address. Check it and try again.",
+      "unavailable": "The invitation could not be sent right now. Open the account under Users and send it again later."
+    }
   }
 }

@@ -6,7 +6,10 @@ import { TenantConnectionManager } from '../prisma/tenant-connection.service';
 import type { TxClient } from '../prisma/tenant.helpers';
 import { PasswordService } from '../auth/services/password.service';
 import { RbacService } from '../auth/services/rbac.service';
+import { IdentitySignInService } from '../auth/identity-sign-in/identity-sign-in.service';
+import { usesSchoolPassword } from '../auth/services/staff-password-sign-in';
 import type { CreateUserDto, SetUserRolesDto, UpdateUserDto } from './users.dto';
+import { linkUserToRecords } from './app-access.links';
 
 export interface UserSummary {
   id: string;
@@ -21,7 +24,18 @@ export interface UserSummary {
   mustChangePassword: boolean;
   lastLoginAt: string | null;
   roles: Array<{ id: string; key: string; nameEn: string | null }>;
+  /** Signed in with Munaxa at least once (School knows their Munaxa account). */
+  munaxaLinked: boolean;
 }
+
+/**
+ * How a newly created account signs in. `school-password`: a one-time temporary password, shown
+ * to the admin once and emailed. `munaxa`: staff of a school that signs in with Munaxa get no
+ * School password at all; the caller asks Identity to invite them (`school` is the slug to ask as).
+ */
+export type NewAccountSignIn =
+  | { readonly kind: 'school-password'; readonly temporaryPassword: string }
+  | { readonly kind: 'munaxa'; readonly school: string };
 
 /** Tenant-scoped staff/user administration (RLS-enforced). */
 @Injectable()
@@ -31,6 +45,7 @@ export class UsersRepository extends TenantRepository {
     connections: TenantConnectionManager,
     private readonly passwords: PasswordService,
     private readonly rbac: RbacService,
+    private readonly identity: IdentitySignInService,
   ) {
     super(prisma, connections);
   }
@@ -48,43 +63,102 @@ export class UsersRepository extends TenantRepository {
     });
   }
 
-  /** Provision a new account with a one-time temporary password (returned to the admin once). */
-  create(dto: CreateUserDto): Promise<{ user: UserSummary; temporaryPassword: string }> {
+  /**
+   * Provision a new account. Parents and students (and every account in a school that does not sign
+   * in with Munaxa) get a one-time temporary password, returned to the admin once. Staff of a school
+   * that signs in with Munaxa get no School password: the controller asks Identity to invite them.
+   * The account is linked to the parent or employee record with the same email, when there is
+   * exactly one such record not yet linked (C-1, School walkthrough 29 Nov 2026).
+   */
+  create(
+    dto: CreateUserDto,
+  ): Promise<{ user: UserSummary; signIn: NewAccountSignIn; linked: string[] }> {
     return this.run(async (tx, tenantId) => {
-      const existing = await tx.user.findFirst({
-        where: { tenantId, email: dto.email },
-        select: { id: true },
-      });
-      if (existing) throw new BadRequestException('A user with this email already exists');
+      const email = dto.email.trim().toLowerCase();
+      await this.assertEmailFree(tx, tenantId, email);
 
       const username = normalizeUsername(dto.username);
       if (username) await this.assertUsernameFree(tx, tenantId, username);
 
-      const temporaryPassword = this.passwords.generateTemporary();
-      const passwordHash = await this.passwords.hash(temporaryPassword);
+      const roleKeys = (
+        await tx.role.findMany({
+          where: { tenantId, id: { in: dto.roleIds } },
+          select: { key: true },
+        })
+      ).map((role) => role.key);
+      const signIn = await this.newAccountSignIn(tx, tenantId, roleKeys);
+      const passwordHash =
+        signIn.kind === 'school-password'
+          ? await this.passwords.hash(signIn.temporaryPassword)
+          : null;
       const created = await tx.user.create({
         data: {
           tenantId,
-          email: dto.email,
+          email,
           username,
           firstNameEn: dto.firstNameEn ?? null,
           lastNameEn: dto.lastNameEn ?? null,
           firstNameAr: dto.firstNameAr ?? null,
           lastNameAr: dto.lastNameAr ?? null,
           phone: dto.phone ?? null,
-          status: UserStatus.ACTIVE,
+          status: signIn.kind === 'munaxa' ? UserStatus.INVITED : UserStatus.ACTIVE,
           passwordHash,
-          mustChangePassword: true,
+          mustChangePassword: signIn.kind === 'school-password',
         },
       });
       await this.rbac.setUserRoles(tx, tenantId, created.id, dto.roleIds);
+      const linked = await linkUserToRecords(tx, tenantId, created.id, email, roleKeys);
       await this.writeAudit(tx, tenantId, {
         action: 'user.create',
         entityType: 'User',
         entityId: created.id,
-        metadata: { email: dto.email, roleIds: dto.roleIds },
+        metadata: { email, roleIds: dto.roleIds, signIn: signIn.kind, linked },
       });
-      return { user: await this.loadSummary(tx, tenantId, created.id), temporaryPassword };
+      return { user: await this.loadSummary(tx, tenantId, created.id), signIn, linked };
+    });
+  }
+
+  /** How an account with these roles, created now in this school, will sign in. */
+  async newAccountSignIn(
+    tx: TxClient,
+    tenantId: string,
+    roleKeys: readonly string[],
+  ): Promise<NewAccountSignIn> {
+    if (!usesSchoolPassword(roleKeys)) {
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { slug: true },
+      });
+      if (tenant && this.identity.offers(tenant.slug))
+        return { kind: 'munaxa', school: tenant.slug };
+    }
+    return { kind: 'school-password', temporaryPassword: this.passwords.generateTemporary() };
+  }
+
+  /**
+   * The school slug and email to re-send a staff member's Munaxa invitation for, or a 400 when this
+   * account does not sign in with Munaxa here.
+   */
+  invitationTarget(id: string): Promise<{ school: string; email: string }> {
+    return this.run(async (tx, tenantId) => {
+      const user = await tx.user.findFirstOrThrow({
+        where: { id, tenantId, deletedAt: null },
+        select: { email: true, userRoles: { select: { role: { select: { key: true } } } } },
+      });
+      const roleKeys = user.userRoles.map((ur) => ur.role.key);
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { slug: true },
+      });
+      if (usesSchoolPassword(roleKeys) || !tenant || !this.identity.offers(tenant.slug)) {
+        throw new BadRequestException('This account does not sign in with Munaxa at this school');
+      }
+      await this.writeAudit(tx, tenantId, {
+        action: 'user.munaxa_invitation.resend',
+        entityType: 'User',
+        entityId: id,
+      });
+      return { school: tenant.slug, email: user.email };
     });
   }
 
@@ -190,7 +264,7 @@ export class UsersRepository extends TenantRepository {
     const clash = await tx.user.findFirst({
       where: {
         tenantId,
-        email,
+        email: { equals: email.trim(), mode: 'insensitive' },
         ...(exceptUserId ? { id: { not: exceptUserId } } : {}),
       },
       select: { id: true },
@@ -238,6 +312,7 @@ export class UsersRepository extends TenantRepository {
     status: UserStatus;
     mustChangePassword: boolean;
     lastLoginAt: Date | null;
+    identitySubject: string | null;
     userRoles: Array<{ role: { id: string; key: string; nameEn: string | null } }>;
   }): UserSummary {
     return {
@@ -253,6 +328,7 @@ export class UsersRepository extends TenantRepository {
       mustChangePassword: u.mustChangePassword,
       lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
       roles: u.userRoles.map((ur) => ur.role),
+      munaxaLinked: u.identitySubject !== null,
     };
   }
 }

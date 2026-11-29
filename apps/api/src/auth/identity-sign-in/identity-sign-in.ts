@@ -163,6 +163,10 @@ export function beginSignIn(
 export const tokenEndpoint = (issuer: string): string =>
   `${issuer.replace(/\/+$/, '')}/api/auth/oidc/token`;
 
+/** Identity's account invitation endpoint (munaxa-identity `OidcAccountsService`). */
+export const accountsEndpoint = (issuer: string): string =>
+  `${issuer.replace(/\/+$/, '')}/api/auth/oidc/accounts`;
+
 /** An S256 PKCE challenge: base64url of a SHA-256 digest, 43 characters. */
 export const isAppChallenge = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);

@@ -1,10 +1,35 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
 import { MailService } from '../mail/mail.service';
-import { UsersRepository } from './users.repository';
-import { CreateUserDto, SetUserRolesDto, UpdateUserDto } from './users.dto';
+import {
+  IdentitySignInService,
+  type StaffInvitation,
+} from '../auth/identity-sign-in/identity-sign-in.service';
+import { AppAccessRepository, type AppAccessGrant } from './app-access.repository';
+import { UsersRepository, type NewAccountSignIn } from './users.repository';
+import { CreateUserDto, GrantAppAccessDto, SetUserRolesDto, UpdateUserDto } from './users.dto';
+
+/**
+ * How a new account was told how to sign in. `temporaryPassword` (shown to the admin once) for a
+ * School password; `munaxaInvitation` for staff invited through Munaxa Identity.
+ */
+interface SignInDelivery {
+  readonly temporaryPassword?: string;
+  readonly emailed?: boolean;
+  readonly munaxaInvitation?: StaffInvitation;
+}
 
 /**
  * Tenant staff/user administration: create accounts, set status, assign roles, reset passwords.
@@ -18,7 +43,9 @@ import { CreateUserDto, SetUserRolesDto, UpdateUserDto } from './users.dto';
 export class UsersController {
   constructor(
     private readonly repo: UsersRepository,
+    private readonly access: AppAccessRepository,
     private readonly mail: MailService,
+    private readonly identity: IdentitySignInService,
   ) {}
 
   @Get()
@@ -29,21 +56,81 @@ export class UsersController {
 
   @Post()
   @ApiOperation({
-    summary: 'Create a user; emails the temporary password when mail is configured',
+    summary:
+      'Create a user. Staff of a school that signs in with Munaxa are invited by email to Munaxa; ' +
+      'everyone else gets a temporary password (returned once, emailed when mail is configured).',
   })
   async create(@Body() dto: CreateUserDto) {
-    const result = await this.repo.create(dto);
-    // Best-effort, after the transaction committed; the admin still sees the password once.
+    const { user, signIn, linked } = await this.repo.create(dto);
     const name =
-      [result.user.firstNameEn, result.user.lastNameEn].filter(Boolean).join(' ').trim() ||
-      result.user.username ||
+      [user.firstNameEn, user.lastNameEn].filter(Boolean).join(' ').trim() ||
+      user.username ||
       undefined;
+    return { user, linked, ...(await this.deliver(signIn, user.email, name)) };
+  }
+
+  @Post(':id/munaxa-invitation')
+  @ApiOperation({ summary: 'Send a staff member their Munaxa sign-in invitation again' })
+  async resendInvitation(@Param('id', ParseUUIDPipe) id: string) {
+    const { school, email } = await this.repo.invitationTarget(id);
+    return { munaxaInvitation: await this.identity.inviteStaff(school, email) };
+  }
+
+  @Post('app-access/parents/:parentId')
+  @ApiOperation({
+    summary: 'Give a parent access to the parent app (find or create their account)',
+  })
+  async grantParent(
+    @Param('parentId', ParseUUIDPipe) parentId: string,
+    @Body() dto: GrantAppAccessDto,
+  ) {
+    return this.granted(await this.access.grantParent(parentId, dto.email));
+  }
+
+  @Post('app-access/students/:studentId')
+  @ApiOperation({ summary: 'Give a student access to the student app (email required)' })
+  async grantStudent(
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Body() dto: GrantAppAccessDto,
+  ) {
+    if (!dto.email) throw new BadRequestException('An email address is needed to give app access');
+    return this.granted(await this.access.grantStudent(studentId, dto.email));
+  }
+
+  @Post('app-access/employees/:employeeId')
+  @ApiOperation({
+    summary: 'Give a staff member access (teacher app, self-service, admin portal by role)',
+  })
+  async grantEmployee(
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    @Body() dto: GrantAppAccessDto,
+  ) {
+    return this.granted(await this.access.grantEmployee(employeeId, dto.email, dto.roleIds ?? []));
+  }
+
+  private async granted(grant: AppAccessGrant) {
+    const { signIn, ...rest } = grant;
+    return {
+      ...rest,
+      ...(signIn === undefined ? {} : await this.deliver(signIn, grant.email, grant.name)),
+    };
+  }
+
+  /** After the account committed: email the temporary password, or ask Identity to invite. */
+  private async deliver(
+    signIn: NewAccountSignIn,
+    email: string,
+    name: string | undefined,
+  ): Promise<SignInDelivery> {
+    if (signIn.kind === 'munaxa') {
+      return { munaxaInvitation: await this.identity.inviteStaff(signIn.school, email) };
+    }
     const { sent } = await this.mail.sendTemporaryPassword({
-      to: result.user.email,
+      to: email,
       userName: name,
-      temporaryPassword: result.temporaryPassword,
+      temporaryPassword: signIn.temporaryPassword,
     });
-    return { ...result, emailed: sent };
+    return { temporaryPassword: signIn.temporaryPassword, emailed: sent };
   }
 
   @Patch(':id')
