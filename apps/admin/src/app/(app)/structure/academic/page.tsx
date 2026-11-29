@@ -396,6 +396,7 @@ function Classrooms({ gradeId, rooms }: { gradeId: string; rooms: Classroom[] })
         <Input
           className="h-8 w-28"
           placeholder={t('structure.classroomPlaceholder')}
+          aria-label={t('structure.classroomPlaceholder')}
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           required
@@ -417,6 +418,7 @@ function Classrooms({ gradeId, rooms }: { gradeId: string; rooms: Classroom[] })
           className="h-8 w-24"
           type="number"
           placeholder={t('structure.capacity')}
+          aria-label={t('structure.capacity')}
           value={form.capacity}
           onChange={(e) => setForm({ ...form, capacity: e.target.value })}
         />

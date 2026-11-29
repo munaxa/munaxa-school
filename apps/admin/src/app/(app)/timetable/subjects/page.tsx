@@ -58,6 +58,20 @@ const PALETTE = [
   '#64748b',
 ];
 
+/** Spoken names for the swatches (walkthrough L-5: screen readers read the hex codes). */
+const COLOR_NAME: Record<string, string> = {
+  '#2563eb': 'subjects.colorNames.blue',
+  '#0ea5e9': 'subjects.colorNames.sky',
+  '#14b8a6': 'subjects.colorNames.teal',
+  '#22c55e': 'subjects.colorNames.green',
+  '#eab308': 'subjects.colorNames.yellow',
+  '#f97316': 'subjects.colorNames.orange',
+  '#ef4444': 'subjects.colorNames.red',
+  '#ec4899': 'subjects.colorNames.pink',
+  '#8b5cf6': 'subjects.colorNames.violet',
+  '#64748b': 'subjects.colorNames.slate',
+};
+
 /** Matches the Subject model's own default, so the picker and the database agree. */
 const DEFAULT_COLOR = '#64748b';
 /* eslint-enable no-restricted-syntax */
@@ -350,7 +364,8 @@ function SubjectsCatalogue() {
                   <button
                     key={c}
                     type="button"
-                    aria-label={c}
+                    aria-label={t(COLOR_NAME[c] ?? 'subjects.color')}
+                    title={t(COLOR_NAME[c] ?? 'subjects.color')}
                     aria-pressed={editing.form.colorHex.toLowerCase() === c}
                     onClick={() => setForm({ colorHex: c })}
                     className={

@@ -126,6 +126,7 @@ function CreateSchool({
       <Input
         className="flex-1"
         placeholder={t('structure.nameEnPlaceholder')}
+        aria-label={t('structure.nameEnPlaceholder')}
         value={nameEn}
         onChange={(e) => setNameEn(e.target.value)}
         required
@@ -133,6 +134,7 @@ function CreateSchool({
       <Input
         className="flex-1"
         placeholder="الاسم (AR)"
+        aria-label={t('roles.nameAr')}
         value={nameAr}
         onChange={(e) => setNameAr(e.target.value)}
         required
@@ -186,6 +188,7 @@ function Campuses({ school, onError }: { school: School; onError: (m: string) =>
           <Input
             className="flex-1"
             placeholder={t('structure.campusEnPlaceholder')}
+            aria-label={t('structure.campusEnPlaceholder')}
             value={nameEn}
             onChange={(e) => setNameEn(e.target.value)}
             required
@@ -193,6 +196,7 @@ function Campuses({ school, onError }: { school: School; onError: (m: string) =>
           <Input
             className="flex-1"
             placeholder="الحرم (AR)"
+            aria-label={t('roles.nameAr')}
             value={nameAr}
             onChange={(e) => setNameAr(e.target.value)}
             required

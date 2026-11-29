@@ -8,15 +8,14 @@ import { DEFAULT_LOCALE, directionForLocale, type Locale } from '@/lib/i18n';
 const LOCALE_KEY = 'munaxa.locale';
 
 /**
- * BCP-47 tag for the Platform date engine, keyed to Munaxa's market.
- *
- * The app's two languages are `en` and `ar`, but the date conventions that matter here — the week
- * starting on Saturday, the day-before-month field order — are Jordan's, and they are the same in
- * both languages. Pinning the region to `JO` is School owning its behaviour: it is the deliberate
- * reason a picker parses `3/4` as April and opens on a Saturday-first grid, rather than inheriting
- * whatever region the visitor's browser happens to report.
+ * BCP-47 tag for the Platform date engine, keyed to Munaxa's market: dates day before month, as
+ * Jordan writes them, in both languages, rather than whatever region the visitor's browser reports.
  */
-const DATE_LOCALE: Record<Locale, string> = { en: 'en-JO', ar: 'ar-JO' };
+// en-JO has no data of its own in ICU and falls back to US month-first dates (walkthrough M-1):
+// en-GB gives day-first dates, as Jordan writes them.
+const DATE_LOCALE: Record<Locale, string> = { en: 'en-GB', ar: 'ar-JO' };
+/** The Jordanian school week starts on Sunday (walkthrough L-9). */
+const WEEK_STARTS_ON = 0;
 
 interface I18nApi {
   locale: Locale;
@@ -80,7 +79,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         so a date reads the same way — and parses the same way — on every screen, in whichever
         language the user has chosen.
       */}
-      <LocaleProvider locale={DATE_LOCALE[locale]} direction={directionForLocale(locale)}>
+      <LocaleProvider
+        locale={DATE_LOCALE[locale]}
+        direction={directionForLocale(locale)}
+        weekStartsOn={WEEK_STARTS_ON}
+      >
         {children}
       </LocaleProvider>
     </I18nContext.Provider>

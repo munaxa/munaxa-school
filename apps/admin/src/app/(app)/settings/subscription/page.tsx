@@ -115,9 +115,9 @@ export default function SubscriptionSettingsPage() {
                 label={summary.isTrial ? 'Trial ends' : 'Renews'}
                 value={
                   summary.trialEndsAt
-                    ? new Date(summary.trialEndsAt).toLocaleDateString()
+                    ? new Date(summary.trialEndsAt).toLocaleDateString('en-GB')
                     : summary.currentPeriodEnd
-                      ? new Date(summary.currentPeriodEnd).toLocaleDateString()
+                      ? new Date(summary.currentPeriodEnd).toLocaleDateString('en-GB')
                       : '—'
                 }
               />
@@ -134,7 +134,7 @@ export default function SubscriptionSettingsPage() {
                     <div className="mb-1 flex justify-between text-sm">
                       <span>{LIMIT_LABEL[u.key] ?? u.key}</span>
                       <span className={u.exceeded ? 'text-destructive' : 'text-muted-foreground'}>
-                        {u.used.toLocaleString()} / {formatLimit(u.limit)}
+                        {u.used.toLocaleString('en-GB')} / {formatLimit(u.limit)}
                       </span>
                     </div>
                     {u.limit !== null ? <Progress value={pct} /> : null}

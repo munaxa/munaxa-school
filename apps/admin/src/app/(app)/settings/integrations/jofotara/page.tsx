@@ -525,7 +525,7 @@ export default function JoFotaraPage() {
                 </div>
                 {set.lastTestAt ? (
                   <p className="text-xs text-muted-foreground">
-                    Last test: {new Date(set.lastTestAt).toLocaleString()} —{' '}
+                    Last test: {new Date(set.lastTestAt).toLocaleString('en-GB')} —{' '}
                     <Badge tone={set.lastTestOk ? 'success' : 'danger'}>
                       {set.lastTestOk ? 'OK' : 'Failed'}
                     </Badge>

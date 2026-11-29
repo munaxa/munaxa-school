@@ -518,7 +518,7 @@ function StatCard({
               toneClass[tone],
             )}
           >
-            {value.toLocaleString()}
+            {value.toLocaleString('en-GB')}
           </p>
         )}
       </CardContent>

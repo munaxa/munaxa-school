@@ -1111,7 +1111,19 @@
     "deactivated": "Subject deactivated",
     "deleteConfirm": "Delete this subject? Deactivate it instead to keep it out of new timetables without touching past ones.",
     "deleteBlocked": "This subject is used by scheduled classes — deactivate it instead.",
-    "backToTimetable": "Back to timetable"
+    "backToTimetable": "Back to timetable",
+    "colorNames": {
+      "blue": "Blue",
+      "sky": "Sky blue",
+      "teal": "Teal",
+      "green": "Green",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "red": "Red",
+      "pink": "Pink",
+      "violet": "Violet",
+      "slate": "Grey"
+    }
   },
   "changePassword": {
     "title": "Set a new password",

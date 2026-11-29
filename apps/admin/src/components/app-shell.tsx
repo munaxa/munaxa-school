@@ -449,7 +449,7 @@ export function AppShell({
                 ) : null}
                 {shown.school ? (
                   <span
-                    className="hidden items-center gap-2 rounded-lg border border-border px-3 py-1.5 lg:flex"
+                    className="hidden items-center gap-2 rounded-lg border border-border px-3 py-1.5 2xl:flex"
                     title={shown.school}
                   >
                     <NavIcon name="structure" className="shrink-0 text-muted-foreground" />
@@ -481,7 +481,7 @@ export function AppShell({
                 <button
                   type="button"
                   aria-label={t('shell.notifications')}
-                  className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  className="hidden h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:flex"
                 >
                   <BellIcon />
                 </button>
@@ -492,7 +492,7 @@ export function AppShell({
                   >
                     {(shown.person || shown.role || 'U')[0]?.toUpperCase()}
                   </span>
-                  <span className="hidden leading-tight sm:block">
+                  <span className="hidden leading-tight xl:block">
                     <span className="block max-w-[160px] truncate text-xs font-medium">
                       {shown.person || t('shell.account')}
                     </span>
@@ -514,7 +514,7 @@ export function AppShell({
               onClick={() => setSearchOpen(true)}
               aria-label={t('search.title')}
               aria-keyshortcuts="Control+K Meta+K"
-              className="flex h-9 max-w-xl flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground transition-colors hover:bg-accent"
+              className="flex h-9 min-w-0 max-w-xl flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground transition-colors hover:bg-accent"
             >
               <span aria-hidden="true">⌕</span>
               <span className="flex-1 truncate text-start">{t('search.placeholder')}</span>
@@ -549,7 +549,7 @@ function CurrentYearIndicator() {
     return (
       <Link
         href="/structure/academic-year"
-        className="hidden items-center gap-2 rounded-lg border border-accent-warm/40 bg-accent-warm/10 px-3 py-1.5 text-xs font-medium text-accent-warm md:flex"
+        className="hidden items-center gap-2 whitespace-nowrap rounded-lg border border-accent-warm/40 bg-accent-warm/10 px-3 py-1.5 text-xs font-medium text-accent-warm xl:flex"
         title={t('shell.noActiveYear')}
       >
         <span>{t('shell.noActiveYear')}</span>
@@ -561,7 +561,7 @@ function CurrentYearIndicator() {
   return (
     <Link
       href="/structure/academic-year"
-      className="hidden items-center gap-2 rounded-lg border border-border px-3 py-1.5 md:flex"
+      className="hidden items-center gap-2 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 xl:flex"
       title={t('shell.academicYear')}
     >
       <span className="font-mono text-xs text-muted-foreground">{year.name}</span>

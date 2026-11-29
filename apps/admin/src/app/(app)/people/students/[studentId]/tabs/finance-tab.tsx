@@ -72,7 +72,7 @@ const ADJUSTMENT_TYPES = [
 ] as const;
 
 const num = (v: string | number) => Number(v).toFixed(3);
-const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString() : '—');
+const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-GB') : '—');
 const receiptLabel = (n: number) => `RCPT-${String(n).padStart(6, '0')}`;
 
 function installmentTone(inst: Installment): 'success' | 'warning' | 'danger' | 'muted' {

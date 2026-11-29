@@ -545,5 +545,5 @@ function fmtDate(v?: string | null): string | null {
 function fmtDateTime(v?: string | null): string {
   if (!v) return '';
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? v : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? v : d.toLocaleString('en-GB');
 }
