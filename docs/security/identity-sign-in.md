@@ -136,10 +136,17 @@ user with that email (any letter case) or creates one, and connects it:
 - staff are invited through Munaxa as above (role: Teacher when the employee teaches, otherwise
   the role the admin picks), and the employee's teacher record is connected too.
 
-A user created on **Users** is connected automatically to the one parent record (Parent role) or
-employee record (staff roles) with the same email, when exactly one such record is not yet
-connected. A record or an account already connected is never moved. All routes need
-`user:manage` (`POST /api/v1/users/app-access/{parents|students|employees}/:id`).
+When a user is created on **Users**, the form shows the one parent record (Parent role) or
+employee record (staff roles) with the same email that is not yet connected
+(`POST /api/v1/users/link-candidates`), and connects it only when the admin ticks it
+(`linkRecords`). Those emails are set by the registrar and HR, who need not hold `user:manage`, so
+they never decide on their own which records a new login opens. A record or an account already
+connected is never moved. All routes need `user:manage`
+(`POST /api/v1/users/app-access/{parents|students|employees}/:id`).
+
+**Forgot password** on the School sign-in page sends a temporary School password only to someone
+who may sign in with one (`STAFF_PASSWORD_SIGN_IN`): staff who sign in with Munaxa get nothing
+(the same reply, audit `reset.skipped_munaxa`) and reset their password at Munaxa.
 
 ## Known limits
 - `GET /api/v1/auth/identity/start` answers differently for a school code that is configured and

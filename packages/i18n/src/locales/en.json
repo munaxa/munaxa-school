@@ -879,7 +879,13 @@
     "neverLoggedIn": "never logged in",
     "lastLogin": "last login",
     "resendInvitation": "Send Munaxa invitation again",
-    "awaitingMunaxa": "Invited to Munaxa, has not signed in yet"
+    "awaitingMunaxa": "Invited to Munaxa, has not signed in yet",
+    "linkHeading": "Connect to existing records",
+    "linkExplain": "These records have this email address. Tick the ones that belong to this person so their app shows them. Nothing is connected unless you tick it.",
+    "linkTo": {
+      "parent": "Parent record:",
+      "employee": "Staff record:"
+    }
   },
   "academics": {
     "homework": "Homework",

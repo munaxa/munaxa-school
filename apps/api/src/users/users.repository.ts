@@ -9,7 +9,7 @@ import { RbacService } from '../auth/services/rbac.service';
 import { IdentitySignInService } from '../auth/identity-sign-in/identity-sign-in.service';
 import { usesSchoolPassword } from '../auth/services/staff-password-sign-in';
 import type { CreateUserDto, SetUserRolesDto, UpdateUserDto } from './users.dto';
-import { linkUserToRecords } from './app-access.links';
+import { findLinkCandidates, linkUserToRecords, type LinkCandidate } from './app-access.links';
 
 export interface UserSummary {
   id: string;
@@ -67,8 +67,8 @@ export class UsersRepository extends TenantRepository {
    * Provision a new account. Parents and students (and every account in a school that does not sign
    * in with Munaxa) get a one-time temporary password, returned to the admin once. Staff of a school
    * that signs in with Munaxa get no School password: the controller asks Identity to invite them.
-   * The account is linked to the parent or employee record with the same email, when there is
-   * exactly one such record not yet linked (C-1, School walkthrough 29 Nov 2026).
+   * The account is connected to the parent or employee records the administrator confirmed from
+   * `linkCandidates` (C-1, School walkthrough 29 Nov 2026; review L-4).
    */
   create(
     dto: CreateUserDto,
@@ -107,7 +107,14 @@ export class UsersRepository extends TenantRepository {
         },
       });
       await this.rbac.setUserRoles(tx, tenantId, created.id, dto.roleIds);
-      const linked = await linkUserToRecords(tx, tenantId, created.id, email, roleKeys);
+      const linked = await linkUserToRecords(
+        tx,
+        tenantId,
+        created.id,
+        email,
+        roleKeys,
+        dto.linkRecords ?? [],
+      );
       await this.writeAudit(tx, tenantId, {
         action: 'user.create',
         entityType: 'User',
@@ -115,6 +122,19 @@ export class UsersRepository extends TenantRepository {
         metadata: { email, roleIds: dto.roleIds, signIn: signIn.kind, linked },
       });
       return { user: await this.loadSummary(tx, tenantId, created.id), signIn, linked };
+    });
+  }
+
+  /** The records a new account with this email and these roles could be connected to. */
+  linkCandidates(email: string, roleIds: readonly string[]): Promise<LinkCandidate[]> {
+    return this.run(async (tx, tenantId) => {
+      const roleKeys = (
+        await tx.role.findMany({
+          where: { tenantId, id: { in: [...roleIds] } },
+          select: { key: true },
+        })
+      ).map((role) => role.key);
+      return findLinkCandidates(tx, tenantId, email.trim().toLowerCase(), roleKeys);
     });
   }
 
