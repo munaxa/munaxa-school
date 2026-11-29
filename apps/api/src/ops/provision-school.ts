@@ -13,12 +13,27 @@
  *
  * In the API image (a one-off task with the API's database settings): `node dist/ops/provision-school.js`.
  *
+ * Two optional steps, for a school that signs in with Munaxa:
+ *
+ * - `INVITE_ADMIN=yes` asks Munaxa Identity to invite the administrator (an email with a link to
+ *   choose their Munaxa password), with the school's own sign-in client, exactly as the Users page
+ *   invites staff. Identity creates the account only in the school's own organisation, and reports
+ *   an existing account instead of changing it. Needs the API's Identity settings
+ *   (IDENTITY_SIGN_IN, IDENTITY_ISSUER, IDENTITY_SIGN_IN_CLIENTS, IDENTITY_SIGN_IN_CLIENT_SECRETS,
+ *   IDENTITY_PUBLIC_KEYS).
+ * - `ADMIN_RECONNECT=yes` forgets which Munaxa account the existing administrator signed in with,
+ *   for a school moved to a new Identity organisation (one organisation per customer): the next
+ *   sign-in connects the account from the new organisation, checked by email and two-step
+ *   verification like any first sign-in. Nothing else about the administrator changes.
+ *
  * Input comes from the environment, never from arguments. Idempotent: running it again changes
  * nothing that already exists, and it never changes an existing user's roles or status.
  * Plain PrismaClient (no Nest DI), like the other scripts here.
  */
+import type { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { ALL_PERMISSIONS, SCHOOL_ROLES, permissionsForRole } from '@school/domain';
+import { IdentitySignInService } from '../auth/identity-sign-in/identity-sign-in.service';
 
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -34,6 +49,10 @@ export interface ProvisionInput {
    * Set on a new school. An existing school keeps its own; one with another is refused.
    */
   identityOrganisation?: string;
+  /** ADMIN_RECONNECT=yes: forget the administrator's previous Munaxa account. */
+  reconnectAdmin?: boolean;
+  /** INVITE_ADMIN=yes: ask Identity to invite the administrator. */
+  inviteAdmin?: boolean;
 }
 
 /** The school code is taken by a school that is not this request's (another organisation). */
@@ -59,6 +78,8 @@ export function readInput(env: NodeJS.ProcessEnv): ProvisionInput {
     adminEmail,
     adminFirstName: env['ADMIN_FIRST_NAME']?.trim() || undefined,
     adminLastName: env['ADMIN_LAST_NAME']?.trim() || undefined,
+    reconnectAdmin: env['ADMIN_RECONNECT'] === 'yes',
+    inviteAdmin: env['INVITE_ADMIN'] === 'yes',
   };
 }
 
@@ -135,6 +156,24 @@ export async function provisionSchool(
           })
         : null;
       if (existing) {
+        if (input.reconnectAdmin && existing.identitySubject !== null) {
+          done.push(
+            'administrator exists: forget its previous Munaxa account, the next sign-in connects ' +
+              "the one in the school's organisation",
+          );
+          if (!apply || !tenantId) return;
+          await tx.user.update({ where: { id: existing.id }, data: { identitySubject: null } });
+          await tx.auditLog.create({
+            data: {
+              tenantId,
+              action: 'auth.identity.unlinked',
+              entityType: 'User',
+              entityId: existing.id,
+              metadata: { reason: 'school-provision ADMIN_RECONNECT' },
+            },
+          });
+          return;
+        }
         done.push(`administrator ${input.adminEmail} exists, left as it is`);
         return;
       }
@@ -160,12 +199,37 @@ export async function provisionSchool(
   return done;
 }
 
+/**
+ * Ask Identity to invite the administrator (INVITE_ADMIN=yes), after the school committed. The
+ * answer is reported as Identity gave it; the address is never logged by the invitation itself.
+ */
+export async function inviteAdministrator(
+  input: ProvisionInput,
+  apply: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<string> {
+  const identity = new IdentitySignInService({
+    get: <T>(key: string) => env[key] as T | undefined,
+  } as unknown as ConfigService);
+  if (!identity.offers(input.slug, input.identityOrganisation)) {
+    return `not invited: school "${input.slug}" does not sign in with Munaxa here (IDENTITY_SIGN_IN_CLIENTS)`;
+  }
+  if (!apply) return 'invite the administrator to Munaxa';
+  const result = await identity.inviteStaff(
+    input.slug,
+    input.adminEmail,
+    input.identityOrganisation,
+  );
+  return `Munaxa invitation for the administrator: ${result}`;
+}
+
 async function main(): Promise<void> {
   const input = readInput(process.env);
   const apply = process.env['APPLY'] === 'yes';
   const prisma = new PrismaClient();
   try {
     const done = await provisionSchool(prisma, input, apply);
+    if (input.inviteAdmin) done.push(await inviteAdministrator(input, apply));
     const lines = [
       apply ? 'Done:' : 'Dry run (APPLY=yes to do it):',
       ...done.map((l) => `  - ${l}`),
