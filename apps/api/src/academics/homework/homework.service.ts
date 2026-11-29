@@ -4,6 +4,7 @@ import { HomeworkRepository } from './homework.repository';
 import { StorageService, type PresignedUpload } from '../../common/storage.service';
 import { TenantContextStore } from '../../prisma/tenant-context';
 import { requireTenantId } from '../../common/tenant.util';
+import { TeacherScopeService } from '../../teacher-portal/scope/teacher-scope.service';
 import type {
   ConfirmAttachmentDto,
   CreateHomeworkDto,
@@ -16,12 +17,14 @@ export class HomeworkService {
   constructor(
     private readonly repo: HomeworkRepository,
     private readonly storage: StorageService,
+    private readonly teacherScope: TeacherScopeService,
   ) {}
 
   async create(dto: CreateHomeworkDto): Promise<Homework> {
     if (!(await this.repo.sectionExists(dto.sectionId))) {
       throw new BadRequestException('Section not found in this tenant');
     }
+    await this.teacherScope.assertSection(dto.sectionId);
     return this.repo.create({
       sectionId: dto.sectionId,
       subject: dto.subject,
@@ -32,18 +35,22 @@ export class HomeworkService {
     });
   }
 
-  listBySection(sectionId: string): Promise<Homework[]> {
+  async listBySection(sectionId: string): Promise<Homework[]> {
+    await this.teacherScope.assertSection(sectionId);
     return this.repo.findBySection(sectionId);
   }
 
   async get(id: string): Promise<Homework> {
     const homework = await this.repo.findById(id);
     if (!homework) throw new NotFoundException('Homework not found');
+    // Teachers reach only homework in their own classes (attachments included).
+    await this.teacherScope.assertSection(homework.sectionId);
     return homework;
   }
 
   async update(id: string, dto: UpdateHomeworkDto): Promise<Homework> {
     await this.get(id);
+    if (dto.sectionId) await this.teacherScope.assertSection(dto.sectionId);
     return this.repo.update(id, {
       ...(dto.subject !== undefined ? { subject: dto.subject } : {}),
       ...(dto.title !== undefined ? { title: dto.title } : {}),

@@ -1,0 +1,7 @@
+# Copy to android/key.properties (gitignored) on the machine that builds store releases, or set the
+# MUNAXA_ANDROID_KEYSTORE, MUNAXA_ANDROID_KEYSTORE_PASSWORD, MUNAXA_ANDROID_KEY_ALIAS and
+# MUNAXA_ANDROID_KEY_PASSWORD environment variables instead. The keystore itself never goes in git.
+storeFile=/absolute/path/to/munaxa-upload.jks
+storePassword=
+keyAlias=upload
+keyPassword=

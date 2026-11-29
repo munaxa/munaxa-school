@@ -1,38 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/structure/structure_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
 import '../attendance/attendance_controller.dart';
-import '../auth/auth_providers.dart';
-import '../people/people_providers.dart';
 import '../shell/dashboard_widgets.dart';
-
-/// Structure API client (sections picker).
-final structureApiProvider = Provider<StructureApi>((ref) => StructureApi(ref.watch(dioProvider)));
-
-/// The tenant's sections (teachers hold attendance:create, which grants the list).
-final sectionsProvider = FutureProvider<List<SectionSummary>>((ref) async {
-  return ref.watch(structureApiProvider).sections();
-});
+import 'teacher_providers.dart';
 
 const _statuses = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'];
 const _statusLabels = {'PRESENT': 'P', 'LATE': 'L', 'ABSENT': 'A', 'EXCUSED': 'E'};
 
-/// Teacher class tab: pick section + date + period, mark the roster, and save through the
-/// offline-first queue (optimistic; synced on reconnect; server bulk endpoint is idempotent).
-class TeacherClassTab extends ConsumerStatefulWidget {
-  const TeacherClassTab({super.key});
+/// Attendance for one of the teacher's own classes: pick date + period, mark the roster, and save
+/// through the offline-first queue (optimistic; synced on reconnect; the server bulk endpoint is
+/// idempotent and refuses classes the teacher does not teach).
+class TeacherAttendancePanel extends ConsumerStatefulWidget {
+  const TeacherAttendancePanel({super.key, required this.sectionId, this.initialPeriod});
+
+  final String sectionId;
+  final int? initialPeriod;
 
   @override
-  ConsumerState<TeacherClassTab> createState() => _TeacherClassTabState();
+  ConsumerState<TeacherAttendancePanel> createState() => _TeacherAttendancePanelState();
 }
 
-class _TeacherClassTabState extends ConsumerState<TeacherClassTab> {
-  String? _sectionId;
+class _TeacherAttendancePanelState extends ConsumerState<TeacherAttendancePanel> {
   DateTime _date = DateTime.now();
-  int _period = 1;
+  late int _period = widget.initialPeriod ?? 1;
   final Map<String, String> _marks = {};
   bool _saving = false;
 
@@ -54,13 +47,15 @@ class _TeacherClassTabState extends ConsumerState<TeacherClassTab> {
   }
 
   Future<void> _save() async {
-    final sectionId = _sectionId;
-    if (sectionId == null || _marks.isEmpty) return;
+    final sectionId = widget.sectionId;
+    if (_marks.isEmpty) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     final strings = ref.read(stringsProvider);
     try {
-      await ref.read(attendanceControllerProvider.notifier).markMany(
+      await ref
+          .read(attendanceControllerProvider.notifier)
+          .markMany(
             sectionId: sectionId,
             date: _dateIso,
             classNumber: _period,
@@ -83,7 +78,6 @@ class _TeacherClassTabState extends ConsumerState<TeacherClassTab> {
 
   @override
   Widget build(BuildContext context) {
-    final sectionsAsync = ref.watch(sectionsProvider);
     final pending = ref.watch(attendanceControllerProvider);
     final s = ref.watch(stringsProvider);
     final f = ref.watch(formatsProvider);
@@ -104,37 +98,6 @@ class _TeacherClassTabState extends ConsumerState<TeacherClassTab> {
                 ),
               ),
             ),
-          sectionsAsync.when(
-            loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
-            error: (e, _) => AsyncSection(
-              loading: false,
-              error: e,
-              onRetry: () => ref.invalidate(sectionsProvider),
-              child: const SizedBox(),
-            ),
-            data: (sections) {
-              if (sections.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(s.t('empty.noSections')),
-                );
-              }
-              return DropdownButtonFormField<String>(
-                initialValue: _sectionId,
-                decoration: InputDecoration(
-                    labelText: s.t('class.section'), border: const OutlineInputBorder()),
-                items: [
-                  for (final sec in sections)
-                    DropdownMenuItem(value: sec.id, child: Text(sec.label(s.lang))),
-                ],
-                onChanged: (v) => setState(() {
-                  _sectionId = v;
-                  _marks.clear();
-                }),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -149,7 +112,9 @@ class _TeacherClassTabState extends ConsumerState<TeacherClassTab> {
                 child: DropdownButtonFormField<int>(
                   initialValue: _period,
                   decoration: InputDecoration(
-                      labelText: s.t('class.period'), border: const OutlineInputBorder()),
+                    labelText: s.t('class.period'),
+                    border: const OutlineInputBorder(),
+                  ),
                   items: [
                     for (var p = 1; p <= 8; p++) DropdownMenuItem(value: p, child: Text('P$p')),
                   ],
@@ -162,25 +127,19 @@ class _TeacherClassTabState extends ConsumerState<TeacherClassTab> {
             ],
           ),
           const SizedBox(height: 16),
-          if (_sectionId != null)
-            _Roster(
-              sectionId: _sectionId!,
-              marks: _marks,
-              onChanged: (studentId, status) => setState(() => _marks[studentId] = status),
-              onMarkAll: (ids) => setState(() {
-                for (final id in ids) {
-                  _marks[id] = 'PRESENT';
-                }
-              }),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(s.t('class.pickSection')),
-            ),
+          _Roster(
+            sectionId: widget.sectionId,
+            marks: _marks,
+            onChanged: (studentId, status) => setState(() => _marks[studentId] = status),
+            onMarkAll: (ids) => setState(() {
+              for (final id in ids) {
+                _marks[id] = 'PRESENT';
+              }
+            }),
+          ),
         ],
       ),
-      bottomNavigationBar: _sectionId == null || _marks.isEmpty
+      bottomNavigationBar: _marks.isEmpty
           ? null
           : SafeArea(
               child: Padding(
@@ -188,7 +147,8 @@ class _TeacherClassTabState extends ConsumerState<TeacherClassTab> {
                 child: FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(
-                      _saving ? s.t('auth.saving') : '${s.t('class.save')} (${_marks.length})'),
+                    _saving ? s.t('auth.saving') : '${s.t('class.save')} (${_marks.length})',
+                  ),
                 ),
               ),
             ),
@@ -211,14 +171,14 @@ class _Roster extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rosterAsync = ref.watch(sectionStudentsProvider(sectionId));
+    final rosterAsync = ref.watch(classRosterProvider(sectionId));
     final strings = ref.watch(stringsProvider);
     return rosterAsync.when(
       loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
       error: (e, _) => AsyncSection(
         loading: false,
         error: e,
-        onRetry: () => ref.invalidate(sectionStudentsProvider(sectionId)),
+        onRetry: () => ref.invalidate(classRosterProvider(sectionId)),
         child: const SizedBox(),
       ),
       data: (students) {
@@ -259,11 +219,7 @@ class _Roster extends ConsumerWidget {
                         emptySelectionAllowed: true,
                         segments: [
                           for (final st in _statuses)
-                            ButtonSegment(
-                              value: st,
-                              label: Text(_statusLabels[st]!),
-                              tooltip: st,
-                            ),
+                            ButtonSegment(value: st, label: Text(_statusLabels[st]!), tooltip: st),
                         ],
                         selected: marks.containsKey(s.id) ? {marks[s.id]!} : <String>{},
                         onSelectionChanged: (sel) {

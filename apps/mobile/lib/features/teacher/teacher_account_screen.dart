@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/strings.dart';
 import '../auth/auth_controller.dart';
+import 'teacher_providers.dart';
 
-/// Teacher account tab: identity, roles, and sign-out.
+/// Teacher account tab: the teacher's name, roles, and sign-out.
 class TeacherAccountTab extends ConsumerWidget {
   const TeacherAccountTab({super.key});
 
@@ -13,6 +14,7 @@ class TeacherAccountTab extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
     final principal = auth is AuthAuthenticated ? auth.principal : null;
     final s = ref.watch(stringsProvider);
+    final profile = ref.watch(teacherProfileProvider).valueOrNull;
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -29,9 +31,9 @@ class TeacherAccountTab extends ConsumerWidget {
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(Icons.apartment_outlined),
-                title: Text(s.t('account.school')),
-                subtitle: Text(principal?.tenantId ?? '—'),
+                leading: const Icon(Icons.person_outline),
+                title: Text(s.t('account.name')),
+                subtitle: Text(profile?.name(s.lang) ?? '—'),
               ),
             ],
           ),

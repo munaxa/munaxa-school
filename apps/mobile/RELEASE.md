@@ -1,0 +1,65 @@
+# Store builds (Parent, Student, Teacher)
+
+The `android/` and `ios/` folders are in the repository and set up for three apps from one
+codebase. Nothing here holds a signing key: store builds need the owner's keys, added on the
+machine or CI secret store that builds releases, never in git.
+
+| App | Flavor | Entry point | Android application id | iOS bundle id | Sign-in return scheme |
+|-----|--------|-------------|------------------------|---------------|-----------------------|
+| Munaxa Parent | `parent` | `lib/main_parent.dart` | `com.munaxa.parent` | `com.munaxa.parent` | `com.munaxa.parent` |
+| Munaxa Student | `student` | `lib/main_student.dart` | `com.munaxa.student` | `com.munaxa.student` | `com.munaxa.student` |
+| Munaxa Teacher | `teacher` | `lib/main_teacher.dart` | `com.munaxa.teacher` | `com.munaxa.teacher` | `com.munaxa.teacher` |
+
+## Development builds (no keys needed)
+
+```bash
+flutter run --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL=https://<school host>/api/v1
+flutter build apk --debug --flavor teacher -t lib/main_teacher.dart
+flutter build ios --no-codesign --flavor teacher -t lib/main_teacher.dart   # on a Mac
+```
+
+CI builds the Teacher debug APK on every pull request that changes `apps/mobile`.
+
+## Android release (owner step)
+
+1. Create an upload key once (Play App Signing keeps the app signing key):
+   `keytool -genkey -v -keystore munaxa-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
+2. On the build machine, copy `android/key.properties.example` to `android/key.properties` and
+   fill it in, or set `MUNAXA_ANDROID_KEYSTORE`, `MUNAXA_ANDROID_KEYSTORE_PASSWORD`,
+   `MUNAXA_ANDROID_KEY_ALIAS`, `MUNAXA_ANDROID_KEY_PASSWORD`.
+3. `flutter build appbundle --release --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL=…`
+
+Without a key the release build is produced **unsigned** on purpose, so it can never reach a store
+signed with a stand-in key.
+
+## iOS release (owner step, on a Mac)
+
+1. Apple Developer account: register the three bundle ids above.
+2. In Xcode, open `ios/Runner.xcworkspace`, pick the team under Signing & Capabilities for the
+   `Release-teacher` (and parent/student) configurations.
+3. `flutter build ipa --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL=…`
+
+The `parent`, `student` and `teacher` schemes and their `Debug-*`, `Release-*`, `Profile-*`
+configurations already exist; each sets the bundle id, the display name (`MUNAXA_APP_NAME`) and the
+sign-in return scheme (`MUNAXA_SIGN_IN_SCHEME`).
+
+## Sign in with Munaxa in production (owner step, needs the keys first)
+
+Production School accepts only a verified https return address (see
+`docs/security/identity-sign-in.md`, "The teacher app"). Once the signing keys exist:
+
+1. Choose the return link, for example `https://<school host>/app/signed-in`, and set School's
+   `IDENTITY_APP_REDIRECT_URI` and the app's `--dart-define=MUNAXA_SIGN_IN_RETURN` to it.
+2. Android App Links: publish `/.well-known/assetlinks.json` on the School host with
+   `com.munaxa.teacher` and the SHA-256 fingerprint of the Play app signing key, and add an
+   `android:autoVerify="true"` https intent filter for that host to the callback activity in
+   `android/app/src/main/AndroidManifest.xml`.
+3. iOS universal links: publish `/.well-known/apple-app-site-association` with
+   `<TEAM ID>.com.munaxa.teacher`, and add the Associated Domains capability
+   (`applinks:<school host>`) to the Runner target.
+
+## Push notifications (later)
+
+Firebase config files (`google-services.json`, `GoogleService-Info.plist`,
+`firebase_options.dart`) stay out of git (see `.gitignore`); add them on the build machine when
+push notifications are switched on.
