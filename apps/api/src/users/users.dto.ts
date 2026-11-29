@@ -117,3 +117,25 @@ export class SetUserRolesDto {
   @IsUUID('4', { each: true })
   roleIds!: string[];
 }
+
+export class GrantAppAccessDto {
+  @ApiPropertyOptional({
+    description:
+      'Email to sign in with. Defaults to the parent record email or the employee personal email; required for a student.',
+    example: 'parent@example.com',
+  })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  email?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Staff only: role ids. Defaults to Teacher when the employee teaches.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  roleIds?: string[];
+}

@@ -18,7 +18,8 @@ import {
 } from '@munaxa/ui';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
-import { usersApi, type UserStatus, type UserSummary } from '@/lib/users';
+import { SignInNotice } from '@/components/app-access';
+import { usersApi, type SignInDelivery, type UserStatus, type UserSummary } from '@/lib/users';
 import { rolesApi, type RoleSummary } from '@/lib/roles';
 
 const STATUS_TONE: Record<UserStatus, 'success' | 'warning' | 'danger' | 'muted'> = {
@@ -48,11 +49,7 @@ function UsersAdmin() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [tempPassword, setTempPassword] = useState<{
-    email: string;
-    password: string;
-    emailed: boolean;
-  } | null>(null);
+  const [notice, setNotice] = useState<{ email: string; delivery: SignInDelivery } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -101,29 +98,12 @@ function UsersAdmin() {
         </Button>
       </header>
 
-      {tempPassword ? (
-        <Card className="border-primary/40">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
-            <div className="text-sm">
-              <p className="font-medium">
-                {t('users.tempPasswordFor')} {tempPassword.email}
-              </p>
-              <p className="text-muted-foreground">
-                {tempPassword.emailed
-                  ? t('users.tempPasswordEmailed')
-                  : t('users.tempPasswordShare')}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <code className="rounded-md bg-secondary px-3 py-1.5 font-mono text-sm">
-                {tempPassword.password}
-              </code>
-              <Button variant="outline" size="sm" onClick={() => setTempPassword(null)}>
-                {t('common.dismiss')}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      {notice ? (
+        <SignInNotice
+          email={notice.email}
+          delivery={notice.delivery}
+          onDismiss={() => setNotice(null)}
+        />
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.3fr]">
@@ -167,11 +147,11 @@ function UsersAdmin() {
           <CreateUser
             roles={roles}
             onCancel={() => setCreating(false)}
-            onCreated={(u, password, emailed) => {
+            onCreated={(u, delivery) => {
               upsertUser(u);
               setCreating(false);
               setSelectedId(u.id);
-              setTempPassword({ email: u.email, password, emailed });
+              setNotice({ email: u.email, delivery });
             }}
           />
         ) : selected ? (
@@ -180,9 +160,7 @@ function UsersAdmin() {
             user={selected}
             roles={roles}
             onSaved={upsertUser}
-            onTempPassword={(password, emailed) =>
-              setTempPassword({ email: selected.email, password, emailed })
-            }
+            onNotice={(delivery) => setNotice({ email: selected.email, delivery })}
           />
         ) : (
           <Card>
@@ -233,7 +211,7 @@ function CreateUser({
 }: {
   roles: RoleSummary[];
   onCancel: () => void;
-  onCreated: (user: UserSummary, temporaryPassword: string, emailed: boolean) => void;
+  onCreated: (user: UserSummary, delivery: SignInDelivery) => void;
 }) {
   const toast = useToast();
   const { t } = useI18n();
@@ -258,7 +236,7 @@ function CreateUser({
     if (!email.trim()) return;
     setBusy(true);
     try {
-      const { user, temporaryPassword, emailed } = await usersApi.create({
+      const created = await usersApi.create({
         email: email.trim(),
         ...(username.trim() ? { username: username.trim() } : {}),
         ...(firstNameEn.trim() ? { firstNameEn: firstNameEn.trim() } : {}),
@@ -266,7 +244,7 @@ function CreateUser({
         ...(phone.trim() ? { phone: phone.trim() } : {}),
         roleIds: [...selected],
       });
-      onCreated(user, temporaryPassword, emailed);
+      onCreated(created.user, created);
       toast.success('User created');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to create user');
@@ -330,12 +308,12 @@ function UserEditor({
   user,
   roles,
   onSaved,
-  onTempPassword,
+  onNotice,
 }: {
   user: UserSummary;
   roles: RoleSummary[];
   onSaved: (u: UserSummary) => void;
-  onTempPassword: (password: string, emailed: boolean) => void;
+  onNotice: (delivery: SignInDelivery) => void;
 }) {
   const toast = useToast();
   const { t } = useI18n();
@@ -350,6 +328,9 @@ function UserEditor({
   const [selected, setSelected] = useState<Set<string>>(new Set(user.roles.map((r) => r.id)));
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  // Invited to Munaxa and never signed in: the invitation can be sent again.
+  const awaitingMunaxa = user.status === 'INVITED' && !user.munaxaLinked;
 
   const rolesDirty =
     selected.size !== user.roles.length || user.roles.some((r) => !selected.has(r.id));
@@ -401,13 +382,23 @@ function UserEditor({
   async function reset() {
     setResetting(true);
     try {
-      const { temporaryPassword, emailed } = await usersApi.resetPassword(user.id);
-      onTempPassword(temporaryPassword, emailed);
+      onNotice(await usersApi.resetPassword(user.id));
       toast.success('Password reset');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to reset password');
     } finally {
       setResetting(false);
+    }
+  }
+
+  async function resendInvitation() {
+    setInviting(true);
+    try {
+      onNotice(await usersApi.resendInvitation(user.id));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to send the invitation');
+    } finally {
+      setInviting(false);
     }
   }
 
@@ -433,10 +424,22 @@ function UserEditor({
                 : t('users.neverLoggedIn')}
             </CardDescription>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => void reset()} disabled={resetting}>
-              {t('users.resetPassword')}
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            {awaitingMunaxa ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void resendInvitation()}
+                disabled={inviting}
+                title={t('users.awaitingMunaxa')}
+              >
+                {t('users.resendInvitation')}
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => void reset()} disabled={resetting}>
+                {t('users.resetPassword')}
+              </Button>
+            )}
             <Button size="sm" onClick={() => void save()} disabled={!dirty || saving}>
               {saving ? t('common.saving') : t('common.saveChanges')}
             </Button>

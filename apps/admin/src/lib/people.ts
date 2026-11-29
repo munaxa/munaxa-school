@@ -4,6 +4,8 @@ import { API_URL, authFetch } from './auth';
 
 export interface Student {
   id: string;
+  /** The School account this record signs in as (app access), when it has one. */
+  userId?: string | null;
   firstNameEn: string;
   lastNameEn: string;
   firstNameAr: string;
@@ -354,6 +356,8 @@ export const teachersApi = {
 
 export interface Parent {
   id: string;
+  /** The School account this record signs in as (app access), when it has one. */
+  userId?: string | null;
   firstNameEn: string;
   lastNameEn: string;
   firstNameAr: string;
@@ -456,6 +460,8 @@ export interface EmployeeStatusRow {
 
 export interface Employee {
   id: string;
+  /** The School account this record signs in as (app access), when it has one. */
+  userId?: string | null;
   firstNameEn: string;
   lastNameEn: string;
   firstNameAr: string;

@@ -23,6 +23,7 @@ import {
   useToast,
 } from '@munaxa/ui';
 import { RecordHeader } from '@/components/domain';
+import { AppAccessButton } from '@/components/app-access';
 import { employmentStatusLabel } from '@/components/status-badge';
 import {
   departmentsApi,
@@ -82,6 +83,7 @@ export function EmployeeProfile() {
     [held, principal.isPlatform],
   );
   const canManage = can('employee:manage');
+  const canGrantAccess = can('user:manage');
   const canLifecycle = can('hr:lifecycle:manage');
   const canSensitive = can('hr:sensitive:read');
   const canOrg = can('hr:org:read');
@@ -169,10 +171,23 @@ export function EmployeeProfile() {
           </>
         }
         actions={
-          canManage ? (
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              {t('common.edit')}
-            </Button>
+          canManage || canGrantAccess ? (
+            <span className="flex flex-wrap items-center gap-2">
+              {canGrantAccess ? (
+                <AppAccessButton
+                  kind="employees"
+                  recordId={e.id}
+                  hasAccess={Boolean(e.userId)}
+                  defaultEmail={e.personalEmail}
+                  askRole
+                />
+              ) : null}
+              {canManage ? (
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                  {t('common.edit')}
+                </Button>
+              ) : null}
+            </span>
           ) : null
         }
       />

@@ -5,6 +5,7 @@ import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { useGridLabels } from '@/components/grid-labels';
 import { useConfirm } from '@/components/confirm';
+import { AppAccessButton } from '@/components/app-access';
 import { parentsApi, type CreateParentInput, type Parent } from '@/lib/people';
 import { ParentProfileDialog, ParentEditDialog } from '@/components/domain';
 import {
@@ -185,7 +186,13 @@ export default function ParentsPage() {
           aria-label={t('nav.parents')}
           emptyState={<EmptyState title={t('people.noParents')} />}
           rowActions={(p) => (
-            <span className="flex justify-end gap-1">
+            <span className="flex items-center justify-end gap-1">
+              <AppAccessButton
+                kind="parents"
+                recordId={p.id}
+                hasAccess={Boolean(p.userId)}
+                defaultEmail={p.email}
+              />
               <Button variant="ghost" size="sm" onClick={() => setEditing(p)}>
                 {t('people.edit')}
               </Button>

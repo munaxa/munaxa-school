@@ -22,6 +22,6 @@ import { IdentitySignInService } from './identity-sign-in/identity-sign-in.servi
     RbacSyncService,
     IdentitySignInService,
   ],
-  exports: [AuthService, TokenService, RbacService, PasswordService],
+  exports: [AuthService, TokenService, RbacService, PasswordService, IdentitySignInService],
 })
 export class AuthModule {}

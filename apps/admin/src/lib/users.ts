@@ -17,7 +17,34 @@ export interface UserSummary {
   mustChangePassword: boolean;
   lastLoginAt: string | null;
   roles: Array<{ id: string; key: string; nameEn: string | null }>;
+  /** Signed in with Munaxa at least once. */
+  munaxaLinked?: boolean;
 }
+
+/**
+ * What Munaxa Identity did when School asked it to invite a staff member. `invited`/`reinvited`:
+ * an email with a link to choose a password went out. `exists`: they already have a Munaxa account.
+ * `company-sign-in`: they sign in with Microsoft or Google. `disabled`, `refused`, `unavailable`:
+ * nothing was sent.
+ */
+export type MunaxaInvitation =
+  'invited' | 'reinvited' | 'exists' | 'company-sign-in' | 'disabled' | 'refused' | 'unavailable';
+
+/** How a new account was told how to sign in: a temporary School password, or a Munaxa invite. */
+export interface SignInDelivery {
+  temporaryPassword?: string;
+  emailed?: boolean;
+  munaxaInvitation?: MunaxaInvitation;
+}
+
+export interface AppAccessResult extends SignInDelivery {
+  userId: string;
+  email: string;
+  created: boolean;
+  linked: string[];
+}
+
+export type AppAccessKind = 'parents' | 'students' | 'employees';
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -41,8 +68,21 @@ export const usersApi = {
     roleIds: string[];
   }) =>
     authFetch('/users', { method: 'POST', body: JSON.stringify(data) }).then((r) =>
-      json<{ user: UserSummary; temporaryPassword: string; emailed: boolean }>(r),
+      json<SignInDelivery & { user: UserSummary; linked: string[] }>(r),
     ),
+  resendInvitation: (id: string) =>
+    authFetch(`/users/${id}/munaxa-invitation`, { method: 'POST' }).then((r) =>
+      json<{ munaxaInvitation: MunaxaInvitation }>(r),
+    ),
+  grantAppAccess: (
+    kind: AppAccessKind,
+    recordId: string,
+    data: { email?: string; roleIds?: string[] },
+  ) =>
+    authFetch(`/users/app-access/${kind}/${recordId}`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }).then((r) => json<AppAccessResult>(r)),
   update: (
     id: string,
     data: {

@@ -308,7 +308,11 @@ export class EmployeeRepository extends TenantRepository {
     if (teaching.isTeacher !== true && !isOpen) return;
 
     const employee = await tx.employee.findUniqueOrThrow({ where: { id: employeeId } });
+    // The teacher facet signs in as the employee does: the same School account, when there is one
+    // and the facet has none of its own yet.
+    const login = employee.userId && !existing?.userId ? { userId: employee.userId } : {};
     const identity = {
+      ...login,
       firstNameEn: employee.firstNameEn,
       lastNameEn: employee.lastNameEn,
       firstNameAr: employee.firstNameAr,
