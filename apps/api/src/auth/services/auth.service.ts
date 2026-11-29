@@ -508,6 +508,12 @@ export class AuthService {
 
       const user = await this.resolveUserByEmail(tx, dto.email.trim(), dto.tenantSlug);
       if (!user) return; // do not reveal account existence
+      // Staff who sign in with Munaxa get no School password: one would only add a second way in
+      // that sign-in refuses anyway. They reset their password at Munaxa. Same silent reply.
+      if (!(await this.signInWithoutMunaxa(tx, user)).allowed) {
+        await this.resetAudit(tx, user, 'reset.skipped_munaxa', meta);
+        return;
+      }
 
       const temporaryPassword = this.passwords.generateTemporary();
       const passwordHash = await this.passwords.hash(temporaryPassword);

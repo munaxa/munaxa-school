@@ -19,7 +19,13 @@ import {
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { SignInNotice } from '@/components/app-access';
-import { usersApi, type SignInDelivery, type UserStatus, type UserSummary } from '@/lib/users';
+import {
+  usersApi,
+  type LinkCandidate,
+  type SignInDelivery,
+  type UserStatus,
+  type UserSummary,
+} from '@/lib/users';
 import { rolesApi, type RoleSummary } from '@/lib/roles';
 
 const STATUS_TONE: Record<UserStatus, 'success' | 'warning' | 'danger' | 'muted'> = {
@@ -222,6 +228,40 @@ function CreateUser({
   const [phone, setPhone] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // Records with this email the account could be connected to. Their emails are set by the
+  // registrar or HR, so nothing is connected unless the administrator ticks it here.
+  const [candidates, setCandidates] = useState<LinkCandidate[]>([]);
+  const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
+
+  const roleKey = [...selected].sort().join(',');
+  useEffect(() => {
+    const address = email.trim();
+    setCandidates([]);
+    setConfirmed(new Set());
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || roleKey === '') return;
+    let live = true;
+    const timer = setTimeout(() => {
+      usersApi
+        .linkCandidates(address, roleKey.split(','))
+        .then((found) => {
+          if (live) setCandidates(found);
+        })
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [email, roleKey]);
+
+  function toggleLink(key: string) {
+    setConfirmed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -243,6 +283,7 @@ function CreateUser({
         ...(lastNameEn.trim() ? { lastNameEn: lastNameEn.trim() } : {}),
         ...(phone.trim() ? { phone: phone.trim() } : {}),
         roleIds: [...selected],
+        ...(confirmed.size > 0 ? { linkRecords: [...confirmed] } : {}),
       });
       onCreated(created.user, created);
       toast.success('User created');
@@ -291,6 +332,26 @@ function CreateUser({
           <h3 className="font-display text-sm font-semibold">{t('users.rolesHeading')}</h3>
           <RoleCheckboxes roles={roles} selected={selected} onToggle={toggle} />
         </div>
+        {candidates.length > 0 ? (
+          <div className="space-y-2">
+            <h3 className="font-display text-sm font-semibold">{t('users.linkHeading')}</h3>
+            <p className="text-sm text-muted-foreground">{t('users.linkExplain')}</p>
+            {candidates.map((c) => {
+              const key = `${c.kind}:${c.id}`;
+              return (
+                <label
+                  key={key}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border border-border p-2 text-sm hover:bg-secondary/40"
+                >
+                  <Checkbox checked={confirmed.has(key)} onChange={() => toggleLink(key)} />
+                  <span className="flex-1">
+                    {t(`users.linkTo.${c.kind}`)} <span className="font-medium">{c.name}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        ) : null}
         <div className="flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={onCancel}>
             {t('common.cancel')}

@@ -28,7 +28,14 @@ export interface UserSummary {
  * nothing was sent.
  */
 export type MunaxaInvitation =
-  'invited' | 'reinvited' | 'exists' | 'company-sign-in' | 'disabled' | 'refused' | 'unavailable';
+  | 'invited'
+  | 'reinvited'
+  | 'exists'
+  | 'company-sign-in'
+  | 'disabled'
+  | 'recently'
+  | 'refused'
+  | 'unavailable';
 
 /** How a new account was told how to sign in: a temporary School password, or a Munaxa invite. */
 export interface SignInDelivery {
@@ -45,6 +52,13 @@ export interface AppAccessResult extends SignInDelivery {
 }
 
 export type AppAccessKind = 'parents' | 'students' | 'employees';
+
+/** A record a new account could be connected to, for the administrator to confirm. */
+export interface LinkCandidate {
+  kind: 'parent' | 'employee';
+  id: string;
+  name: string;
+}
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -66,10 +80,17 @@ export const usersApi = {
     lastNameAr?: string;
     phone?: string;
     roleIds: string[];
+    /** Confirmed records to connect, as `parent:<id>` or `employee:<id>`. */
+    linkRecords?: string[];
   }) =>
     authFetch('/users', { method: 'POST', body: JSON.stringify(data) }).then((r) =>
       json<SignInDelivery & { user: UserSummary; linked: string[] }>(r),
     ),
+  linkCandidates: (email: string, roleIds: string[]) =>
+    authFetch('/users/link-candidates', {
+      method: 'POST',
+      body: JSON.stringify({ email, roleIds }),
+    }).then((r) => json<LinkCandidate[]>(r)),
   resendInvitation: (id: string) =>
     authFetch(`/users/${id}/munaxa-invitation`, { method: 'POST' }).then((r) =>
       json<{ munaxaInvitation: MunaxaInvitation }>(r),

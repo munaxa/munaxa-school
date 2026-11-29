@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { UserStatus } from '@prisma/client';
 import {
+  ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsEmail,
@@ -8,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
 } from 'class-validator';
 
@@ -56,6 +58,32 @@ export class CreateUserDto {
   phone?: string;
 
   @ApiProperty({ type: [String], description: 'Role ids to assign', example: [] })
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  roleIds!: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Records the administrator confirmed connecting to the new account, as `parent:<id>` or ' +
+      '`employee:<id>`, from POST /users/link-candidates. Nothing is connected without this.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(2)
+  @Matches(/^(parent|employee):[0-9a-f-]{36}$/, { each: true })
+  linkRecords?: string[];
+}
+
+/** Which records a new account would be connected to, for the administrator to confirm. */
+export class LinkCandidatesDto {
+  @ApiProperty({ example: 'reception@school.edu.jo' })
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({ type: [String], description: 'Role ids the new account will have' })
   @IsArray()
   @ArrayUnique()
   @IsUUID('4', { each: true })

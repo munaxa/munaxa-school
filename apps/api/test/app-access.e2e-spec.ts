@@ -4,7 +4,8 @@
  * connected to their record, which is what the parent app, the student app, the teacher app and
  * staff self-service look people up by. Staff of a school that signs in with Munaxa get no School
  * password: Identity is asked to invite them (its endpoint is stubbed here), and a temporary School
- * password is discarded the first time they sign in with Munaxa.
+ * password is discarded the first time they sign in with Munaxa. A record is connected on the
+ * users page only when the admin confirms it, and Forgot password sends those staff nothing.
  */
 import { createSign, generateKeyPairSync } from 'node:crypto';
 import { Test } from '@nestjs/testing';
@@ -396,14 +397,118 @@ describe('App access (e2e)', () => {
     expect(res.body.munaxaInvitation).toBe('unavailable');
   });
 
-  it('connects a parent account made on the users page to the parent record with that email', async () => {
+  it('tells the admin when Identity sent an invitation moments ago, or could not make the account yet', async () => {
+    const created = await http()
+      .post('/api/v1/users')
+      .set(auth(adminToken))
+      .send({ email: 'busy.desk@app-access.example', roleIds: [receptionistRoleId] })
+      .expect((r) => expect(r.status).toBe(201));
+    const id = created.body.user.id as string;
+    const answer = (status: number, error: string) => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status,
+        json: () => Promise.resolve({ error }),
+      }) as typeof fetch;
+    };
+    answer(429, 'invited_recently');
+    const recently = await http()
+      .post(`/api/v1/users/${id}/munaxa-invitation`)
+      .set(auth(adminToken));
+    expect(recently.body.munaxaInvitation).toBe('recently');
+    answer(409, 'try_again');
+    const race = await http().post(`/api/v1/users/${id}/munaxa-invitation`).set(auth(adminToken));
+    expect(race.body.munaxaInvitation).toBe('unavailable');
+    answer(409, 'domain_belongs_to_another_organisation');
+    const elsewhere = await http()
+      .post(`/api/v1/users/${id}/munaxa-invitation`)
+      .set(auth(adminToken));
+    expect(elsewhere.body.munaxaInvitation).toBe('refused');
+  });
+
+  it('connects a parent account made on the users page only to a record the admin confirmed', async () => {
+    const candidates = await http()
+      .post('/api/v1/users/link-candidates')
+      .set(auth(adminToken))
+      .send({ email: 'OMAR@app-access.example', roleIds: [parentRoleId] });
+    expect(candidates.status).toBe(200);
+    expect(candidates.body).toEqual([{ kind: 'parent', id: autoParentId, name: 'Omar Parent' }]);
+
+    // Not confirmed: the account is made, nothing is connected (review L-4).
+    const unconfirmed = await http()
+      .post('/api/v1/users')
+      .set(auth(adminToken))
+      .send({ email: 'omar.two@app-access.example', roleIds: [parentRoleId] });
+    expect(unconfirmed.status).toBe(201);
+    expect(unconfirmed.body.linked).toEqual([]);
+
+    // A confirmed id that is not a candidate for this email is ignored.
+    const elsewhere = await http()
+      .post('/api/v1/users')
+      .set(auth(adminToken))
+      .send({
+        email: 'omar.three@app-access.example',
+        roleIds: [parentRoleId],
+        linkRecords: [`parent:${autoParentId}`],
+      });
+    expect(elsewhere.status).toBe(201);
+    expect(elsewhere.body.linked).toEqual([]);
+
     const res = await http()
       .post('/api/v1/users')
       .set(auth(adminToken))
-      .send({ email: 'OMAR@app-access.example', roleIds: [parentRoleId] });
+      .send({
+        email: 'OMAR@app-access.example',
+        roleIds: [parentRoleId],
+        linkRecords: [`parent:${autoParentId}`],
+      });
     expect(res.status).toBe(201);
     expect(res.body.temporaryPassword).toEqual(expect.any(String));
     expect(res.body.linked).toEqual([`parent:${autoParentId}`]);
+  });
+
+  it('sends no School password from Forgot password to staff who sign in with Munaxa', async () => {
+    const email = 'munaxa.only@app-access.example';
+    // The reset audit outlives the test tenant: count only this run's rows.
+    const since = new Date();
+    await withPlatform(prisma, async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          tenantId: TENANT_ID,
+          email,
+          status: 'ACTIVE',
+          mustChangePassword: false,
+          passwordHash: null,
+        },
+      });
+      const role = await tx.role.findFirstOrThrow({
+        where: { tenantId: TENANT_ID, key: 'Receptionist' },
+      });
+      await tx.userRole.create({ data: { tenantId: TENANT_ID, userId: user.id, roleId: role.id } });
+    });
+    const res = await http()
+      .post('/api/v1/auth/password/reset/request')
+      .send({ email, tenantSlug: SLUG });
+    expect(res.status).toBe(202);
+    const user = await userByEmail(email);
+    expect(user?.passwordHash).toBeNull();
+    expect(user?.mustChangePassword).toBe(false);
+    const skipped = await withPlatform(prisma, (tx) =>
+      tx.passwordResetAudit.count({
+        where: { email, action: 'reset.skipped_munaxa', createdAt: { gte: since } },
+      }),
+    );
+    expect(skipped).toBe(1);
+
+    // A parent still gets a temporary School password.
+    const parentEmail = 'omar.two@app-access.example';
+    await http()
+      .post('/api/v1/auth/password/reset/request')
+      .send({ email: parentEmail, tenantSlug: SLUG })
+      .expect(202);
+    const parent = await userByEmail(parentEmail);
+    expect(parent?.mustChangePassword).toBe(true);
+    expect(parent?.passwordResetIssuedAt).not.toBeNull();
   });
 
   it('discards a temporary School password at the first Munaxa sign-in', async () => {

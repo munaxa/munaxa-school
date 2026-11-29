@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -19,7 +20,13 @@ import {
 } from '../auth/identity-sign-in/identity-sign-in.service';
 import { AppAccessRepository, type AppAccessGrant } from './app-access.repository';
 import { UsersRepository, type NewAccountSignIn } from './users.repository';
-import { CreateUserDto, GrantAppAccessDto, SetUserRolesDto, UpdateUserDto } from './users.dto';
+import {
+  CreateUserDto,
+  GrantAppAccessDto,
+  LinkCandidatesDto,
+  SetUserRolesDto,
+  UpdateUserDto,
+} from './users.dto';
 
 /**
  * How a new account was told how to sign in. `temporaryPassword` (shown to the admin once) for a
@@ -67,6 +74,17 @@ export class UsersController {
       user.username ||
       undefined;
     return { user, linked, ...(await this.deliver(signIn, user.email, name)) };
+  }
+
+  @Post('link-candidates')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Parent or employee records a new account with this email and these roles could be ' +
+      'connected to, for the administrator to confirm (sent as linkRecords on create)',
+  })
+  linkCandidates(@Body() dto: LinkCandidatesDto) {
+    return this.repo.linkCandidates(dto.email, dto.roleIds);
   }
 
   @Post(':id/munaxa-invitation')
