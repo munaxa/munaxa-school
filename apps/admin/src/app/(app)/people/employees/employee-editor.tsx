@@ -403,6 +403,8 @@ export function EmployeeEditor({
               onChange={(e) => set('isTeacher', e.target.checked)}
               label={t('hr.isTeacher')}
             />
+            {/* Walkthrough M-5: the employee record and the sign-in are separate on purpose. */}
+            <p className="text-xs text-muted-foreground">{t('hr.appAccessHint')}</p>
             {form.isTeacher ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={t('people.specialization')}>

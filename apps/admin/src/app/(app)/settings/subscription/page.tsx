@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { PLAN_FEATURE_LABELS } from '@school/domain';
+import { humanizeKey } from '@/lib/auth';
 import { Shell, usePrincipal } from '@/components/shell';
 import {
   Badge,
@@ -193,9 +195,11 @@ export default function SubscriptionSettingsPage() {
                 </ul>
                 {p.features.length ? (
                   <div className="flex flex-wrap gap-1 pt-1">
-                    {p.features.slice(0, 6).map((f) => (
+                    {/* Walkthrough M-14: the feature's name, never its key. */}
+                    {p.features.map((f) => (
                       <Badge key={f} tone="muted">
-                        {f.replace(/_/g, ' ')}
+                        {(PLAN_FEATURE_LABELS as Record<string, string | undefined>)[f] ??
+                          humanizeKey(f)}
                       </Badge>
                     ))}
                   </div>

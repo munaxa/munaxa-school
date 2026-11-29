@@ -218,7 +218,7 @@
     "finance": "Finance",
     "financeDashboard": "Finance dashboard",
     "financeReports": "Finance reports",
-    "feeConfig": "Fee configuration",
+    "feeConfig": "Fees",
     "collections": "Collections",
     "communication": "Communication",
     "reports": "Reports",
@@ -2043,6 +2043,7 @@
     },
     "teaching": "Teaching",
     "isTeacher": "Teaching staff — appears on the Teachers tab and can be given lessons",
+    "appAccessHint": "This does not let them sign in. After saving, open the employee and choose \"Give app access\" to invite them.",
     "specializationPlaceholder": "e.g. Mathematics",
     "noSubjectsYet": "No subjects in the catalogue yet — add them under Timetable → Subjects, then choose them here.",
     "employeeNumberAuto": "Issued on save"

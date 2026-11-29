@@ -168,12 +168,6 @@ const NAV_GROUPS: NavGroup[] = [
         icon: 'feeConfig',
         perm: 'finance:manage',
       },
-      {
-        href: '/settings/fee-catalog',
-        labelKey: 'nav.feeCatalog',
-        icon: 'feePlans',
-        perm: 'finance:manage',
-      },
     ],
   },
   {
