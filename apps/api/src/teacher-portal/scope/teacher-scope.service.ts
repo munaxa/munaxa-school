@@ -22,10 +22,39 @@ const SCHOOL_WIDE_PERMISSIONS: readonly string[] = [
 const TEACHING_PERMISSIONS: readonly string[] = [
   Permission.HOMEWORK_MANAGE,
   Permission.GRADE_IMPORT,
+  Permission.ATTENDANCE_CREATE,
 ];
+
+/** System roles whose holders act as family (a parent or a student), never as staff. */
+const FAMILY_ROLE_KEYS: readonly string[] = ['Parent', 'Student'];
+
+/**
+ * What a restricted caller may reach. `null` from {@link TeacherScopeService.scope} means the
+ * caller is not restricted (school-wide staff, or staff who neither teach nor act as family).
+ */
+export interface CallerScope {
+  /** Restricted as a teacher (Teacher profile, or teaching permissions without one). */
+  teacher: boolean;
+  /** Restricted as family (Parent or Student profile, or a Parent/Student role). */
+  family: boolean;
+  /** Acts as a parent (Parent profile or role). */
+  parent: boolean;
+  /** Acts as a student (Student profile or role). */
+  student: boolean;
+  /** Sections the caller teaches (read and write). */
+  teachSections: string[];
+  /** Students the caller may read as family: their own children, or themselves. */
+  familyStudents: string[];
+  /** Current sections of those students (read only: homework, class messages). */
+  familySections: string[];
+}
+
+/** One scope per request: the context object lives exactly as long as the request. */
+const scopeCache = new WeakMap<object, Promise<CallerScope | null>>();
 
 export const NOT_YOUR_CLASS = 'This class is not one of yours';
 export const NOT_YOUR_SUBJECT = 'You do not teach this subject in this class';
+export const NOT_YOUR_STUDENT = 'This student is not in your classes or linked to your account';
 
 export interface ClassSubjects {
   /** True when the teacher is assigned to the class without a subject (class teacher). */
@@ -50,6 +79,17 @@ export function subjectAllowed(subjects: ClassSubjects | undefined, subject: str
  * Used by the teacher app (`/teacher/*`) and by the shared attendance, homework, grade, section and
  * student endpoints, so the same rule holds on every surface a teacher can reach.
  */
+/** Published, not deleted, and its semester has not ended (old timetables stop counting). */
+function currentPublishedPlan() {
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  return {
+    status: 'PUBLISHED' as const,
+    deletedAt: null,
+    semester: { endDate: { gte: today } },
+  };
+}
+
 @Injectable()
 export class TeacherScopeService extends TenantRepository {
   private permissions(): string[] {
@@ -85,7 +125,7 @@ export class TeacherScopeService extends TenantRepository {
         tx.scheduledClass.findMany({
           where: {
             teacherId,
-            sectionTimetable: { deletedAt: null, plan: { status: 'PUBLISHED', deletedAt: null } },
+            sectionTimetable: { deletedAt: null, plan: currentPublishedPlan() },
           },
           select: { sectionTimetable: { select: { sectionId: true } } },
         }),
@@ -99,41 +139,213 @@ export class TeacherScopeService extends TenantRepository {
     });
   }
 
+  /** The acting user's Parent and Student profiles and whether they hold a family role. */
+  private async familyProfile(): Promise<{
+    parentId: string | null;
+    studentId: string | null;
+    roleKeys: string[];
+  }> {
+    const userId = TenantContextStore.get()?.actorUserId;
+    if (!userId) return { parentId: null, studentId: null, roleKeys: [] };
+    return this.run(async (tx) => {
+      const [parent, student, roles] = await Promise.all([
+        tx.parent.findFirst({ where: { userId, deletedAt: null }, select: { id: true } }),
+        tx.student.findFirst({ where: { userId, deletedAt: null }, select: { id: true } }),
+        tx.userRole.findMany({
+          where: { userId, role: { key: { in: [...FAMILY_ROLE_KEYS] } } },
+          select: { role: { select: { key: true } } },
+        }),
+      ]);
+      return {
+        parentId: parent?.id ?? null,
+        studentId: student?.id ?? null,
+        roleKeys: roles.map((r) => r.role.key),
+      };
+    });
+  }
+
+  private async computeScope(): Promise<CallerScope | null> {
+    if (this.isSchoolWide()) return null;
+    const held = this.permissions();
+    const [teacherProfile, family] = await Promise.all([
+      this.currentTeacher(),
+      this.familyProfile(),
+    ]);
+    const teacher = teacherProfile !== null || TEACHING_PERMISSIONS.some((p) => held.includes(p));
+    const parent = family.parentId !== null || family.roleKeys.includes('Parent');
+    const student = family.studentId !== null || family.roleKeys.includes('Student');
+    const isFamily = parent || student;
+    if (!teacher && !isFamily) return null;
+
+    const teachSections = teacherProfile ? await this.sectionIdsForTeacher(teacherProfile.id) : [];
+    const familyStudents: string[] = [];
+    if (family.studentId) familyStudents.push(family.studentId);
+    if (family.parentId) {
+      const links = await this.run((tx) =>
+        tx.parentStudent.findMany({
+          where: { parentId: family.parentId!, student: { deletedAt: null } },
+          select: { studentId: true },
+        }),
+      );
+      familyStudents.push(...links.map((l) => l.studentId));
+    }
+    const familySections =
+      familyStudents.length === 0
+        ? []
+        : (
+            await this.run((tx) =>
+              tx.student.findMany({
+                where: { id: { in: familyStudents }, sectionId: { not: null } },
+                select: { sectionId: true },
+              }),
+            )
+          ).map((r) => r.sectionId as string);
+    return {
+      teacher,
+      family: isFamily,
+      parent,
+      student,
+      teachSections,
+      familyStudents: [...new Set(familyStudents)],
+      familySections: [...new Set(familySections)],
+    };
+  }
+
   /**
-   * The sections the caller is limited to, or `null` when the caller is not restricted.
-   * A teacher (Teacher profile, or teaching permissions) without school-wide permissions is
-   * limited to their own classes; an unlinked teacher login gets an empty list.
+   * What the caller may reach, or `null` when not restricted. Teachers are limited to the classes
+   * they teach; parents to their children; students to themselves. An unlinked teacher or family
+   * login gets empty lists (sees nothing) rather than school-wide reach.
+   */
+  scope(): Promise<CallerScope | null> {
+    const ctx = TenantContextStore.get();
+    if (!ctx) return this.computeScope();
+    let cached = scopeCache.get(ctx);
+    if (!cached) {
+      cached = this.computeScope();
+      scopeCache.set(ctx, cached);
+    }
+    return cached;
+  }
+
+  /**
+   * The sections the caller may list, or `null` when not restricted: the classes they teach plus,
+   * for family, the classes of their children (or their own class).
    */
   async allowedSectionIds(): Promise<string[] | null> {
-    if (this.isSchoolWide()) return null;
-    const teacher = await this.currentTeacher();
-    if (teacher) return this.sectionIdsForTeacher(teacher.id);
-    const held = this.permissions();
-    return TEACHING_PERMISSIONS.some((p) => held.includes(p)) ? [] : null;
+    const scope = await this.scope();
+    if (!scope) return null;
+    return [...new Set([...scope.teachSections, ...scope.familySections])];
   }
 
-  /** 403 unless the caller may act on this section. */
-  async assertSection(sectionId: string): Promise<void> {
-    const allowed = await this.allowedSectionIds();
-    if (allowed && !allowed.includes(sectionId)) throw new ForbiddenException(NOT_YOUR_CLASS);
+  /**
+   * 403 unless the caller may act on this section. `write` (the default) needs a class the caller
+   * teaches; `read` also accepts the class of a family member.
+   */
+  async assertSection(sectionId: string, mode: 'read' | 'write' = 'write'): Promise<void> {
+    const scope = await this.scope();
+    if (!scope) return;
+    if (scope.teachSections.includes(sectionId)) return;
+    if (mode === 'read' && scope.familySections.includes(sectionId)) return;
+    throw new ForbiddenException(NOT_YOUR_CLASS);
   }
 
-  /** 403 unless every student is currently in one of the caller's classes. */
+  /**
+   * 403 unless every student is in one of the caller's classes (or, with `sectionId`, in that
+   * class, which must be one the caller teaches). Family callers may reach only their own
+   * children or themselves, and never with `sectionId` (a class-wide action).
+   */
   async assertStudents(studentIds: string[], sectionId?: string): Promise<void> {
-    const allowed = await this.allowedSectionIds();
-    if (!allowed) return;
+    const scope = await this.scope();
+    if (!scope) return;
     const unique = [...new Set(studentIds)];
-    if (unique.length === 0) return;
-    const sections = sectionId ? [sectionId] : allowed;
-    if (sectionId && !allowed.includes(sectionId)) throw new ForbiddenException(NOT_YOUR_CLASS);
-    const found = await this.run((tx) =>
-      tx.student.count({
-        where: { id: { in: unique }, deletedAt: null, sectionId: { in: sections } },
-      }),
-    );
-    if (found !== unique.length) {
-      throw new ForbiddenException('These students are not in your class');
+    if (sectionId && !scope.teachSections.includes(sectionId)) {
+      throw new ForbiddenException(NOT_YOUR_CLASS);
     }
+    if (unique.length === 0) return;
+    const rest = sectionId ? unique : unique.filter((id) => !scope.familyStudents.includes(id));
+    if (rest.length === 0) return;
+    const sections = sectionId ? [sectionId] : scope.teachSections;
+    const found =
+      sections.length === 0
+        ? 0
+        : await this.run((tx) =>
+            tx.student.count({
+              where: { id: { in: rest }, deletedAt: null, sectionId: { in: sections } },
+            }),
+          );
+    if (found !== rest.length) throw new ForbiddenException(NOT_YOUR_STUDENT);
+  }
+
+  /**
+   * A Prisma `where` fragment limiting a Student query to what the caller may see, or `null`
+   * when not restricted.
+   */
+  async studentWhere(): Promise<{ OR: object[] } | null> {
+    const scope = await this.scope();
+    if (!scope) return null;
+    return {
+      OR: [{ sectionId: { in: scope.teachSections } }, { id: { in: scope.familyStudents } }],
+    };
+  }
+
+  /**
+   * Every student the caller may see, or `null` when not restricted: the students of the classes
+   * they teach plus their own children (or themselves).
+   */
+  async allowedStudentIds(): Promise<string[] | null> {
+    const where = await this.studentWhere();
+    if (!where) return null;
+    const rows = await this.run((tx) =>
+      tx.student.findMany({ where: { deletedAt: null, ...where }, select: { id: true } }),
+    );
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * For a restricted teacher, the subjects they teach in each of their classes; `null` when the
+   * caller is not restricted as a teacher. Used to hide other teachers' grades.
+   */
+  async teacherSubjects(): Promise<Map<string, ClassSubjects> | null> {
+    const scope = await this.scope();
+    if (!scope || !scope.teacher) return null;
+    const teacher = await this.currentTeacher();
+    if (!teacher) return new Map();
+    return this.subjectsBySection(teacher.id, scope.teachSections);
+  }
+
+  /** For a restricted teacher: 403 unless they teach `subject` in `sectionId`. */
+  async assertSubject(sectionId: string, subject: string): Promise<void> {
+    const subjects = await this.teacherSubjects();
+    if (!subjects) return;
+    if (!subjectAllowed(subjects.get(sectionId), subject)) {
+      throw new ForbiddenException(NOT_YOUR_SUBJECT);
+    }
+  }
+
+  /**
+   * For a restricted teacher: 403 unless they created the record (`createdById` is the user who
+   * set the homework or recorded the behavior note). Keeps one teacher from changing another's.
+   */
+  async assertOwnRecord(createdById: string | null, message: string): Promise<void> {
+    const scope = await this.scope();
+    if (!scope || !scope.teacher) return;
+    const userId = TenantContextStore.get()?.actorUserId;
+    if (!userId || createdById !== userId) throw new ForbiddenException(message);
+  }
+
+  /**
+   * Grades of one student that the caller may see: a restricted teacher sees only the subjects
+   * they teach in the student's class (all of them as class teacher, or for their own child).
+   */
+  async filterGrades<T extends { subject: string }>(studentId: string, records: T[]): Promise<T[]> {
+    const scope = await this.scope();
+    if (!scope || !scope.teacher || scope.familyStudents.includes(studentId)) return records;
+    const student = await this.run((tx) =>
+      tx.student.findFirst({ where: { id: studentId }, select: { sectionId: true } }),
+    );
+    if (!student?.sectionId) return [];
+    const subjects = (await this.teacherSubjects())?.get(student.sectionId);
+    return records.filter((r) => subjectAllowed(subjects, r.subject));
   }
 
   /** Subjects a teacher teaches per class: assignments plus published timetable lessons. */
@@ -150,7 +362,7 @@ export class TeacherScopeService extends TenantRepository {
             sectionTimetable: {
               sectionId: { in: sectionIds },
               deletedAt: null,
-              plan: { status: 'PUBLISHED', deletedAt: null },
+              plan: currentPublishedPlan(),
             },
           },
           select: {
@@ -187,8 +399,9 @@ export class TeacherScopeService extends TenantRepository {
    * `subject` in that student's class. Keeps one teacher from overwriting another's grades.
    */
   async assertGradeWrite(studentIds: string[], subject: string): Promise<void> {
-    const allowed = await this.allowedSectionIds();
-    if (!allowed) return;
+    const scope = await this.scope();
+    if (!scope) return;
+    if (!scope.teacher) throw new ForbiddenException(NOT_YOUR_CLASS);
     await this.assertStudents(studentIds);
     const teacher = await this.currentTeacher();
     if (!teacher) throw new ForbiddenException(NOT_YOUR_CLASS);
@@ -196,6 +409,7 @@ export class TeacherScopeService extends TenantRepository {
     const rows = await this.run((tx) =>
       tx.student.findMany({ where: { id: { in: unique } }, select: { sectionId: true } }),
     );
+    if (rows.some((r) => !r.sectionId)) throw new ForbiddenException(NOT_YOUR_CLASS);
     const sectionIds = [...new Set(rows.map((r) => r.sectionId).filter((x): x is string => !!x))];
     const subjects = await this.subjectsBySection(teacher.id, sectionIds);
     for (const id of sectionIds) {

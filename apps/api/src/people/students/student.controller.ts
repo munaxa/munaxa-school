@@ -56,12 +56,16 @@ export class StudentController {
     @Query('status') status?: StudentStatus,
     @Query('search') search?: string,
   ) {
-    // Teachers (attendance markers) list only the students of their own classes (M-8).
-    const allowed = await this.teacherScope.allowedSectionIds();
-    if (allowed && sectionId && !allowed.includes(sectionId)) return [];
+    // Teachers (attendance markers) list only the students of their own classes (M-8); family
+    // accounts only their own children (or themselves).
+    const scope = await this.teacherScope.scope();
     const students = await this.service.list({ sectionId, status, search });
-    return allowed
-      ? students.filter((s) => !!s.sectionId && allowed.includes(s.sectionId))
+    return scope
+      ? students.filter(
+          (s) =>
+            (!!s.sectionId && scope.teachSections.includes(s.sectionId)) ||
+            scope.familyStudents.includes(s.id),
+        )
       : students;
   }
 

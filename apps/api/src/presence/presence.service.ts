@@ -11,6 +11,7 @@ import type {
   CreatePresenceEventDto,
   UpdateAttendanceSettingsDto,
 } from './presence.dto';
+import { TeacherScopeService } from '../teacher-portal/scope/teacher-scope.service';
 
 /**
  * Campus Presence + Transportation services (Phase 21). Separate from Academic Attendance; the
@@ -22,7 +23,23 @@ export class PresenceService {
   constructor(
     private readonly repo: PresenceRepository,
     private readonly identification: IdentificationRegistry,
+    private readonly teacherScope: TeacherScopeService,
   ) {}
+
+  /**
+   * Teachers, parents and students reach only the students they may see (M-2). With a studentId
+   * that student must be in scope; without one the list is limited to the students in scope.
+   */
+  private async scopedFilter(
+    studentId: string | undefined,
+  ): Promise<{ studentId?: string; studentIds?: string[] }> {
+    if (studentId) {
+      await this.teacherScope.assertStudents([studentId]);
+      return { studentId };
+    }
+    const allowed = await this.teacherScope.allowedStudentIds();
+    return allowed ? { studentIds: allowed } : {};
+  }
 
   /**
    * Resolve the subject student: an explicit studentId, or a card UID via the matching
@@ -96,6 +113,9 @@ export class PresenceService {
     if (!(await this.repo.studentExists(studentId))) {
       throw new BadRequestException('Student not found in this tenant');
     }
+    // A scanned card proves the student is at the gate; a typed-in student must be one of the
+    // teacher's own (M-2).
+    if (dto.studentId) await this.teacherScope.assertStudents([studentId]);
     const occurredAt = dto.occurredAt ? new Date(dto.occurredAt) : new Date();
     const result = await this.repo.createPresenceEvent({
       studentId,
@@ -112,8 +132,8 @@ export class PresenceService {
     return result;
   }
 
-  listPresence(studentId: string | undefined, take = 100): Promise<StudentPresenceEvent[]> {
-    return this.repo.listPresence({ ...(studentId ? { studentId } : {}), take });
+  async listPresence(studentId: string | undefined, take = 100): Promise<StudentPresenceEvent[]> {
+    return this.repo.listPresence({ ...(await this.scopedFilter(studentId)), take });
   }
 
   // ---------------------------------------------------------- transport
@@ -126,6 +146,7 @@ export class PresenceService {
     if (!(await this.repo.studentExists(studentId))) {
       throw new BadRequestException('Student not found in this tenant');
     }
+    if (dto.studentId) await this.teacherScope.assertStudents([studentId]);
     if (!(await this.repo.busExists(dto.busId))) {
       throw new BadRequestException('Bus not found in this tenant');
     }
@@ -144,8 +165,8 @@ export class PresenceService {
     return result;
   }
 
-  listBus(studentId: string | undefined, take = 100): Promise<BusAttendanceEvent[]> {
-    return this.repo.listBus({ ...(studentId ? { studentId } : {}), take });
+  async listBus(studentId: string | undefined, take = 100): Promise<BusAttendanceEvent[]> {
+    return this.repo.listBus({ ...(await this.scopedFilter(studentId)), take });
   }
 
   // ----------------------------------------------------------- timeline
@@ -154,6 +175,7 @@ export class PresenceService {
     if (!(await this.repo.studentExists(studentId))) {
       throw new BadRequestException('Student not found in this tenant');
     }
+    await this.teacherScope.assertStudents([studentId]);
     return this.repo.timeline(studentId, take);
   }
 }

@@ -90,6 +90,20 @@ describe('Academics (e2e)', () => {
         },
       });
       await rbac.assignRole(tx, TENANT, parent.id, RoleKey.Parent);
+      // Parents read only their own children's records, so link this parent to the student.
+      const profile = await tx.parent.create({
+        data: {
+          tenantId: TENANT,
+          userId: parent.id,
+          firstNameEn: 'Huda',
+          lastNameEn: 'H',
+          firstNameAr: 'هدى',
+          lastNameAr: 'ح',
+        },
+      });
+      await tx.parentStudent.create({
+        data: { tenantId: TENANT, parentId: profile.id, studentId, relation: 'MOTHER' },
+      });
     });
 
     adminToken = await login('admin@ac.example');

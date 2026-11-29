@@ -85,10 +85,18 @@ export class PresenceRepository extends TenantRepository {
     });
   }
 
-  listPresence(filter: { studentId?: string; take: number }): Promise<StudentPresenceEvent[]> {
+  listPresence(filter: {
+    studentId?: string;
+    studentIds?: string[];
+    take: number;
+  }): Promise<StudentPresenceEvent[]> {
     return this.run((tx, tenantId) =>
       tx.studentPresenceEvent.findMany({
-        where: { tenantId, ...(filter.studentId ? { studentId: filter.studentId } : {}) },
+        where: {
+          tenantId,
+          ...(filter.studentId ? { studentId: filter.studentId } : {}),
+          ...(filter.studentIds ? { studentId: { in: filter.studentIds } } : {}),
+        },
         orderBy: { occurredAt: 'desc' },
         take: filter.take,
       }),
@@ -123,10 +131,18 @@ export class PresenceRepository extends TenantRepository {
     });
   }
 
-  listBus(filter: { studentId?: string; take: number }): Promise<BusAttendanceEvent[]> {
+  listBus(filter: {
+    studentId?: string;
+    studentIds?: string[];
+    take: number;
+  }): Promise<BusAttendanceEvent[]> {
     return this.run((tx, tenantId) =>
       tx.busAttendanceEvent.findMany({
-        where: { tenantId, ...(filter.studentId ? { studentId: filter.studentId } : {}) },
+        where: {
+          tenantId,
+          ...(filter.studentId ? { studentId: filter.studentId } : {}),
+          ...(filter.studentIds ? { studentId: { in: filter.studentIds } } : {}),
+        },
         orderBy: { occurredAt: 'desc' },
         take: filter.take,
       }),

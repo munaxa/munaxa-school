@@ -39,7 +39,7 @@ export class SectionController {
   @RequireAnyPermission(Permission.SECTION_MANAGE, Permission.ATTENDANCE_CREATE)
   async get(@Param('id') id: string) {
     const section = await this.service.get(id);
-    await this.teacherScope.assertSection(section.id);
+    await this.teacherScope.assertSection(section.id, 'read');
     return section;
   }
 

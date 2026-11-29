@@ -13,9 +13,9 @@ export class AnnouncementRepository extends TenantRepository {
     );
   }
 
-  findMany(): Promise<Announcement[]> {
+  findMany(where?: Prisma.AnnouncementWhereInput): Promise<Announcement[]> {
     return this.run((tx) =>
-      tx.announcement.findMany({ orderBy: { createdAt: 'desc' }, take: 100 }),
+      tx.announcement.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100 }),
     );
   }
 

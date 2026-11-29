@@ -46,7 +46,9 @@ export class GradeService {
 
   async list(studentId: string, semesterId?: string): Promise<GradeRecord[]> {
     await this.teacherScope.assertStudents([studentId]);
-    return this.repo.findForStudent(studentId, semesterId);
+    const records = await this.repo.findForStudent(studentId, semesterId);
+    // Teachers see only the subjects they teach in the student's class.
+    return this.teacherScope.filterGrades(studentId, records);
   }
 
   // ----- Grade import engine (CSV) -----------------------------------------
@@ -123,7 +125,10 @@ export class GradeService {
       throw new NotFoundException('Student not found');
     }
     await this.teacherScope.assertStudents([studentId]);
-    const grades = await this.repo.findForStudent(studentId, semesterId);
+    const grades = await this.teacherScope.filterGrades(
+      studentId,
+      await this.repo.findForStudent(studentId, semesterId),
+    );
     const bySubject = new Map<string, { sumPercent: number; count: number }>();
     for (const grade of grades) {
       const percent = (Number(grade.score) / Number(grade.maxScore)) * 100;

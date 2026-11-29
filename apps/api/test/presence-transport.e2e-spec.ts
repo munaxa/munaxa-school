@@ -88,9 +88,24 @@ describe('Campus Presence + Transportation (e2e)', () => {
           },
         });
         await rbac.assignRole(tx, TENANT, u.id, role);
+        return u;
       };
       await mk('admin@pt.example', RoleKey.SchoolAdmin);
-      await mk('parent@pt.example', RoleKey.Parent);
+      const parentUser = await mk('parent@pt.example', RoleKey.Parent);
+      // Parents read only their own children's records, so link this parent to the student.
+      const profile = await tx.parent.create({
+        data: {
+          tenantId: TENANT,
+          userId: parentUser.id,
+          firstNameEn: 'Sami',
+          lastNameEn: 'Haddad',
+          firstNameAr: 'سامي',
+          lastNameAr: 'الحداد',
+        },
+      });
+      await tx.parentStudent.create({
+        data: { tenantId: TENANT, parentId: profile.id, studentId, relation: 'FATHER' },
+      });
     });
 
     adminToken = await login('admin@pt.example');

@@ -12,6 +12,8 @@ import type {
   UpdateHomeworkDto,
 } from './homework.dto';
 
+const NOT_YOUR_HOMEWORK = 'Only the teacher who set this homework can change it';
+
 @Injectable()
 export class HomeworkService {
   constructor(
@@ -25,6 +27,7 @@ export class HomeworkService {
       throw new BadRequestException('Section not found in this tenant');
     }
     await this.teacherScope.assertSection(dto.sectionId);
+    await this.teacherScope.assertSubject(dto.sectionId, dto.subject);
     return this.repo.create({
       sectionId: dto.sectionId,
       subject: dto.subject,
@@ -36,21 +39,36 @@ export class HomeworkService {
   }
 
   async listBySection(sectionId: string): Promise<Homework[]> {
-    await this.teacherScope.assertSection(sectionId);
+    await this.teacherScope.assertSection(sectionId, 'read');
     return this.repo.findBySection(sectionId);
   }
 
   async get(id: string): Promise<Homework> {
     const homework = await this.repo.findById(id);
     if (!homework) throw new NotFoundException('Homework not found');
-    // Teachers reach only homework in their own classes (attachments included).
+    // Teachers reach only homework in their own classes (attachments included); parents and
+    // students only homework of their own class.
+    await this.teacherScope.assertSection(homework.sectionId, 'read');
+    return homework;
+  }
+
+  /** Homework the caller may change: in a class they teach, and set by them if a teacher. */
+  private async getOwn(id: string): Promise<Homework> {
+    const homework = await this.get(id);
     await this.teacherScope.assertSection(homework.sectionId);
+    await this.teacherScope.assertOwnRecord(homework.assignedById, NOT_YOUR_HOMEWORK);
     return homework;
   }
 
   async update(id: string, dto: UpdateHomeworkDto): Promise<Homework> {
-    await this.get(id);
+    const homework = await this.getOwn(id);
     if (dto.sectionId) await this.teacherScope.assertSection(dto.sectionId);
+    if (dto.subject !== undefined || dto.sectionId) {
+      await this.teacherScope.assertSubject(
+        dto.sectionId ?? homework.sectionId,
+        dto.subject ?? homework.subject,
+      );
+    }
     return this.repo.update(id, {
       ...(dto.subject !== undefined ? { subject: dto.subject } : {}),
       ...(dto.title !== undefined ? { title: dto.title } : {}),
@@ -60,13 +78,13 @@ export class HomeworkService {
   }
 
   async remove(id: string): Promise<void> {
-    await this.get(id);
+    await this.getOwn(id);
     await this.repo.softDelete(id);
   }
 
   // ----- Attachments (secure direct-to-S3 upload) --------------------------
   async presignAttachment(homeworkId: string, dto: PresignAttachmentDto): Promise<PresignedUpload> {
-    await this.get(homeworkId);
+    await this.getOwn(homeworkId);
     const key = this.storage.buildKey(requireTenantId(), `homework/${homeworkId}`, dto.fileName);
     return this.storage.presignUpload(key, dto.contentType, dto.size);
   }
@@ -75,7 +93,7 @@ export class HomeworkService {
     homeworkId: string,
     dto: ConfirmAttachmentDto,
   ): Promise<HomeworkAttachment> {
-    await this.get(homeworkId);
+    await this.getOwn(homeworkId);
     // The client echoes back a fileKey from the presign step — verify it is the tenant's own key
     // and re-validate the declared type/size (the presign URL could be skipped entirely).
     this.storage.assertKeyInTenant(dto.fileKey);
