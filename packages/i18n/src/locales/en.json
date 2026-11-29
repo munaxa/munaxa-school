@@ -1201,7 +1201,11 @@
     "noYears": "No academic years yet.",
     "termName": "Semester name",
     "addTerm": "Add semester",
-    "noTerms": "No semesters."
+    "noTerms": "No semesters.",
+    "addStandardGrades": "Add KG to Grade 12",
+    "addStandardGradesHint": "Adds the usual grades for levels this campus does not have yet; rename or delete any afterwards.",
+    "standardGradesAdded": "Grades added.",
+    "rename": "Rename"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -2109,6 +2113,48 @@
       "recently": "An invitation was sent to this address a few minutes ago. Wait 10 minutes before sending it again.",
       "refused": "Munaxa did not accept this email address. Check it and try again.",
       "unavailable": "The invitation could not be sent right now. Open the account under Users and send it again later."
+    }
+  },
+  "setup": {
+    "title": "Set up your school",
+    "done": "done",
+    "stepDone": "done",
+    "stepTodo": "to do",
+    "needSchoolAndCampus": "First add your school and its campus under School structure.",
+    "openSchoolStructure": "Open School structure",
+    "steps": {
+      "school": {
+        "title": "School and campus",
+        "hint": "Your school's name and its main campus."
+      },
+      "year": {
+        "title": "Academic year and semesters",
+        "hint": "The year's dates and its semesters."
+      },
+      "grades": {
+        "title": "Grades and classes",
+        "hint": "Grades (KG to Grade 12) and their classes, such as 1 A."
+      },
+      "subjects": {
+        "title": "Subjects",
+        "hint": "What is taught, for the timetable and grades."
+      },
+      "fees": {
+        "title": "Fees",
+        "hint": "Fees per grade for this year; admissions need them."
+      },
+      "activate": {
+        "title": "Activate the year",
+        "hint": "Checks that everything above is ready, then starts the year."
+      },
+      "staff": {
+        "title": "Teachers and staff",
+        "hint": "Add them in HR, then give them app access."
+      },
+      "students": {
+        "title": "Students",
+        "hint": "Admit families, or import existing students."
+      }
     }
   }
 }

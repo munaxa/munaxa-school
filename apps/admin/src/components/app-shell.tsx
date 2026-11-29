@@ -548,7 +548,7 @@ function CurrentYearIndicator() {
   if (!year) {
     return (
       <Link
-        href="/structure/academic-year"
+        href={'/#setup' as never}
         className="hidden items-center gap-2 whitespace-nowrap rounded-lg border border-accent-warm/40 bg-accent-warm/10 px-3 py-1.5 text-xs font-medium text-accent-warm xl:flex"
         title={t('shell.noActiveYear')}
       >

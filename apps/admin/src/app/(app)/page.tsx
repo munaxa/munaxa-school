@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Shell, usePrincipal } from '@/components/shell';
+import { SetupChecklist } from '@/components/setup-checklist';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrivacy } from '@/components/privacy-provider';
 import { dashboardApi, type DashboardOverview } from '@/lib/dashboard';
@@ -113,6 +114,9 @@ function Dashboard() {
           </p>
         </div>
       </div>
+
+      {/* First-time setup, in order (walkthrough H-5). Shown until every step is done. */}
+      {can('academicyear:manage') ? <SetupChecklist /> : null}
 
       {error && !data ? (
         <Card>

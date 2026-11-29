@@ -20,6 +20,7 @@ import { ClassroomRepository } from './classrooms/classroom.repository';
 import { SectionController } from './sections/section.controller';
 import { SectionService } from './sections/section.service';
 import { SectionRepository } from './sections/section.repository';
+import { SetupStatusController, SetupStatusRepository } from './setup-status.controller';
 
 /** School structure management: School → Campus → AcademicYear/Semester, Grade → Section, Classroom. */
 @Module({
@@ -31,8 +32,10 @@ import { SectionRepository } from './sections/section.repository';
     GradeController,
     ClassroomController,
     SectionController,
+    SetupStatusController,
   ],
   providers: [
+    SetupStatusRepository,
     SchoolService,
     SchoolRepository,
     CampusService,
