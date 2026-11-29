@@ -2,7 +2,7 @@
     <!-- The apps talk to the School API; release builds need this (debug adds it on its own). -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="@string/app_name"
+        android:label="${munaxaAppName}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

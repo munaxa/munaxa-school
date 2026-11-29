@@ -48,19 +48,19 @@ android {
         create("parent") {
             dimension = "audience"
             applicationId = "com.munaxa.parent"
-            resValue("string", "app_name", "Munaxa Parent")
+            manifestPlaceholders["munaxaAppName"] = "Munaxa Parent"
             manifestPlaceholders["munaxaSignInScheme"] = "com.munaxa.parent"
         }
         create("student") {
             dimension = "audience"
             applicationId = "com.munaxa.student"
-            resValue("string", "app_name", "Munaxa Student")
+            manifestPlaceholders["munaxaAppName"] = "Munaxa Student"
             manifestPlaceholders["munaxaSignInScheme"] = "com.munaxa.student"
         }
         create("teacher") {
             dimension = "audience"
             applicationId = "com.munaxa.teacher"
-            resValue("string", "app_name", "Munaxa Teacher")
+            manifestPlaceholders["munaxaAppName"] = "Munaxa Teacher"
             // Matches the app's default MUNAXA_SIGN_IN_RETURN (com.munaxa.teacher://signed-in).
             manifestPlaceholders["munaxaSignInScheme"] = "com.munaxa.teacher"
         }
