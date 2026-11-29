@@ -40,6 +40,7 @@ const IDENTITY_OUTCOMES: Record<string, string> = {
   'no-account': 'auth.identityNoAccount',
   blocked: 'auth.identityBlocked',
   'mfa-required': 'auth.identityMfaRequired',
+  'unverified-email': 'auth.identityUnverifiedEmail',
 };
 
 export default function LoginPage() {

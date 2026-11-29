@@ -106,23 +106,38 @@ export class IdentitySignInService {
   }
 
   /** `app`: a mobile app's PKCE challenge, already checked by the caller. */
-  start(school: string, app?: string): { url: string; pending: PendingSignIn } | null {
+  start(
+    school: string,
+    app?: string,
+    options: { readonly mfa?: boolean } = {},
+  ): { url: string; pending: PendingSignIn } | null {
     const client = this.clientFor(school);
     if (client === undefined) return null;
     if (app !== undefined && !this.appsEnabled) return null;
-    const started = beginSignIn(this.issuer, this.redirectUri, client);
+    const started = beginSignIn(this.issuer, this.redirectUri, client, options);
     return app === undefined ? started : { ...started, pending: { ...started.pending, app } };
   }
 
   async complete(
     pending: PendingSignIn | null,
-    query: { readonly code?: unknown; readonly state?: unknown; readonly error?: unknown },
+    query: {
+      readonly code?: unknown;
+      readonly state?: unknown;
+      readonly error?: unknown;
+      readonly error_description?: unknown;
+    },
   ): Promise<IdentityCompletion> {
     if (pending === null) return { ok: false, reason: 'NO_BINDING' };
     if (typeof query.state !== 'string' || !sameValue(query.state, pending.state)) {
       return { ok: false, reason: 'STATE' };
     }
-    if (query.error !== undefined) return { ok: false, reason: 'PROVIDER_ERROR' };
+    if (query.error !== undefined) {
+      // Identity could not get a second factor from this person (it tries once, H-2).
+      if (query.error === 'access_denied' && query.error_description === 'mfa_required') {
+        return { ok: false, reason: 'MFA_UNAVAILABLE' };
+      }
+      return { ok: false, reason: 'PROVIDER_ERROR' };
+    }
     if (typeof query.code !== 'string' || query.code === '' || query.code.length > 512) {
       return { ok: false, reason: 'NO_CODE' };
     }

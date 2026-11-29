@@ -65,7 +65,8 @@ class MunaxaReturn {
 
   final String? handoff;
 
-  /// `failed`, `unavailable`, `no-account`, `blocked` or `mfa-required` (School's outcomes).
+  /// `failed`, `unavailable`, `no-account`, `blocked`, `mfa-required` or `unverified-email`
+  /// (School's outcomes).
   final String? error;
 }
 

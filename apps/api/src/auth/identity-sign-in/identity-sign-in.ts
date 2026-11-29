@@ -131,6 +131,11 @@ export interface PendingSignIn {
    * the app proves with its verifier when it redeems the hand-off (identity-app-handoff.ts).
    */
   readonly app?: string;
+  /**
+   * Set when this sign-in asked Identity for two-step verification (`acr_values=mfa`): a School
+   * role that needs it signed in without it, so School asked once more. Never asked twice.
+   */
+  readonly mfa?: true;
 }
 
 const token = (): string => randomBytes(32).toString('base64url');
@@ -139,12 +144,14 @@ export function beginSignIn(
   issuer: string,
   redirectUri: string,
   client: IdentityClient,
+  options: { readonly mfa?: boolean } = {},
 ): { url: string; pending: PendingSignIn } {
   const pending: PendingSignIn = {
     state: token(),
     nonce: token(),
     verifier: token(),
     school: client.school,
+    ...(options.mfa === true ? { mfa: true as const } : {}),
   };
   const url = new URL(`${issuer.replace(/\/+$/, '')}/api/auth/oidc/authorize`);
   url.search = new URLSearchParams({
@@ -156,6 +163,8 @@ export function beginSignIn(
     nonce: pending.nonce,
     code_challenge: createHash('sha256').update(pending.verifier).digest('base64url'),
     code_challenge_method: 'S256',
+    // Identity then sets up or asks for the second factor before it answers (munaxa-identity#41).
+    ...(options.mfa === true ? { acr_values: 'mfa' } : {}),
   }).toString();
   return { url: url.toString(), pending };
 }
@@ -182,19 +191,25 @@ export function decodePending(raw: string | undefined): PendingSignIn | null {
       string,
       unknown
     >;
-    const { state, nonce, verifier, school, app } = value;
+    const { state, nonce, verifier, school, app, mfa } = value;
     if (
       typeof state !== 'string' ||
       typeof nonce !== 'string' ||
       typeof verifier !== 'string' ||
       typeof school !== 'string' ||
-      (app !== undefined && !isAppChallenge(app))
+      (app !== undefined && !isAppChallenge(app)) ||
+      (mfa !== undefined && mfa !== true)
     ) {
       return null;
     }
-    return app === undefined
-      ? { state, nonce, verifier, school }
-      : { state, nonce, verifier, school, app };
+    return {
+      state,
+      nonce,
+      verifier,
+      school,
+      ...(app === undefined ? {} : { app }),
+      ...(mfa === true ? { mfa: true as const } : {}),
+    };
   } catch {
     return null;
   }

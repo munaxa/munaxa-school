@@ -152,7 +152,8 @@
     "identityFailed": "Munaxa sign-in did not complete. Please try again.",
     "identityNoAccount": "There is no School account for this person. Ask your school administrator.",
     "identityBlocked": "This account cannot sign in. Ask your school administrator.",
-    "identityMfaRequired": "Your school role needs two-step verification. Turn it on in your Munaxa account, then sign in again.",
+    "identityMfaRequired": "Two-step verification could not be completed for your Munaxa account. Sign in again with the code from your authenticator app, or ask your school administrator for help.",
+    "identityUnverifiedEmail": "Your Munaxa email address is not confirmed yet. Open the invitation email from Munaxa to set your password, or ask your school administrator to send it again.",
     "emergencySignIn": "Emergency sign-in for school administrators"
   },
   "shell": {

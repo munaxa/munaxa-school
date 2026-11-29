@@ -126,7 +126,14 @@ export class IdentitySignInController {
 
     const completed = await this.identity.complete(pending, query);
     if (!completed.ok) {
-      fail('failed');
+      // Walkthrough M-9: say what the person can do, instead of "try again" that never helps.
+      fail(
+        completed.reason === 'EMAIL'
+          ? 'unverified-email'
+          : completed.reason === 'MFA_UNAVAILABLE'
+            ? 'mfa-required'
+            : 'failed',
+      );
       return;
     }
     try {
@@ -159,7 +166,21 @@ export class IdentitySignInController {
     } catch (error) {
       if (error instanceof IdentityMfaRequiredException) {
         // Someone who can administer the school signs in with Identity's two-step verification.
-        fail('mfa-required');
+        // Walkthrough H-2: instead of a dead end, ask Identity once more with acr_values=mfa; it
+        // sets the factor up (first time) or asks for the code, then comes back here.
+        const again =
+          pending !== null && pending.mfa !== true
+            ? this.identity.start(completed.school, app, { mfa: true })
+            : null;
+        if (again === null) {
+          fail('mfa-required');
+          return;
+        }
+        res.cookie(BINDING_COOKIE(), encodePending(again.pending), {
+          ...identityCookieOptions(),
+          maxAge: IDENTITY_COOKIE_TTL_MS,
+        });
+        seeOther(res, again.url);
         return;
       }
       fail(error instanceof ForbiddenException ? 'blocked' : 'no-account');
