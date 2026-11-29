@@ -38,7 +38,8 @@ describe('New school from Munaxa Control (e2e)', () => {
     IDENTITY_ISSUER: ISSUER,
     IDENTITY_SIGN_IN_REDIRECT_URI: 'https://school.test.munaxa.com/api/v1/auth/identity/callback',
     IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: 'school-nonprod',
-    IDENTITY_SIGN_IN_CLIENT_SECRETS: `school-nonprod=${'s'.repeat(43)}`,
+    IDENTITY_SIGN_IN_CLIENTS: 'legacy-school|school-legacy|legacy-org',
+    IDENTITY_SIGN_IN_CLIENT_SECRETS: `school-nonprod=${'s'.repeat(43)},school-legacy=${'l'.repeat(43)}`,
     IDENTITY_PUBLIC_KEYS: JSON.stringify([
       {
         kid: 'k1',
@@ -172,6 +173,14 @@ describe('New school from Munaxa Control (e2e)', () => {
     expect(reports().map((c) => c.body)).toEqual([
       { outcome: 'failed', reason: 'ORGANISATION_IN_USE' },
     ]);
+    // A school code that has its own configured client (its own organisation) is never made here.
+    calls = [];
+    requests = [request({ tenant: { slug: 'legacy-school', name: 'Legacy' } })];
+    await worker.tick();
+    expect(reports().map((c) => c.body)).toEqual([
+      { outcome: 'failed', reason: 'SCHOOL_CLIENT_CONFIGURED' },
+    ]);
+    expect(calls.some((c) => c.url.startsWith(ISSUER))).toBe(false);
     // Munaxa's own organisation, or a malformed request, never reaches Identity.
     for (const bad of [
       request({ tenant: { slug: `third-${run}`, name: 'T' }, organisation: 'munaxa-group' }),

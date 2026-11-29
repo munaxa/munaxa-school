@@ -126,7 +126,8 @@ name and code, the principal, the plan). Within a minute this deployment (`src/o
    Group's: `munaxa…` is refused by Control, this service, Identity and both databases;
 2. creates the school with that organisation (`Tenant.identityOrganisation`), its roles and the
    principal (SchoolAdmin, no School password), as `school:provision` does. A school code that
-   belongs to another school is never taken over (`SCHOOL_CODE_TAKEN`);
+   belongs to another school is never taken over (`SCHOOL_CODE_TAKEN`), and a school code that
+   already has its own client in `IDENTITY_SIGN_IN_CLIENTS` is refused (`SCHOOL_CLIENT_CONFIGURED`);
 3. asks Identity to invite the principal into that organisation (an email with a link to choose a
    password, which also checks the address);
 4. tells Control the school's tenant id; Control links it to the customer and starts the plan.

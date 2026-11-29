@@ -123,6 +123,12 @@ export class OnboardingWorker implements OnModuleInit, OnModuleDestroy {
       return { outcome: 'failed', reason: 'INVALID_REQUEST' };
     }
 
+    // A school code with its own configured sign-in client would sign in (and invite) in that
+    // client's organisation, not the one made here: refused, nothing is made.
+    if (this.identity.offers(slug)) {
+      return { outcome: 'failed', reason: 'SCHOOL_CLIENT_CONFIGURED' };
+    }
+
     // The school code and the organisation must each be free, or already this request's.
     const existing = await withPlatform(this.prisma, async (tx) => ({
       bySlug: await tx.tenant.findUnique({
