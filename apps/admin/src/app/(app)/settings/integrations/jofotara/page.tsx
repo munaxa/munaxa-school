@@ -57,6 +57,7 @@ export default function JoFotaraPage() {
   const [docs, setDocs] = useState<EInvoiceDocument[]>([]);
   const [step, setStep] = useState(0);
   const [flagOff, setFlagOff] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [cred, setCred] = useState({ clientId: '', secret: '', incomeSourceSequence: '' });
@@ -71,8 +72,15 @@ export default function JoFotaraPage() {
       setDocs(list);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Failed to load';
-      if (message.toLowerCase().includes('forbidden') || message.includes('403')) setFlagOff(true);
-      else toast.error(message);
+      // The module guard answers 403 "Module 'e_invoicing' is not enabled for this tenant"
+      // (walkthrough M-13: that was not matched, and the page stayed blank).
+      const lower = message.toLowerCase();
+      if (lower.includes('forbidden') || lower.includes('not enabled') || message.includes('403')) {
+        setFlagOff(true);
+      } else {
+        toast.error(message);
+        setLoadFailed(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -247,9 +255,10 @@ export default function JoFotaraPage() {
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-muted-foreground">
             <p>
-              The e-invoicing module is <strong>disabled</strong> for this school. Enable the
-              <strong> e_invoicing</strong> feature flag on the Modules page first — while it is off
-              there is no invoice generation, no API calls and no queue processing.
+              The e-invoicing module is <strong>disabled</strong> for this school. It is part of
+              your Munaxa School subscription: ask Munaxa to turn it on, or switch it on under
+              Administration, Modules if your plan already includes it. While it is off there is no
+              invoice generation, no API calls and no queue processing.
             </p>
           </CardContent>
         </Card>
@@ -257,7 +266,35 @@ export default function JoFotaraPage() {
     );
   }
 
-  if (!settings) return <Shell>{null}</Shell>;
+  if (!settings) {
+    return (
+      <Shell>
+        <Card className="mx-auto max-w-xl">
+          <CardHeader>
+            <CardTitle>JoFotara e-invoicing</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-muted-foreground">
+            <p>
+              {loadFailed
+                ? 'The e-invoicing settings could not be loaded. Try again in a moment.'
+                : 'There are no e-invoicing settings to show.'}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLoading(true);
+                setLoadFailed(false);
+                void load();
+              }}
+            >
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
+      </Shell>
+    );
+  }
 
   const set = settings;
 

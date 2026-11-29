@@ -19,6 +19,7 @@ describe('Dashboard overview (e2e)', () => {
   let prisma: PrismaService;
   let adminToken: string;
   let studentToken: string; // no report:read
+  let teacherToken: string; // report:read, no audit:read
 
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
   const http = () => request(app.getHttpServer());
@@ -82,10 +83,12 @@ describe('Dashboard overview (e2e)', () => {
       };
       await mk('admin@dash.example', RoleKey.SchoolAdmin);
       await mk('student@dash.example', RoleKey.Student);
+      await mk('teacher@dash.example', RoleKey.Teacher);
     });
 
     adminToken = await login('admin@dash.example');
     studentToken = await login('student@dash.example');
+    teacherToken = await login('teacher@dash.example');
   });
 
   afterAll(async () => {
@@ -109,6 +112,26 @@ describe('Dashboard overview (e2e)', () => {
     expect(res.body.attendanceToday).toHaveProperty('present');
     expect(Array.isArray(res.body.recentActivity)).toBe(true);
     expect(res.body.einvoice).toHaveProperty('pending');
+  });
+
+  it('shows the audit feed only to those who may read the audit log (walkthrough H-7)', async () => {
+    const admin = await http().get('/api/v1/dashboard/overview').set(auth(adminToken)).expect(200);
+    // The admin's own sign-in is in the feed.
+    expect(admin.body.recentActivity.length).toBeGreaterThan(0);
+    const teacher = await http()
+      .get('/api/v1/dashboard/overview')
+      .set(auth(teacherToken))
+      .expect(200);
+    expect(teacher.body.recentActivity).toEqual([]);
+  });
+
+  it('gives /auth/me the names the portal shows (walkthrough M-2)', async () => {
+    const me = await http().get('/api/v1/auth/me').set(auth(teacherToken)).expect(200);
+    expect(me.body.profile).toMatchObject({
+      email: 'teacher@dash.example',
+      schoolName: expect.any(String),
+      roles: [expect.objectContaining({ key: 'Teacher' })],
+    });
   });
 
   it('blocks a role without report:read', async () => {

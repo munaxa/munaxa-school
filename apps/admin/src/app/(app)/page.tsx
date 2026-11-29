@@ -211,7 +211,10 @@ function Dashboard() {
               masked={masked('fees-at-risk')}
               onReveal={() => privacy.reveal('fees-at-risk')}
             />
-            <ActivityCard t={t} locale={locale} activity={data.recentActivity} />
+            {/* The audit feed names other staff: only for those who may read the audit log (H-7). */}
+            {can('audit:read') && (
+              <ActivityCard t={t} locale={locale} activity={data.recentActivity} />
+            )}
           </section>
         </>
       )}

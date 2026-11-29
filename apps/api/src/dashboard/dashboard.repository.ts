@@ -107,8 +107,10 @@ export class DashboardRepository extends TenantRepository {
   /**
    * @param includeFinance whether the caller holds `finance:read`. When false the `finance` and
    * `einvoice` blocks are returned as `null` so sensitive money never leaves the server.
+   * @param includeActivity whether the caller holds `audit:read`. When false `recentActivity` is
+   * empty: the feed names other staff and their sign-ins (walkthrough H-7 / M-11).
    */
-  overview(includeFinance: boolean): Promise<DashboardOverview> {
+  overview(includeFinance: boolean, includeActivity = false): Promise<DashboardOverview> {
     return this.run(async (tx, tenantId) => {
       const now = new Date();
       const todayUtc = new Date(
@@ -199,7 +201,7 @@ export class DashboardRepository extends TenantRepository {
         tx.auditLog.findMany({
           where: { tenantId },
           orderBy: { createdAt: 'desc' },
-          take: 8,
+          take: includeActivity ? 8 : 0,
           select: {
             action: true,
             entityType: true,

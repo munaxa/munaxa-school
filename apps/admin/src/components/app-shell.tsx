@@ -18,7 +18,7 @@ import {
   type RenderNavigationLink,
   ProductLogo,
 } from '@munaxa/ui';
-import { logout, type Principal } from '@/lib/auth';
+import { displayOf, logout, type Principal } from '@/lib/auth';
 import { clearPrincipalCache } from '@/lib/session';
 import { advancedApi } from '@/lib/advanced';
 import { useCurrentYear } from './current-year-provider';
@@ -293,7 +293,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const privacy = usePrivacy();
   const [searchOpen, setSearchOpen] = useState(false);
   // Collapsed (icon-rail) vs. expanded sidebar; persisted across sessions.
@@ -325,6 +325,8 @@ export function AppShell({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   const held = new Set(principal.permissions);
+  // Names, not internal ids or role keys (walkthrough M-2, L-1).
+  const shown = displayOf(principal, locale);
   // Only users who can actually see money get the Privacy Mode control.
   const canFinance = principal.isPlatform || held.has('finance:read');
   // Fail closed: an item is visible only when the user actually holds its permission. The API
@@ -385,14 +387,11 @@ export function AppShell({
   const sessionFooter = (
     <div
       className="rounded-lg border border-border bg-background/40 p-3 text-xs"
-      aria-label={`${principal.roles.join(', ') || '—'} · ${principal.tenantId}`}
+      aria-label={`${shown.person || shown.role || '—'} · ${shown.school ?? ''}`}
     >
-      <p className="truncate text-muted-foreground">{principal.roles.join(', ') || '—'}</p>
-      <p
-        className="truncate font-mono text-[10px] text-muted-foreground/70"
-        title={principal.tenantId}
-      >
-        {principal.tenantId}
+      <p className="truncate font-medium">{shown.person || shown.role || '—'}</p>
+      <p className="truncate text-muted-foreground">
+        {[shown.role, shown.school].filter(Boolean).join(' · ')}
       </p>
     </div>
   );
@@ -443,16 +442,22 @@ export function AppShell({
           <TopBar
             actions={
               <>
-                <CurrentYearIndicator />
-                <span
-                  className="hidden items-center gap-2 rounded-lg border border-border px-3 py-1.5 lg:flex"
-                  title={principal.isPlatform ? t('shell.platformPlane') : t('shell.schoolPlane')}
-                >
-                  <NavIcon name="structure" className="shrink-0 text-muted-foreground" />
-                  <span className="max-w-[160px] truncate font-mono text-xs text-muted-foreground">
-                    {principal.tenantId}
+                {/* The year badge reads an endpoint only year managers and admissions may call;
+                    for anyone else it would always say "No active academic year" (H-7). */}
+                {held.has('academicyear:manage') || held.has('enrollment:manage') ? (
+                  <CurrentYearIndicator />
+                ) : null}
+                {shown.school ? (
+                  <span
+                    className="hidden items-center gap-2 rounded-lg border border-border px-3 py-1.5 lg:flex"
+                    title={shown.school}
+                  >
+                    <NavIcon name="structure" className="shrink-0 text-muted-foreground" />
+                    <span className="max-w-[200px] truncate text-xs font-medium">
+                      {shown.school}
+                    </span>
                   </span>
-                </span>
+                ) : null}
                 {canFinance ? (
                   <button
                     type="button"
@@ -485,14 +490,14 @@ export function AppShell({
                     aria-hidden="true"
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary-strong"
                   >
-                    {principal.roles[0]?.[0]?.toUpperCase() ?? 'U'}
+                    {(shown.person || shown.role || 'U')[0]?.toUpperCase()}
                   </span>
                   <span className="hidden leading-tight sm:block">
-                    <span className="block text-xs font-medium">
-                      {principal.roles[0] ?? t('shell.account')}
+                    <span className="block max-w-[160px] truncate text-xs font-medium">
+                      {shown.person || t('shell.account')}
                     </span>
-                    <span className="block text-[10px] text-muted-foreground">
-                      {principal.isPlatform ? t('shell.platformPlane') : t('shell.schoolPlane')}
+                    <span className="block max-w-[160px] truncate text-[10px] text-muted-foreground">
+                      {shown.role ?? ''}
                     </span>
                   </span>
                 </div>
