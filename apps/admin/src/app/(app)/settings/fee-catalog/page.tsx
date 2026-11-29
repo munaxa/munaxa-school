@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Badge,
   Button,
@@ -179,9 +180,14 @@ export default function FeeCatalogPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
-        title="Fee catalog"
-        description="Define fee items and set per-grade, per-year amounts used by admissions quotations."
+        title="Detailed fee items"
+        description="Optional fee lines (books, uniform, activities) with per-grade, per-year amounts. When a grade has fee items for a year, admissions use them instead of the simple grade fees."
       />
+      <p className="text-sm">
+        <Link href="/finance/fee-config" className="font-medium text-primary underline">
+          Back to Fees
+        </Link>
+      </p>
 
       <Card>
         <CardHeader>

@@ -186,8 +186,34 @@ export const gradesApi = {
     authFetch('/grades', { method: 'POST', body: JSON.stringify(data) }).then((r) =>
       json<Grade>(r),
     ),
+  update: (id: string, data: { nameEn?: string; nameAr?: string; level?: number }) =>
+    authFetch(`/grades/${id}`, { method: 'PATCH', body: JSON.stringify(data) }).then((r) =>
+      json<Grade>(r),
+    ),
   remove: (id: string) => del(`/grades/${id}`),
 };
+
+/**
+ * The usual grades, KG to Grade 12 (walkthrough M-7: one by one was the only way). One grade per
+ * level is allowed per campus, and KG is level 0.
+ */
+export const STANDARD_GRADES: ReadonlyArray<{ nameEn: string; nameAr: string; level: number }> = [
+  { nameEn: 'KG', nameAr: 'الروضة', level: 0 },
+  ...[
+    'الأول',
+    'الثاني',
+    'الثالث',
+    'الرابع',
+    'الخامس',
+    'السادس',
+    'السابع',
+    'الثامن',
+    'التاسع',
+    'العاشر',
+    'الحادي عشر',
+    'الثاني عشر',
+  ].map((ar, i) => ({ nameEn: `Grade ${String(i + 1)}`, nameAr: `الصف ${ar}`, level: i + 1 })),
+];
 
 export const classroomsApi = {
   list: (campusId: string) =>

@@ -38,7 +38,7 @@ import {
 } from '@/lib/families';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
-const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString() : '—');
+const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-GB') : '—');
 
 const METHODS: PaymentMethod[] = ['CASH', 'CLIQ', 'EWALLET', 'BANK_TRANSFER', 'CHEQUE', 'CARD'];
 

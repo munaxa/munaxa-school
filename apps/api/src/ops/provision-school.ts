@@ -150,6 +150,30 @@ export async function provisionSchool(
         }
       }
 
+      // One school and its main campus, so the new school's first pages are usable without
+      // first discovering "add a school inside your school" (walkthrough H-5, M-6). Renamed later
+      // in School structure.
+      const hasSchool = tenantId
+        ? (await tx.school.count({ where: { tenantId, deletedAt: null } })) > 0
+        : false;
+      if (!hasSchool) {
+        done.push(`create the school record "${input.name}" with its main campus`);
+        if (apply && tenantId) {
+          const school = await tx.school.create({
+            data: { tenantId, nameEn: input.name, nameAr: input.name },
+          });
+          await tx.campus.create({
+            data: {
+              tenantId,
+              schoolId: school.id,
+              nameEn: 'Main campus',
+              nameAr: 'الحرم الرئيسي',
+              isMain: true,
+            },
+          });
+        }
+      }
+
       const existing = tenantId
         ? await tx.user.findUnique({
             where: { tenantId_email: { tenantId, email: input.adminEmail } },

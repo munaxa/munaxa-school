@@ -111,7 +111,9 @@ export function StudentTable({
                         <TripBadge round={row.assignment?.tripRound} />
                       </TD>
                       <TD className="text-xs text-muted-foreground">
-                        {row.assignedAt ? new Date(row.assignedAt).toLocaleDateString() : '—'}
+                        {row.assignedAt
+                          ? new Date(row.assignedAt).toLocaleDateString('en-GB')
+                          : '—'}
                       </TD>
                     </>
                   ) : (

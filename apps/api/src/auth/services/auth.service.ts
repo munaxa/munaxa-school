@@ -65,6 +65,17 @@ export interface LoginResult {
   user: AuthenticatedUser;
 }
 
+/** What `GET /auth/me` adds for display; never used for an access decision. */
+export interface MeProfile {
+  profile: {
+    nameEn: string | null;
+    nameAr: string | null;
+    email: string;
+    schoolName: string | null;
+    roles: Array<{ key: string; nameEn: string | null; nameAr: string | null }>;
+  };
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -582,10 +593,51 @@ export class AuthService {
   }
 
   // ----- Current principal -------------------------------------------------
-  async me(userId: string, tenantId: string): Promise<AuthenticatedUser> {
+  /**
+   * The principal plus what the portal shows about it: the person's and the school's names and the
+   * role names (walkthrough M-2 / L-1: the header showed the school's internal id and "SchoolAdmin").
+   */
+  async me(userId: string, tenantId: string): Promise<AuthenticatedUser & MeProfile> {
     return withPlatform(this.prisma, async (tx) => {
       const user = await tx.user.findFirstOrThrow({ where: { id: userId, tenantId } });
-      return this.buildPrincipal(tx, user);
+      const principal = await this.buildPrincipal(tx, user);
+      const [tenant, roles] = await Promise.all([
+        tx.tenant.findUnique({ where: { id: tenantId }, select: { name: true } }),
+        tx.role.findMany({
+          where: {
+            key: { in: principal.roles },
+            OR: [{ tenantId }, { tenantId: null }],
+          },
+          select: { key: true, nameEn: true, nameAr: true, tenantId: true },
+        }),
+      ]);
+      // A school's own copy of a role wins over the system one.
+      const named = new Map<
+        string,
+        { key: string; nameEn: string | null; nameAr: string | null }
+      >();
+      for (const role of roles) {
+        if (!named.has(role.key) || role.tenantId !== null) {
+          named.set(role.key, { key: role.key, nameEn: role.nameEn, nameAr: role.nameAr });
+        }
+      }
+      const join = (...parts: (string | null)[]): string | null =>
+        parts
+          .filter((p) => p !== null && p.trim() !== '')
+          .join(' ')
+          .trim() || null;
+      return {
+        ...principal,
+        profile: {
+          nameEn: join(user.firstNameEn, user.lastNameEn),
+          nameAr: join(user.firstNameAr, user.lastNameAr),
+          email: user.email,
+          schoolName: principal.isPlatform ? null : (tenant?.name ?? null),
+          roles: principal.roles.map(
+            (key) => named.get(key) ?? { key, nameEn: null, nameAr: null },
+          ),
+        },
+      };
     });
   }
 

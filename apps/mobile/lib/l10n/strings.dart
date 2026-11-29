@@ -65,8 +65,12 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'لا يمكن لهذا الحساب تسجيل الدخول حاليًا. راجع مسؤول المدرسة.'
   },
   'auth.munaxa.mfa-required': {
-    'en': 'Your role needs two-step verification. Turn it on in your Munaxa account and try again.',
-    'ar': 'يتطلب دورك التحقق بخطوتين. فعّله في حساب منَخَة ثم حاول مرة أخرى.'
+    'en': 'Two-step verification could not be completed. Sign in again with the code from your authenticator app, or ask your school administrator.',
+    'ar': 'تعذّر إكمال التحقق بخطوتين. سجّل الدخول مجددًا بالرمز من تطبيق المصادقة، أو راجع مسؤول المدرسة.'
+  },
+  'auth.munaxa.unverified-email': {
+    'en': 'Your Munaxa email address is not confirmed yet. Open the invitation email from Munaxa, or ask your school administrator to send it again.',
+    'ar': 'لم يتم تأكيد بريدك الإلكتروني في منَخَة بعد. افتح رسالة الدعوة من منَخَة، أو اطلب من مسؤول المدرسة إرسالها مجددًا.'
   },
   'auth.signInFailed': {
     'en': 'Sign in failed. Check your credentials.',

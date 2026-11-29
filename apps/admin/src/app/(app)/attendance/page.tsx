@@ -189,7 +189,7 @@ export default function AttendancePage() {
                                 type="button"
                                 aria-label={`${fullNameEn(s)} ${st}`}
                                 onClick={() => setMarks((m) => ({ ...m, [s.id]: st }))}
-                                className={`px-2.5 py-1 text-xs transition-colors ${
+                                className={`min-h-9 min-w-9 px-2.5 py-1.5 text-xs font-medium transition-colors ${
                                   active ? TONE[st] : 'text-muted-foreground hover:text-foreground'
                                 }`}
                               >

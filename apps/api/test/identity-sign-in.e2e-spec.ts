@@ -44,7 +44,13 @@ Object.assign(process.env, {
 
 const b64 = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-function idToken(subject: string, nonce: string, email: string, mfa: boolean): string {
+function idToken(
+  subject: string,
+  nonce: string,
+  email: string,
+  mfa: boolean,
+  verified = true,
+): string {
   const now = Math.floor(Date.now() / 1_000);
   const input = `${b64({ alg: 'ES256', typ: 'JWT', kid: 'k1' })}.${b64({
     iss: ISSUER,
@@ -54,7 +60,7 @@ function idToken(subject: string, nonce: string, email: string, mfa: boolean): s
     iat: now,
     nonce,
     email: email.toUpperCase(),
-    email_verified: true,
+    email_verified: verified,
     org: SLUG,
     amr: mfa ? ['pwd', 'otp'] : ['pwd'],
     ...(mfa ? { acr: 'mfa' } : {}),
@@ -158,6 +164,32 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
       .set('Cookie', cookieHeader(start.headers['set-cookie']));
   }
 
+  /** School asked Identity again with acr_values=mfa (H-2): finish that round. */
+  async function stepUp(
+    res: request.Response,
+    subject: string,
+    email: string,
+    mfa: boolean,
+  ): Promise<request.Response> {
+    expect(res.status).toBe(303);
+    const authorize = new URL(res.headers.location as string);
+    expect(authorize.origin + authorize.pathname).toBe(`${ISSUER}/api/auth/oidc/authorize`);
+    expect(authorize.searchParams.get('acr_values')).toBe('mfa');
+    const nonce = authorize.searchParams.get('nonce') ?? '';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ id_token: idToken(subject, nonce, email, mfa) }),
+    });
+    // The new binding cookie is the last one set (the old one is cleared first).
+    const bindings = (res.headers['set-cookie'] as unknown as string[]).filter(
+      (c) => !/Expires=Thu, 01 Jan 1970/i.test(c),
+    );
+    return request(app.getHttpServer())
+      .get('/api/v1/auth/identity/callback')
+      .query({ code: 'the-code', state: authorize.searchParams.get('state') ?? '' })
+      .set('Cookie', cookieHeader(bindings));
+  }
+
   it('tells the sign-in page to offer Munaxa only', async () => {
     const res = await request(app.getHttpServer()).get('/api/v1/auth/identity/enabled');
     expect(res.body).toEqual({ enabled: true, staffPasswords: 'disabled' });
@@ -208,26 +240,66 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
       )
     )?.identitySubject ?? null;
 
-  it('refuses a School admin without two-step verification, and links nothing', async () => {
+  it('asks Identity once more for two-step verification, then refuses and links nothing', async () => {
     const res = await signIn('admin-subject', ADMIN_EMAIL, false);
-    expect(res.status).toBe(303);
-    expect(res.headers.location).toBe('/login?identity=mfa-required');
     expect(cookieHeader(res.headers['set-cookie']).some((c) => c.startsWith('munaxa_at='))).toBe(
       false,
     );
     expect(await subjectOf(ADMIN_EMAIL)).toBeNull();
+
+    // Identity came back again without a second factor: no third round, a clear message.
+    const second = await stepUp(res, 'admin-subject', ADMIN_EMAIL, false);
+    expect(second.status).toBe(303);
+    expect(second.headers.location).toBe('/login?identity=mfa-required');
+    expect(await subjectOf(ADMIN_EMAIL)).toBeNull();
   });
 
-  it('links and signs in a School admin who used two-step verification, and asks every time', async () => {
-    const res = await signIn('admin-subject', ADMIN_EMAIL, true);
+  it('signs a School admin in after Identity asked for the second factor (walkthrough H-2)', async () => {
+    const first = await signIn('admin-subject', ADMIN_EMAIL, false);
+    const res = await stepUp(first, 'admin-subject', ADMIN_EMAIL, true);
     expect(res.status).toBe(200);
     expect(cookieHeader(res.headers['set-cookie']).some((c) => c.startsWith('munaxa_at='))).toBe(
       true,
     );
     expect(await subjectOf(ADMIN_EMAIL)).toBe('admin-subject');
+  });
+
+  it('signs in a School admin who used two-step verification, and asks every time', async () => {
+    const res = await signIn('admin-subject', ADMIN_EMAIL, true);
+    expect(res.status).toBe(200);
+    expect(await subjectOf(ADMIN_EMAIL)).toBe('admin-subject');
 
     const again = await signIn('admin-subject', ADMIN_EMAIL, false);
-    expect(again.headers.location).toBe('/login?identity=mfa-required');
+    expect(new URL(again.headers.location as string).searchParams.get('acr_values')).toBe('mfa');
+  });
+
+  it('says so when Identity could not get a second factor, or the email is not confirmed (M-9)', async () => {
+    const start = await request(app.getHttpServer())
+      .get('/api/v1/auth/identity/start')
+      .query({ school: SLUG });
+    const state = new URL(start.headers.location as string).searchParams.get('state') ?? '';
+    const refused = await request(app.getHttpServer())
+      .get('/api/v1/auth/identity/callback')
+      .query({ error: 'access_denied', error_description: 'mfa_required', state })
+      .set('Cookie', cookieHeader(start.headers['set-cookie']));
+    expect(refused.headers.location).toBe('/login?identity=mfa-required');
+
+    const again = await request(app.getHttpServer())
+      .get('/api/v1/auth/identity/start')
+      .query({ school: SLUG });
+    const authorize = new URL(again.headers.location as string);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          id_token: idToken('x', authorize.searchParams.get('nonce') ?? '', EMAIL, false, false),
+        }),
+    });
+    const unverified = await request(app.getHttpServer())
+      .get('/api/v1/auth/identity/callback')
+      .query({ code: 'c', state: authorize.searchParams.get('state') ?? '' })
+      .set('Cookie', cookieHeader(again.headers['set-cookie']));
+    expect(unverified.headers.location).toBe('/login?identity=unverified-email');
   });
 
   it('refuses a staff password sign-in, and keeps parents on their password', async () => {
@@ -297,7 +369,8 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
     });
 
     it('tells the app why, instead of the web page, when the sign-in is refused', async () => {
-      const callback = await signIn('admin-subject', ADMIN_EMAIL, false, challenge);
+      const first = await signIn('admin-subject', ADMIN_EMAIL, false, challenge);
+      const callback = await stepUp(first, 'admin-subject', ADMIN_EMAIL, false);
       expect(callback.status).toBe(303);
       expect(
         new URLSearchParams(handoffFrom(callback.headers.location as string).hash.slice(1)).get(

@@ -25,6 +25,37 @@ export interface TokenPair {
   mustChangePassword?: boolean;
 }
 
+/** The person's name, the school's name and the first role's name, in the portal's language. */
+export function displayOf(
+  principal: Principal,
+  locale: string,
+): { person: string; school: string | null; role: string | null } {
+  const profile = principal.profile;
+  const ar = locale === 'ar';
+  const person =
+    (ar ? (profile?.nameAr ?? profile?.nameEn) : (profile?.nameEn ?? profile?.nameAr)) ??
+    profile?.email ??
+    '';
+  const first = profile?.roles[0];
+  const role = first
+    ? ((ar ? (first.nameAr ?? first.nameEn) : (first.nameEn ?? first.nameAr)) ??
+      humanizeKey(first.key))
+    : principal.roles[0]
+      ? humanizeKey(principal.roles[0])
+      : null;
+  return { person, school: profile?.schoolName ?? null, role };
+}
+
+/** "FinanceOfficer" -> "Finance Officer", "custom-front-desk" -> "Front Desk" (walkthrough L-1). */
+export function humanizeKey(key: string): string {
+  return key
+    .replace(/^custom-/, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
 export interface Principal {
   userId: string;
   tenantId: string;
@@ -34,6 +65,14 @@ export interface Principal {
   // True while the account is on a temporary password and must set a new one before accessing
   // any protected page. Enforced client-side by <Shell> and server-side by MustChangePasswordGuard.
   mustChangePassword?: boolean;
+  /** Names for display (GET /auth/me). Absent on a cached principal from an older portal. */
+  profile?: {
+    nameEn: string | null;
+    nameAr: string | null;
+    email: string;
+    schoolName: string | null;
+    roles: Array<{ key: string; nameEn: string | null; nameAr: string | null }>;
+  };
 }
 
 /** Read the readable CSRF cookie the API set alongside the httpOnly session cookies. */

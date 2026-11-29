@@ -74,8 +74,32 @@ export class QuoteService {
 
     // 1) Base fee lines from the catalog (effective today), else fall back to GradeFeeSchedule.
     const lines: QuoteLine[] = [];
-    const gradeFeeItems = await this.repo.listActiveGradeFeeItems(dto.academicYearId, dto.gradeId);
-    if (gradeFeeItems.length > 0) {
+    // Walkthrough M-3: a school moving its current students in mid-year can admit without the fee
+    // schedule. It is a fee change like any registrar override, so a tenant that requires finance
+    // approval for fee changes still holds the enrollment for approval.
+    const gradeFeeItems = dto.withoutFees
+      ? []
+      : await this.repo.listActiveGradeFeeItems(dto.academicYearId, dto.gradeId);
+    if (dto.withoutFees) {
+      // Zero lines, not none: a committed admission always has its quote lines, and billing skips
+      // a zero amount, so no charge is created.
+      for (const [kind, label, discountable] of [
+        [FeeItemKind.REGISTRATION, 'Registration fee', false],
+        [FeeItemKind.TUITION, 'Annual tuition', true],
+      ] as const) {
+        lines.push({
+          kind,
+          feeItemId: null,
+          label,
+          amount: '0.000',
+          discountable,
+          discountAmount: '0.000',
+          overridden: false,
+          originalAmount: null,
+        });
+      }
+      warnings.push('Admitted without fees. Add any charges later from Finance.');
+    } else if (gradeFeeItems.length > 0) {
       for (const gfi of gradeFeeItems) {
         lines.push({
           kind: gfi.feeItem.kind,
@@ -99,7 +123,7 @@ export class QuoteService {
       const schedule = schedules[0];
       if (!schedule) {
         throw new BadRequestException(
-          'No fee items or fee schedule for this grade and academic year. Configure fees first.',
+          'No fee items or fee schedule for this grade and academic year. Configure fees first, or admit without fees.',
         );
       }
       lines.push({
@@ -160,7 +184,7 @@ export class QuoteService {
     }
 
     // 3) Registrar overrides (mark feeModified).
-    let feeModified = false;
+    let feeModified = dto.withoutFees === true;
     for (const ov of dto.overrides ?? []) {
       const line = lines.find((l) => l.kind === ov.kind);
       if (!line) {

@@ -22,7 +22,9 @@ export class DashboardController {
   overview(@CurrentUser() user: AuthenticatedUser) {
     // Financial figures are only computed into the payload for callers holding finance:read.
     const includeFinance = user.isPlatform || user.permissions.includes(Permission.FINANCE_READ);
-    return this.repo.overview(includeFinance);
+    // The audit feed names other staff and their sign-ins: only for those who may read the audit log.
+    const includeActivity = user.isPlatform || user.permissions.includes(Permission.AUDIT_READ);
+    return this.repo.overview(includeFinance, includeActivity);
   }
 
   @Post('reveal')

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { classroomLabel } from '@school/domain';
 import { Shell } from '@/components/shell';
@@ -35,12 +36,14 @@ import {
   type Grade,
   type School,
   type Section,
+  STANDARD_GRADES,
 } from '@/lib/structure';
 
 export default function AcademicStructurePage() {
   const { t } = useI18n();
   const [schools, setSchools] = useState<School[]>([]);
   const [schoolId, setSchoolId] = useState('');
+  const [schoolsLoaded, setSchoolsLoaded] = useState(false);
   const [campuses, setCampuses] = useState<Campus[]>([]);
   const [campusId, setCampusId] = useState('');
   const toast = useToast();
@@ -48,7 +51,12 @@ export default function AcademicStructurePage() {
   useEffect(() => {
     schoolsApi
       .list()
-      .then(setSchools)
+      .then((list) => {
+        setSchools(list);
+        setSchoolsLoaded(true);
+        // Most customers have one school: do not make them choose it on every page (M-6).
+        if (list.length === 1 && list[0]) setSchoolId(list[0].id);
+      })
       .catch((e) => toast.error(e instanceof Error ? e.message : 'Failed to load schools'));
   }, [toast]);
 
@@ -58,7 +66,12 @@ export default function AcademicStructurePage() {
     if (!schoolId) return;
     campusesApi
       .list(schoolId)
-      .then(setCampuses)
+      .then((cs) => {
+        setCampuses(cs);
+        // Default to the main campus, as the academic year workspace does (M-6).
+        const main = cs.find((c) => c.isMain) ?? (cs.length === 1 ? cs[0] : undefined);
+        if (main) setCampusId(main.id);
+      })
       .catch((e) => toast.error(e instanceof Error ? e.message : 'Failed to load campuses'));
   }, [schoolId, toast]);
 
@@ -66,6 +79,17 @@ export default function AcademicStructurePage() {
     <Shell>
       <div className="mx-auto max-w-4xl space-y-6">
         <PageHeader title={t('nav.academicStructure')} />
+
+        {schoolsLoaded && (schools.length === 0 || (schoolId && campuses.length === 0)) ? (
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">
+              <p className="text-muted-foreground">{t('setup.needSchoolAndCampus')}</p>
+              <Link href={'/structure/schools'} className="font-medium text-primary-strong">
+                {t('setup.openSchoolStructure')}
+              </Link>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card>
           <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">
@@ -162,6 +186,9 @@ function Grades({ campusId, rooms }: { campusId: string; rooms: Classroom[] }) {
   const [grades, setGrades] = useState<Grade[]>([]);
   const [form, setForm] = useState({ nameEn: '', nameAr: '', level: '' });
   const [openGrade, setOpenGrade] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [rename, setRename] = useState({ nameEn: '', nameAr: '' });
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(() => {
     gradesApi
@@ -187,6 +214,34 @@ function Grades({ campusId, rooms }: { campusId: string; rooms: Classroom[] }) {
       load();
     } catch (e) {
       onErr(e, 'Create failed');
+    }
+  }
+
+  /** Add every standard grade the campus does not have yet (walkthrough M-7). */
+  async function addStandard() {
+    const levels = new Set(grades.map((g) => g.level));
+    const missing = STANDARD_GRADES.filter((g) => !levels.has(g.level));
+    setBusy(true);
+    try {
+      for (const g of missing) await gradesApi.create({ campusId, ...g });
+      toast.success(t('structure.standardGradesAdded'));
+      load();
+    } catch (e) {
+      onErr(e, 'Create failed');
+      load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Rename a grade in place (walkthrough L-7: it could only be deleted). */
+  async function saveRename(id: string) {
+    try {
+      await gradesApi.update(id, { nameEn: rename.nameEn, nameAr: rename.nameAr });
+      setRenaming(null);
+      load();
+    } catch (e) {
+      onErr(e, 'Rename failed');
     }
   }
 
@@ -233,6 +288,12 @@ function Grades({ campusId, rooms }: { campusId: string; rooms: Classroom[] }) {
           </Field>
           <Button type="submit">{t('common.add')}</Button>
         </form>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => void addStandard()}>
+            {t('structure.addStandardGrades')}
+          </Button>
+          <span>{t('structure.addStandardGradesHint')}</span>
+        </div>
 
         <Table>
           <THead>
@@ -247,10 +308,40 @@ function Grades({ campusId, rooms }: { campusId: string; rooms: Classroom[] }) {
               <TR key={g.id}>
                 <TD className="font-mono text-xs">{g.level}</TD>
                 <TD>
-                  {g.nameEn}{' '}
-                  <span className="text-muted-foreground" dir="rtl">
-                    · {g.nameAr}
-                  </span>
+                  {renaming === g.id ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Input
+                        className="h-8 w-40"
+                        aria-label={t('structure.nameEn')}
+                        value={rename.nameEn}
+                        onChange={(e) => setRename({ ...rename, nameEn: e.target.value })}
+                      />
+                      <Input
+                        className="h-8 w-40"
+                        dir="rtl"
+                        aria-label={t('structure.nameAr')}
+                        value={rename.nameAr}
+                        onChange={(e) => setRename({ ...rename, nameAr: e.target.value })}
+                      />
+                      <Button
+                        size="sm"
+                        disabled={!rename.nameEn.trim() || !rename.nameAr.trim()}
+                        onClick={() => void saveRename(g.id)}
+                      >
+                        {t('common.save')}
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setRenaming(null)}>
+                        {t('common.cancel')}
+                      </Button>
+                    </span>
+                  ) : (
+                    <>
+                      {g.nameEn}{' '}
+                      <span className="text-muted-foreground" dir="rtl">
+                        · {g.nameAr}
+                      </span>
+                    </>
+                  )}
                   {openGrade === g.id ? <Classrooms gradeId={g.id} rooms={rooms} /> : null}
                 </TD>
                 <TD className="text-end">
@@ -260,6 +351,16 @@ function Grades({ campusId, rooms }: { campusId: string; rooms: Classroom[] }) {
                     onClick={() => setOpenGrade(openGrade === g.id ? null : g.id)}
                   >
                     {openGrade === g.id ? t('structure.hideClassrooms') : t('structure.classrooms')}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setRenaming(g.id);
+                      setRename({ nameEn: g.nameEn, nameAr: g.nameAr });
+                    }}
+                  >
+                    {t('structure.rename')}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => void remove(g.id)}>
                     {t('common.delete')}
@@ -396,6 +497,7 @@ function Classrooms({ gradeId, rooms }: { gradeId: string; rooms: Classroom[] })
         <Input
           className="h-8 w-28"
           placeholder={t('structure.classroomPlaceholder')}
+          aria-label={t('structure.classroomPlaceholder')}
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           required
@@ -417,6 +519,7 @@ function Classrooms({ gradeId, rooms }: { gradeId: string; rooms: Classroom[] })
           className="h-8 w-24"
           type="number"
           placeholder={t('structure.capacity')}
+          aria-label={t('structure.capacity')}
           value={form.capacity}
           onChange={(e) => setForm({ ...form, capacity: e.target.value })}
         />

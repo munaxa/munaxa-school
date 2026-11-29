@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Shell, usePrincipal } from '@/components/shell';
+import { SetupChecklist } from '@/components/setup-checklist';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrivacy } from '@/components/privacy-provider';
 import { dashboardApi, type DashboardOverview } from '@/lib/dashboard';
@@ -81,7 +82,7 @@ function Dashboard() {
     prevRate !== undefined && lastRate !== undefined ? lastRate - prevRate : null;
 
   const greetingKey = greetingFor(new Date());
-  const dateLabel = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-JO' : 'en-US', {
+  const dateLabel = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-JO' : 'en-GB', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -113,6 +114,9 @@ function Dashboard() {
           </p>
         </div>
       </div>
+
+      {/* First-time setup, in order (walkthrough H-5). Shown until every step is done. */}
+      {can('academicyear:manage') ? <SetupChecklist /> : null}
 
       {error && !data ? (
         <Card>
@@ -211,7 +215,10 @@ function Dashboard() {
               masked={masked('fees-at-risk')}
               onReveal={() => privacy.reveal('fees-at-risk')}
             />
-            <ActivityCard t={t} locale={locale} activity={data.recentActivity} />
+            {/* The audit feed names other staff: only for those who may read the audit log (H-7). */}
+            {can('audit:read') && (
+              <ActivityCard t={t} locale={locale} activity={data.recentActivity} />
+            )}
           </section>
         </>
       )}
@@ -429,6 +436,12 @@ function AttendanceWidget({
 }) {
   const att = data.attendanceToday;
   const presentTotal = att.present + att.late;
+  // The Jordanian school week is Sunday to Thursday (walkthrough L-9): Friday and Saturday are not
+  // school days, so they are left out of the trend instead of showing as empty days.
+  const schoolDays = useMemo(
+    () => data.attendanceTrend.filter((d) => !isWeekend(d.date)),
+    [data.attendanceTrend],
+  );
   const avg = useMemo(() => {
     const r = data.attendanceTrend.map((d) => d.rate).filter((v): v is number => v !== null);
     return r.length ? Math.round(r.reduce((s, v) => s + v, 0) / r.length) : null;
@@ -495,14 +508,12 @@ function AttendanceWidget({
                 {t('dashboard.target')} 90%
               </span>
             </div>
-            <TrendSpline points={data.attendanceTrend} />
+            <TrendSpline points={schoolDays} />
             <div className="mt-1 flex justify-between px-0.5 text-[10px] font-medium text-muted-foreground">
-              {data.attendanceTrend.map((d, i) => (
+              {schoolDays.map((d, i) => (
                 <span
                   key={d.date}
-                  className={
-                    i === data.attendanceTrend.length - 1 ? 'font-semibold text-accent-cool' : ''
-                  }
+                  className={i === schoolDays.length - 1 ? 'font-semibold text-accent-cool' : ''}
                 >
                   {shortDay(d.date, locale)}
                 </span>
@@ -1085,8 +1096,14 @@ function humanizeAction(action: string): string {
   return action.replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** Friday or Saturday, the Jordanian weekend, for a `YYYY-MM-DD` date. */
+function isWeekend(iso: string): boolean {
+  const day = new Date(`${iso.slice(0, 10)}T00:00:00Z`).getUTCDay();
+  return day === 5 || day === 6;
+}
+
 function shortDay(iso: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-JO' : 'en-US', { weekday: 'short' }).format(
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-JO' : 'en-GB', { weekday: 'short' }).format(
     new Date(iso),
   );
 }
@@ -1101,7 +1118,7 @@ function relativeTime(iso: string, locale: Locale): string {
 }
 
 function formatNumber(n: number, locale: Locale): string {
-  return new Intl.NumberFormat(locale === 'ar' ? 'ar-JO' : 'en-US').format(n);
+  return new Intl.NumberFormat(locale === 'ar' ? 'ar-JO' : 'en-GB').format(n);
 }
 
 function formatMoney(value: string, locale: Locale): string {

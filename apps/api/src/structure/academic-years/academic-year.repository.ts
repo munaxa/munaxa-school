@@ -146,6 +146,12 @@ export class AcademicYearRepository extends TenantRepository {
       );
 
       // Distinct sections + grades actually used by this year's enrolments.
+      // Walkthrough L-8: the card counted only classes and grades that already had enrolments, so
+      // a new year showed "Classes 0" after four classes were created. Count what the campus has.
+      const [structureClasses, structureGrades] = await Promise.all([
+        tx.section.count({ where: { grade: { campusId: year.campusId } } }),
+        tx.grade.count({ where: { campusId: year.campusId } }),
+      ]);
       const [sectionRows, gradeRows, semesterCount] = await Promise.all([
         tx.enrollment.findMany({
           where: { academicYearId: yearId, sectionId: { not: null } },
@@ -222,8 +228,8 @@ export class AcademicYearRepository extends TenantRepository {
         activeEnrollments,
         graduatingStudents: countFor(EnrollmentStatus.GRADUATED),
         withdrawnStudents: countFor(EnrollmentStatus.WITHDRAWN),
-        classCount: sectionIds.length,
-        gradeCount: gradeRows.length,
+        classCount: Math.max(structureClasses, sectionIds.length),
+        gradeCount: Math.max(structureGrades, gradeRows.length),
         semesterCount,
         outstandingFees: (outstanding._sum.amount ?? 0).toString(),
         unverifiedPayments,

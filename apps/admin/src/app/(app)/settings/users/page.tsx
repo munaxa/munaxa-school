@@ -481,7 +481,7 @@ function UserEditor({
               ) : null}
               {' · '}
               {user.lastLoginAt
-                ? `${t('users.lastLogin')} ${new Date(user.lastLoginAt).toLocaleDateString()}`
+                ? `${t('users.lastLogin')} ${new Date(user.lastLoginAt).toLocaleDateString('en-GB')}`
                 : t('users.neverLoggedIn')}
             </CardDescription>
           </div>

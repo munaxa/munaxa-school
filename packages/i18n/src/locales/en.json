@@ -115,26 +115,13 @@
     "marketingTitle2": "Stronger Futures.",
     "marketingSubtitle": "Munaxa School OS is a complete operating platform that manages academics, students, finance, transportation, attendance, communication, and administration from a single secure system.",
     "rightsReserved": "All rights reserved.",
-    "badgeCertified": "Certified",
-    "badgeReady": "Ready",
-    "badgeEinvoice": "Jordan E-Invoicing",
     "schoolCode": "School Code",
     "schoolCodePlaceholder": "Enter your school code",
     "usernameOrEmail": "Username or Email",
     "usernamePlaceholder": "Enter your username or email",
     "passwordPlaceholder": "Enter your password",
     "securityNotice": "Protected by enterprise-grade security, encrypted communications, and role-based access control.",
-    "jofotaraConnected": "JoFotara Connected",
-    "jofotaraConnectedDesc": "Jordan Electronic Invoicing Ready",
-    "cloudService": "Cloud Service",
-    "cloudServiceDesc": "Secure Cloud Infrastructure",
-    "gdprReady": "GDPR Ready",
-    "jordanCompliance": "Jordan Compliance",
     "cloudHosted": "Cloud Hosted",
-    "badgeInfoSecurity": "Information Security",
-    "badgeDataProtection": "Data Protection",
-    "badgeJofotaraReady": "JoFotara Ready",
-    "badgeHighlyAvailable": "Highly Available",
     "footerTagline": "Secure • Reliable • Cloud Native",
     "errIdentifierRequired": "Please enter your username or email.",
     "errIdentifierInvalid": "Enter a valid email address or username.",
@@ -152,8 +139,24 @@
     "identityFailed": "Munaxa sign-in did not complete. Please try again.",
     "identityNoAccount": "There is no School account for this person. Ask your school administrator.",
     "identityBlocked": "This account cannot sign in. Ask your school administrator.",
-    "identityMfaRequired": "Your school role needs two-step verification. Turn it on in your Munaxa account, then sign in again.",
-    "emergencySignIn": "Emergency sign-in for school administrators"
+    "identityMfaRequired": "Two-step verification could not be completed for your Munaxa account. Sign in again with the code from your authenticator app, or ask your school administrator for help.",
+    "identityUnverifiedEmail": "Your Munaxa email address is not confirmed yet. Open the invitation email from Munaxa to set your password, or ask your school administrator to send it again.",
+    "emergencySignIn": "Emergency sign-in for school administrators",
+    "featureAttendance": "Attendance",
+    "featureAttendanceDesc": "Mark a class in seconds, on the web or the teacher app.",
+    "featureFinance": "Fees and e-invoices",
+    "featureFinanceDesc": "Fees in JOD, instalments, and JoFotara e-invoicing when you switch it on.",
+    "featureParents": "Parents",
+    "featureParentsDesc": "Announcements and absence notices in the parent app.",
+    "featureTransport": "Transport",
+    "featureTransportDesc": "Routes, buses and pick-ups.",
+    "badgeTwoStep": "Two-step verification",
+    "badgeTwoStepDesc": "Required for school administrators",
+    "badgeRoles": "Role-based access",
+    "badgeRolesDesc": "Each person sees only their work",
+    "badgeArabic": "Arabic and English",
+    "badgeArabicDesc": "Built for schools in Jordan",
+    "badgeHostedDesc": "Hosted in Frankfurt, in the EU"
   },
   "shell": {
     "schoolPlane": "School plane",
@@ -215,7 +218,7 @@
     "finance": "Finance",
     "financeDashboard": "Finance dashboard",
     "financeReports": "Finance reports",
-    "feeConfig": "Fee configuration",
+    "feeConfig": "Fees",
     "collections": "Collections",
     "communication": "Communication",
     "reports": "Reports",
@@ -919,7 +922,18 @@
     "enable": "Enable",
     "disable": "Disable",
     "announcement": "Announcement",
-    "noAnnouncements": "No announcements yet."
+    "noAnnouncements": "No announcements yet.",
+    "chooseClass": "Choose a class",
+    "class": "Class",
+    "published": "Published to {count} recipient(s).",
+    "reachHint": "Announcements reach people who have the app. Give parents app access from their record to reach them.",
+    "audiences": {
+      "ALL": "Everyone",
+      "PARENTS": "Parents",
+      "TEACHERS": "Teachers",
+      "STUDENTS": "Students",
+      "SECTION": "One class"
+    }
   },
   "clinic": {
     "recordVisit": "Record a visit",
@@ -1108,7 +1122,19 @@
     "deactivated": "Subject deactivated",
     "deleteConfirm": "Delete this subject? Deactivate it instead to keep it out of new timetables without touching past ones.",
     "deleteBlocked": "This subject is used by scheduled classes — deactivate it instead.",
-    "backToTimetable": "Back to timetable"
+    "backToTimetable": "Back to timetable",
+    "colorNames": {
+      "blue": "Blue",
+      "sky": "Sky blue",
+      "teal": "Teal",
+      "green": "Green",
+      "yellow": "Yellow",
+      "orange": "Orange",
+      "red": "Red",
+      "pink": "Pink",
+      "violet": "Violet",
+      "slate": "Grey"
+    }
   },
   "changePassword": {
     "title": "Set a new password",
@@ -1181,12 +1207,16 @@
     "closeYear": "Close",
     "yearNowCurrent": "This is now the current academic year.",
     "yearClosed": "Academic year closed.",
-    "hideTerms": "Hide terms",
-    "terms": "Terms",
+    "hideTerms": "Hide semesters",
+    "terms": "Semesters",
     "noYears": "No academic years yet.",
-    "termName": "Term name",
-    "addTerm": "Add term",
-    "noTerms": "No terms."
+    "termName": "Semester name",
+    "addTerm": "Add semester",
+    "noTerms": "No semesters.",
+    "addStandardGrades": "Add KG to Grade 12",
+    "addStandardGradesHint": "Adds the usual grades for levels this campus does not have yet; rename or delete any afterwards.",
+    "standardGradesAdded": "Grades added.",
+    "rename": "Rename"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -2024,6 +2054,7 @@
     },
     "teaching": "Teaching",
     "isTeacher": "Teaching staff — appears on the Teachers tab and can be given lessons",
+    "appAccessHint": "This does not let them sign in. After saving, open the employee and choose \"Give app access\" to invite them.",
     "specializationPlaceholder": "e.g. Mathematics",
     "noSubjectsYet": "No subjects in the catalogue yet — add them under Timetable → Subjects, then choose them here.",
     "employeeNumberAuto": "Issued on save"
@@ -2094,6 +2125,48 @@
       "recently": "An invitation was sent to this address a few minutes ago. Wait 10 minutes before sending it again.",
       "refused": "Munaxa did not accept this email address. Check it and try again.",
       "unavailable": "The invitation could not be sent right now. Open the account under Users and send it again later."
+    }
+  },
+  "setup": {
+    "title": "Set up your school",
+    "done": "done",
+    "stepDone": "done",
+    "stepTodo": "to do",
+    "needSchoolAndCampus": "First add your school and its campus under School structure.",
+    "openSchoolStructure": "Open School structure",
+    "steps": {
+      "school": {
+        "title": "School and campus",
+        "hint": "Your school's name and its main campus."
+      },
+      "year": {
+        "title": "Academic year and semesters",
+        "hint": "The year's dates and its semesters."
+      },
+      "grades": {
+        "title": "Grades and classes",
+        "hint": "Grades (KG to Grade 12) and their classes, such as 1 A."
+      },
+      "subjects": {
+        "title": "Subjects",
+        "hint": "What is taught, for the timetable and grades."
+      },
+      "fees": {
+        "title": "Fees",
+        "hint": "Fees per grade for this year; admissions need them."
+      },
+      "activate": {
+        "title": "Activate the year",
+        "hint": "Checks that everything above is ready, then starts the year."
+      },
+      "staff": {
+        "title": "Teachers and staff",
+        "hint": "Add them in HR, then give them app access."
+      },
+      "students": {
+        "title": "Students",
+        "hint": "Admit families, or import existing students."
+      }
     }
   }
 }

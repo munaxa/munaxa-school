@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import {
   Button,
@@ -98,9 +99,26 @@ export default function FeeConfigPage() {
     <Shell>
       <div className="mx-auto max-w-5xl space-y-6">
         <PageHeader
-          title="Fee configuration"
+          title="Fees"
           description="Grade fees, transport fares, discount rules and the billing policy that drive enrollment quotes. No values are hardcoded."
         />
+
+        {/* Walkthrough M-4: one place for fees. The detailed fee items live on their own page,
+            reached from here, and win over the simple amounts for a grade that has them. */}
+        <div className="rounded-lg border border-border bg-muted/40 p-3 text-sm">
+          <p>
+            Set the registration fee and annual tuition for each grade here. That is all most
+            schools need.
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            Need more lines, such as books or uniform? Use{' '}
+            <Link href="/settings/fee-catalog" className="font-medium text-primary underline">
+              detailed fee items
+            </Link>
+            . When a grade has detailed fee items for a year, admissions use those instead of the
+            amounts on this page.
+          </p>
+        </div>
 
         {/* Campus + academic-year context for the fee/transport tabs */}
         <div className="flex flex-wrap items-end gap-2">

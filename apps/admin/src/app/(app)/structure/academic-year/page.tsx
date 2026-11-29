@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Shell } from '@/components/shell';
 import { useCurrentYearRefresh } from '@/components/current-year-provider';
@@ -67,13 +68,19 @@ export default function AcademicYearWorkspacePage() {
   const toast = useToast();
   const [schools, setSchools] = useState<School[]>([]);
   const [schoolId, setSchoolId] = useState('');
+  const [schoolsLoaded, setSchoolsLoaded] = useState(false);
   const [campuses, setCampuses] = useState<Campus[]>([]);
   const [campusId, setCampusId] = useState('');
 
   useEffect(() => {
     schoolsApi
       .list()
-      .then(setSchools)
+      .then((list) => {
+        setSchools(list);
+        setSchoolsLoaded(true);
+        // Most customers have one school: do not make them choose it on every page (M-6).
+        if (list.length === 1 && list[0]) setSchoolId(list[0].id);
+      })
       .catch((e) => toast.error(e instanceof Error ? e.message : 'Failed to load schools'));
   }, [toast]);
 
@@ -96,6 +103,17 @@ export default function AcademicYearWorkspacePage() {
     <Shell>
       <div className="mx-auto max-w-5xl space-y-6">
         <PageHeader title={t('academicYear.title')} description={t('academicYear.subtitle')} />
+
+        {schoolsLoaded && (schools.length === 0 || (schoolId && campuses.length === 0)) ? (
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6 text-sm">
+              <p className="text-muted-foreground">{t('setup.needSchoolAndCampus')}</p>
+              <Link href={'/structure/schools'} className="font-medium text-primary-strong">
+                {t('setup.openSchoolStructure')}
+              </Link>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card>
           <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">

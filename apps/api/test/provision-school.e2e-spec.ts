@@ -68,6 +68,14 @@ describe('provision-school', () => {
         },
       }),
     );
+    // One school record and its main campus, so setup starts at a usable page (H-5, M-6).
+    const campuses = await withPlatform(prisma, (tx) =>
+      tx.campus.findMany({
+        where: { tenantId: tenant.id },
+        select: { isMain: true, school: { select: { nameEn: true } } },
+      }),
+    );
+    expect(campuses).toEqual([{ isMain: true, school: { nameEn: input.name } }]);
     expect(users).toEqual([
       {
         email: 'principal@provision-e2e.example',

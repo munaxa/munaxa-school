@@ -53,7 +53,7 @@ const GENERATABLE: DocumentType[] = [
 /** Recent calendar years offered for the Annual Tuition Certificate (current year first). */
 const CERT_YEARS: number[] = Array.from({ length: 7 }, (_, i) => new Date().getFullYear() - i);
 
-const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString() : '—');
+const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-GB') : '—');
 const docNo = (n: number) => String(n).padStart(6, '0');
 
 /** Badge tone for the agreement's (derived) lifecycle status. */
@@ -680,7 +680,7 @@ export function DocumentsSection({ studentId }: { studentId: string }) {
                     <Badge tone={h.status === 'SUCCESS' ? 'success' : 'danger'}>{h.status}</Badge>
                   </TD>
                   <TD className="whitespace-nowrap font-mono text-xs">
-                    {new Date(h.createdAt).toLocaleString()}
+                    {new Date(h.createdAt).toLocaleString('en-GB')}
                   </TD>
                 </TR>
               ))}

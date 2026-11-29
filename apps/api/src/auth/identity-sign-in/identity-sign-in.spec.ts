@@ -110,6 +110,16 @@ describe('beginSignIn', () => {
     expect(pending.school).toBe('al-noor');
   });
 
+  it('asks for two-step verification when told to, and remembers that it did', () => {
+    const { url, pending } = beginSignIn(ISSUER, REDIRECT, CLIENT, { mfa: true });
+    expect(new URL(url).searchParams.get('acr_values')).toBe('mfa');
+    expect(pending.mfa).toBe(true);
+    expect(decodePending(encodePending(pending))).toEqual(pending);
+    expect(new URL(beginSignIn(ISSUER, REDIRECT, CLIENT).url).searchParams.has('acr_values')).toBe(
+      false,
+    );
+  });
+
   it('round-trips the pending sign-in through the cookie value and refuses junk', () => {
     const { pending } = beginSignIn(ISSUER, REDIRECT, CLIENT);
     expect(decodePending(encodePending(pending))).toEqual(pending);
@@ -232,6 +242,13 @@ describe('IdentitySignInService', () => {
     expect(
       await service.complete(pending, { error: 'access_denied', state: pending.state }),
     ).toEqual({ ok: false, reason: 'PROVIDER_ERROR' });
+    expect(
+      await service.complete(pending, {
+        error: 'access_denied',
+        error_description: 'mfa_required',
+        state: pending.state,
+      }),
+    ).toEqual({ ok: false, reason: 'MFA_UNAVAILABLE' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
