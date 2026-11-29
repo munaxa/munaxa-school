@@ -172,15 +172,17 @@ export class TeacherScopeService extends TenantRepository {
       this.familyProfile(),
     ]);
     const teacher = teacherProfile !== null || TEACHING_PERMISSIONS.some((p) => held.includes(p));
-    const parent = family.parentId !== null || family.roleKeys.includes('Parent');
-    const student = family.studentId !== null || family.roleKeys.includes('Student');
+    // Family reach follows the Parent/Student role, not a linked profile alone: a secretary who is
+    // also a parent at the school keeps their staff view (review L-4).
+    const parent = family.roleKeys.includes('Parent');
+    const student = family.roleKeys.includes('Student');
     const isFamily = parent || student;
     if (!teacher && !isFamily) return null;
 
     const teachSections = teacherProfile ? await this.sectionIdsForTeacher(teacherProfile.id) : [];
     const familyStudents: string[] = [];
-    if (family.studentId) familyStudents.push(family.studentId);
-    if (family.parentId) {
+    if (student && family.studentId) familyStudents.push(family.studentId);
+    if (parent && family.parentId) {
       const links = await this.run((tx) =>
         tx.parentStudent.findMany({
           where: { parentId: family.parentId!, student: { deletedAt: null } },
@@ -254,7 +256,11 @@ export class TeacherScopeService extends TenantRepository {
    * class, which must be one the caller teaches). Family callers may reach only their own
    * children or themselves, and never with `sectionId` (a class-wide action).
    */
-  async assertStudents(studentIds: string[], sectionId?: string): Promise<void> {
+  async assertStudents(
+    studentIds: string[],
+    sectionId?: string,
+    mode: 'read' | 'write' = 'read',
+  ): Promise<void> {
     const scope = await this.scope();
     if (!scope) return;
     const unique = [...new Set(studentIds)];
@@ -262,7 +268,12 @@ export class TeacherScopeService extends TenantRepository {
       throw new ForbiddenException(NOT_YOUR_CLASS);
     }
     if (unique.length === 0) return;
-    const rest = sectionId ? unique : unique.filter((id) => !scope.familyStudents.includes(id));
+    // Family reach is read-only: a teacher who is also a parent writes only for students in the
+    // classes they teach (review L-5).
+    const rest =
+      sectionId || mode === 'write'
+        ? unique
+        : unique.filter((id) => !scope.familyStudents.includes(id));
     if (rest.length === 0) return;
     const sections = sectionId ? [sectionId] : scope.teachSections;
     const found =
@@ -402,7 +413,7 @@ export class TeacherScopeService extends TenantRepository {
     const scope = await this.scope();
     if (!scope) return;
     if (!scope.teacher) throw new ForbiddenException(NOT_YOUR_CLASS);
-    await this.assertStudents(studentIds);
+    await this.assertStudents(studentIds, undefined, 'write');
     const teacher = await this.currentTeacher();
     if (!teacher) throw new ForbiddenException(NOT_YOUR_CLASS);
     const unique = [...new Set(studentIds)];

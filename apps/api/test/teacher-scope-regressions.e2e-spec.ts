@@ -82,6 +82,7 @@ describe('Teacher scope regressions (review 2026-11-29)', () => {
         teacherB: await mk('b@teacher-review.example', RoleKey.Teacher),
         parent: await mk('parent@teacher-review.example', RoleKey.Parent),
         studentUser: await mk('student@teacher-review.example', RoleKey.Student),
+        secretary: await mk('secretary@teacher-review.example', RoleKey.Secretary),
       };
     });
 
@@ -192,6 +193,32 @@ describe('Teacher scope regressions (review 2026-11-29)', () => {
       const tB = await mkTeacher(users.teacherB, 'Basma');
       teacherAId = tA.id;
       teacherBId = tB.id;
+      // Teacher B is also a parent of student A (class A, which B does not teach), and the
+      // secretary is too, but without the Parent role (review L-4, L-5).
+      const parentRole = await tx.role.findFirstOrThrow({
+        where: { tenantId: TENANT, key: 'Parent' },
+      });
+      await tx.userRole.create({
+        data: { tenantId: TENANT, userId: users.teacherB, roleId: parentRole.id },
+      });
+      for (const [userId, first] of [
+        [users.teacherB, 'Basma'],
+        [users.secretary, 'Sara'],
+      ] as const) {
+        const p = await tx.parent.create({
+          data: {
+            tenantId: TENANT,
+            userId,
+            firstNameEn: first,
+            lastNameEn: 'P',
+            firstNameAr: first,
+            lastNameAr: 'ب',
+          },
+        });
+        await tx.parentStudent.create({
+          data: { tenantId: TENANT, parentId: p.id, studentId: studentA, relation: 'OTHER' },
+        });
+      }
       await tx.teacherSection.create({
         data: { tenantId: TENANT, teacherId: tA.id, sectionId: sectionA, subject: 'Mathematics' },
       });
@@ -326,7 +353,8 @@ describe('Teacher scope regressions (review 2026-11-29)', () => {
 
     const teacherB = await titles(teacherBToken);
     expect(teacherB).toContain('Class B only');
-    expect(teacherB).not.toContain('Class A trip');
+    // Teacher B is also a parent of a class-A student, so they get that class's messages too.
+    expect(teacherB).toContain('Class A trip');
 
     const admin = await titles(adminToken);
     expect(admin).toEqual(expect.arrayContaining(['Class A trip', 'Class B only']));
@@ -527,5 +555,20 @@ describe('Teacher scope regressions (review 2026-11-29)', () => {
         }),
       );
     }
+  });
+
+  it('L-4: staff who are also parents keep their staff view', async () => {
+    const token = await login('secretary@teacher-review.example');
+    const list = await http().get('/api/v1/students').set(auth(token)).expect(200);
+    expect(hasClassB(list.body)).toBe(true);
+  });
+
+  it('L-5: a teacher who is also a parent reads, but does not write, for their own child', async () => {
+    await http().get(`/api/v1/behavior?studentId=${studentA}`).set(auth(teacherBToken)).expect(200);
+    await http()
+      .post('/api/v1/behavior')
+      .set(auth(teacherBToken))
+      .send({ studentId: studentA, type: 'POSITIVE', title: 'My child', date: '2026-11-29' })
+      .expect(403);
   });
 });

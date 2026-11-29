@@ -10,8 +10,8 @@ keeps every caller inside their school. On top of that, `TeacherScopeService`
 | --- | --- | --- |
 | School-wide staff | holds `section:manage`, `timetable:manage` or `attendance:configure` (principal, vice principal, school admin) | the whole school |
 | Teacher | a linked Teacher profile, or `homework:manage`, `grade:import` or `attendance:create` without a profile | the classes they teach |
-| Parent | a linked Parent profile, or the Parent role | their linked children |
-| Student | a linked Student profile, or the Student role | themselves |
+| Parent | the Parent role (a linked Parent profile gives the children) | their linked children |
+| Student | the Student role (a linked Student profile gives the record) | themselves |
 | Other staff (secretary, counselor, nurse, finance...) | none of the above | the whole school, as their permissions allow |
 
 A teacher's classes are their `TeacherSection` assignments plus the sections where they teach a

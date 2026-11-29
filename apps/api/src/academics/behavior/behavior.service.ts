@@ -17,7 +17,7 @@ export class BehaviorService {
       throw new BadRequestException('Student not found in this tenant');
     }
     // Teachers record behavior only for students in their classes (H-2).
-    await this.teacherScope.assertStudents([dto.studentId]);
+    await this.teacherScope.assertStudents([dto.studentId], undefined, 'write');
     return this.repo.create({
       studentId: dto.studentId,
       type: dto.type,
@@ -39,7 +39,7 @@ export class BehaviorService {
   async remove(id: string): Promise<void> {
     const log = await this.repo.findById(id);
     if (!log) throw new NotFoundException('Behavior log not found');
-    await this.teacherScope.assertStudents([log.studentId]);
+    await this.teacherScope.assertStudents([log.studentId], undefined, 'write');
     await this.teacherScope.assertOwnRecord(
       log.recordedById,
       'Only the teacher who recorded this note can delete it',

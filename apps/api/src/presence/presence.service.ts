@@ -115,7 +115,7 @@ export class PresenceService {
     }
     // A scanned card proves the student is at the gate; a typed-in student must be one of the
     // teacher's own (M-2).
-    if (dto.studentId) await this.teacherScope.assertStudents([studentId]);
+    if (dto.studentId) await this.teacherScope.assertStudents([studentId], undefined, 'write');
     const occurredAt = dto.occurredAt ? new Date(dto.occurredAt) : new Date();
     const result = await this.repo.createPresenceEvent({
       studentId,
@@ -146,7 +146,7 @@ export class PresenceService {
     if (!(await this.repo.studentExists(studentId))) {
       throw new BadRequestException('Student not found in this tenant');
     }
-    if (dto.studentId) await this.teacherScope.assertStudents([studentId]);
+    if (dto.studentId) await this.teacherScope.assertStudents([studentId], undefined, 'write');
     if (!(await this.repo.busExists(dto.busId))) {
       throw new BadRequestException('Bus not found in this tenant');
     }
