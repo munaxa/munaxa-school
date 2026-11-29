@@ -922,7 +922,18 @@
     "enable": "تفعيل",
     "disable": "تعطيل",
     "announcement": "الإعلان",
-    "noAnnouncements": "لا توجد إعلانات بعد."
+    "noAnnouncements": "لا توجد إعلانات بعد.",
+    "chooseClass": "اختر صفًا",
+    "class": "الصف",
+    "published": "نُشر إلى {count} مستلم.",
+    "reachHint": "تصل الإعلانات إلى من لديهم التطبيق. امنح أولياء الأمور الوصول إلى التطبيق من ملفاتهم للوصول إليهم.",
+    "audiences": {
+      "ALL": "الجميع",
+      "PARENTS": "أولياء الأمور",
+      "TEACHERS": "المعلمون",
+      "STUDENTS": "الطلاب",
+      "SECTION": "صف واحد"
+    }
   },
   "clinic": {
     "recordVisit": "تسجيل زيارة",

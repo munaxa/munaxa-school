@@ -922,7 +922,18 @@
     "enable": "Enable",
     "disable": "Disable",
     "announcement": "Announcement",
-    "noAnnouncements": "No announcements yet."
+    "noAnnouncements": "No announcements yet.",
+    "chooseClass": "Choose a class",
+    "class": "Class",
+    "published": "Published to {count} recipient(s).",
+    "reachHint": "Announcements reach people who have the app. Give parents app access from their record to reach them.",
+    "audiences": {
+      "ALL": "Everyone",
+      "PARENTS": "Parents",
+      "TEACHERS": "Teachers",
+      "STUDENTS": "Students",
+      "SECTION": "One class"
+    }
   },
   "clinic": {
     "recordVisit": "Record a visit",
