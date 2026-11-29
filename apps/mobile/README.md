@@ -9,7 +9,7 @@ One Flutter codebase, three flavors (build entry points):
 | Teacher | `lib/main_teacher.dart` | Teachers |
 
 ## Stack
-Flutter · Riverpod · GoRouter · Dio · Drift (offline) · Firebase (Auth/FCM) · Sentry · intl (AR/EN, RTL/LTR).
+Flutter · Riverpod · GoRouter · Dio · Drift (offline) · Firebase (Auth/FCM) · intl (AR/EN, RTL/LTR).
 
 ## Run
 
