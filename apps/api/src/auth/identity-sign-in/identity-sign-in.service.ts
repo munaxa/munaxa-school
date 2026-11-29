@@ -1,16 +1,22 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../../prisma/prisma.service';
+import { withPlatform } from '../../prisma/tenant.helpers';
 import { staffPasswordSignIn, type StaffPasswordSignIn } from '../services/staff-password-sign-in';
 import { handoffKey } from './identity-app-handoff';
 import {
   accountsEndpoint,
+  organisationsEndpoint,
   beginSignIn,
+  deploymentClientFor,
+  ORGANISATION_KEY,
   parseIdentityClients,
   parseIdentityKeys,
   sameValue,
   tokenEndpoint,
   verifyIdToken,
   type IdentityClaims,
+  type DeploymentClient,
   type IdentityClient,
   type IdentityKey,
   type PendingSignIn,
@@ -64,6 +70,8 @@ export class IdentitySignInService {
   private readonly issuer: string;
   private readonly redirectUri: string;
   private readonly clients: readonly IdentityClient[];
+  /** The deployment's own client (IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT), or null. */
+  private readonly deployment: DeploymentClient | null;
   private readonly keys: readonly IdentityKey[];
   readonly enabled: boolean;
   /** STAFF_PASSWORD_SIGN_IN, resolved: whether the sign-in page shows the password form. */
@@ -73,7 +81,10 @@ export class IdentitySignInService {
   /** Seals the hand-off to a mobile app (identity-app-handoff.ts). */
   readonly appHandoffKey: Buffer | null;
 
-  constructor(config: ConfigService) {
+  constructor(
+    config: ConfigService,
+    @Optional() private readonly prisma?: PrismaService,
+  ) {
     this.enabled = config.get<string>('IDENTITY_SIGN_IN') === 'enabled';
     this.staffPasswords = staffPasswordSignIn(config.get<string>('STAFF_PASSWORD_SIGN_IN'));
     this.issuer = config.get<string>('IDENTITY_ISSUER') ?? '';
@@ -84,20 +95,32 @@ export class IdentitySignInService {
     this.appHandoffKey =
       this.appRedirectUri !== null && sealingSecret ? handoffKey(sealingSecret) : null;
     // The environment was validated at boot (config/env.validation.ts); parsing again is cheap.
-    this.clients = this.enabled
+    const parsed = this.enabled
       ? parseIdentityClients(
           config.get<string>('IDENTITY_SIGN_IN_CLIENTS') ?? '',
           config.get<string>('IDENTITY_SIGN_IN_CLIENT_SECRETS') ?? '',
-        ).clients
-      : [];
+          config.get<string>('IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT') ?? '',
+        )
+      : { clients: [], deployment: null };
+    this.clients = parsed.clients;
+    this.deployment = parsed.deployment;
     this.keys = this.enabled
       ? parseIdentityKeys(config.get<string>('IDENTITY_PUBLIC_KEYS') ?? '')
       : [];
   }
 
-  /** Whether this school signs in through Identity. */
-  offers(school: string): boolean {
-    return this.clientFor(school) !== undefined;
+  /**
+   * Whether this school signs in through Identity: it has its own client in configuration, or the
+   * deployment's client serves its organisation (`Tenant.identityOrganisation`, given by the caller
+   * who already read the school).
+   */
+  offers(school: string, organisation?: string | null): boolean {
+    return this.clientFor(school, organisation) !== undefined;
+  }
+
+  /** Whether the deployment's own client is configured (new schools need it). */
+  get servesNewSchools(): boolean {
+    return this.enabled && this.deployment !== null;
   }
 
   /** Whether a mobile app may start a sign-in here. */
@@ -106,8 +129,11 @@ export class IdentitySignInService {
   }
 
   /** `app`: a mobile app's PKCE challenge, already checked by the caller. */
-  start(school: string, app?: string): { url: string; pending: PendingSignIn } | null {
-    const client = this.clientFor(school);
+  async start(
+    school: string,
+    app?: string,
+  ): Promise<{ url: string; pending: PendingSignIn } | null> {
+    const client = await this.resolve(school);
     if (client === undefined) return null;
     if (app !== undefined && !this.appsEnabled) return null;
     const started = beginSignIn(this.issuer, this.redirectUri, client);
@@ -126,7 +152,7 @@ export class IdentitySignInService {
     if (typeof query.code !== 'string' || query.code === '' || query.code.length > 512) {
       return { ok: false, reason: 'NO_CODE' };
     }
-    const client = this.clientFor(pending.school);
+    const client = await this.resolve(pending.school);
     if (client === undefined) return { ok: false, reason: 'NOT_OFFERED' };
 
     let idToken: unknown;
@@ -180,8 +206,15 @@ export class IdentitySignInService {
    * credentials: Identity creates accounts only in the organisation the client is bound to. Never
    * throws; the address is never logged.
    */
-  async inviteStaff(school: string, email: string): Promise<StaffInvitation> {
-    const client = this.clientFor(school);
+  async inviteStaff(
+    school: string,
+    email: string,
+    organisation?: string | null,
+  ): Promise<StaffInvitation> {
+    const client =
+      organisation === undefined
+        ? await this.resolve(school)
+        : this.clientFor(school, organisation);
     if (client === undefined) return 'unavailable';
     try {
       const response = await fetch(accountsEndpoint(this.issuer), {
@@ -193,7 +226,11 @@ export class IdentitySignInService {
             `${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.secret)}`,
           ).toString('base64')}`,
         },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(
+          client.namesOrganisation === true
+            ? { email, organisation: client.organisation }
+            : { email },
+        ),
         redirect: 'error',
         signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
       });
@@ -217,9 +254,76 @@ export class IdentitySignInService {
     }
   }
 
-  private clientFor(school: string): IdentityClient | undefined {
+  /**
+   * Ask Identity for a new school's own organisation, with the deployment's client (Identity
+   * `POST /api/auth/oidc/organisations`). `created` or `exists` (this client already serves it);
+   * anything else is a short code for Control. Never throws.
+   */
+  async createOrganisation(
+    key: string,
+    name: string,
+  ): Promise<'created' | 'exists' | 'taken' | 'reserved' | 'refused' | 'unavailable'> {
+    if (!this.servesNewSchools || this.deployment === null) return 'unavailable';
+    if (!ORGANISATION_KEY.test(key)) return 'refused';
+    try {
+      const response = await fetch(organisationsEndpoint(this.issuer), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          authorization: `Basic ${Buffer.from(
+            `${encodeURIComponent(this.deployment.clientId)}:${encodeURIComponent(this.deployment.secret)}`,
+          ).toString('base64')}`,
+        },
+        body: JSON.stringify({ key, name }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        result?: unknown;
+        error?: unknown;
+      };
+      if (response.ok && (body.result === 'created' || body.result === 'exists')) {
+        return body.result;
+      }
+      const error = typeof body.error === 'string' ? body.error.slice(0, 64) : 'unknown';
+      this.logger.warn(`Identity organisation refused: ${response.status} ${error}`);
+      if (error === 'organisation_taken') return 'taken';
+      if (error === 'organisation_reserved') return 'reserved';
+      if (response.status === 400 || response.status === 403) return 'refused';
+      return 'unavailable';
+    } catch (error) {
+      this.logger.warn(`Identity organisations endpoint unreachable: ${(error as Error).name}`);
+      return 'unavailable';
+    }
+  }
+
+  /** The client for a school whose organisation the caller has already read (or none). */
+  private clientFor(school: string, organisation?: string | null): IdentityClient | undefined {
     if (!this.enabled) return undefined;
     const slug = school.trim().toLowerCase();
-    return this.clients.find((client) => client.school === slug);
+    const own = this.clients.find((client) => client.school === slug);
+    if (own !== undefined) return own;
+    if (this.deployment === null || organisation === undefined || organisation === null) {
+      return undefined;
+    }
+    return deploymentClientFor(this.deployment, slug, organisation);
+  }
+
+  /** The client for a school, reading its organisation from the database when it needs to. */
+  private async resolve(school: string): Promise<IdentityClient | undefined> {
+    const own = this.clientFor(school);
+    if (own !== undefined || this.deployment === null || this.prisma === undefined) return own;
+    const slug = school.trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(slug)) return undefined;
+    // Before anybody is signed in: the one row, in the platform context (as the sign-in itself).
+    const tenant = await withPlatform(this.prisma, (tx) =>
+      tx.tenant.findUnique({
+        where: { slug },
+        select: { status: true, identityOrganisation: true },
+      }),
+    );
+    if (tenant === null || tenant.status !== 'ACTIVE') return undefined;
+    return this.clientFor(slug, tenant.identityOrganisation);
   }
 }
