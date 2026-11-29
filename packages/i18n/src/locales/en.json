@@ -2091,6 +2091,7 @@
       "exists": "They already have a Munaxa account: they sign in with it, nothing was sent.",
       "company-sign-in": "They sign in with their Microsoft or Google work account: nothing was sent.",
       "disabled": "Their Munaxa account is disabled. Ask Munaxa support to enable it.",
+      "recently": "An invitation was sent to this address a few minutes ago. Wait 10 minutes before sending it again.",
       "refused": "Munaxa did not accept this email address. Check it and try again.",
       "unavailable": "The invitation could not be sent right now. Open the account under Users and send it again later."
     }

@@ -27,8 +27,20 @@ export type IdentityCompletion =
  * `disabled`: their Munaxa account is disabled. `unavailable`: not sent (Identity unreachable,
  * invitations off there, or the email did not leave); the admin can send it again later.
  */
+/**
+ * What Identity did with an invitation. `recently`: one was sent for this address in the last few
+ * minutes (Identity's 429). `refused`: Identity did not accept the address (400, or a 409 for a
+ * domain another organisation signs in with). `unavailable`: anything else, worth trying later.
+ */
 export type StaffInvitation =
-  'invited' | 'reinvited' | 'exists' | 'company-sign-in' | 'disabled' | 'refused' | 'unavailable';
+  | 'invited'
+  | 'reinvited'
+  | 'exists'
+  | 'company-sign-in'
+  | 'disabled'
+  | 'recently'
+  | 'refused'
+  | 'unavailable';
 
 const INVITATION_RESULTS = new Set<string>([
   'invited',
@@ -194,7 +206,11 @@ export class IdentitySignInService {
       }
       const error = typeof body.error === 'string' ? body.error.slice(0, 64) : 'unknown';
       this.logger.warn(`Identity account invitation refused: ${response.status} ${error}`);
-      return response.status === 400 || response.status === 409 ? 'refused' : 'unavailable';
+      if (response.status === 429) return 'recently';
+      if (response.status === 400 || (response.status === 409 && error !== 'try_again')) {
+        return 'refused';
+      }
+      return 'unavailable';
     } catch (error) {
       this.logger.warn(`Identity accounts endpoint unreachable: ${(error as Error).name}`);
       return 'unavailable';

@@ -397,6 +397,35 @@ describe('App access (e2e)', () => {
     expect(res.body.munaxaInvitation).toBe('unavailable');
   });
 
+  it('tells the admin when Identity sent an invitation moments ago, or could not make the account yet', async () => {
+    const created = await http()
+      .post('/api/v1/users')
+      .set(auth(adminToken))
+      .send({ email: 'busy.desk@app-access.example', roleIds: [receptionistRoleId] })
+      .expect((r) => expect(r.status).toBe(201));
+    const id = created.body.user.id as string;
+    const answer = (status: number, error: string) => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status,
+        json: () => Promise.resolve({ error }),
+      }) as typeof fetch;
+    };
+    answer(429, 'invited_recently');
+    const recently = await http()
+      .post(`/api/v1/users/${id}/munaxa-invitation`)
+      .set(auth(adminToken));
+    expect(recently.body.munaxaInvitation).toBe('recently');
+    answer(409, 'try_again');
+    const race = await http().post(`/api/v1/users/${id}/munaxa-invitation`).set(auth(adminToken));
+    expect(race.body.munaxaInvitation).toBe('unavailable');
+    answer(409, 'domain_belongs_to_another_organisation');
+    const elsewhere = await http()
+      .post(`/api/v1/users/${id}/munaxa-invitation`)
+      .set(auth(adminToken));
+    expect(elsewhere.body.munaxaInvitation).toBe('refused');
+  });
+
   it('connects a parent account made on the users page only to a record the admin confirmed', async () => {
     const candidates = await http()
       .post('/api/v1/users/link-candidates')
@@ -440,6 +469,8 @@ describe('App access (e2e)', () => {
 
   it('sends no School password from Forgot password to staff who sign in with Munaxa', async () => {
     const email = 'munaxa.only@app-access.example';
+    // The reset audit outlives the test tenant: count only this run's rows.
+    const since = new Date();
     await withPlatform(prisma, async (tx) => {
       const user = await tx.user.create({
         data: {
@@ -463,7 +494,9 @@ describe('App access (e2e)', () => {
     expect(user?.passwordHash).toBeNull();
     expect(user?.mustChangePassword).toBe(false);
     const skipped = await withPlatform(prisma, (tx) =>
-      tx.passwordResetAudit.count({ where: { email, action: 'reset.skipped_munaxa' } }),
+      tx.passwordResetAudit.count({
+        where: { email, action: 'reset.skipped_munaxa', createdAt: { gte: since } },
+      }),
     );
     expect(skipped).toBe(1);
 

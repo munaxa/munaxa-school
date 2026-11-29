@@ -28,7 +28,14 @@ export interface UserSummary {
  * nothing was sent.
  */
 export type MunaxaInvitation =
-  'invited' | 'reinvited' | 'exists' | 'company-sign-in' | 'disabled' | 'refused' | 'unavailable';
+  | 'invited'
+  | 'reinvited'
+  | 'exists'
+  | 'company-sign-in'
+  | 'disabled'
+  | 'recently'
+  | 'refused'
+  | 'unavailable';
 
 /** How a new account was told how to sign in: a temporary School password, or a Munaxa invite. */
 export interface SignInDelivery {
