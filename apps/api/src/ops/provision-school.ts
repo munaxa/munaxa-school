@@ -44,10 +44,23 @@ export interface ProvisionInput {
   adminEmail: string;
   adminFirstName?: string;
   adminLastName?: string;
+  /**
+   * The school's own Munaxa Identity organisation (Munaxa Control's "New school", onboarding/).
+   * Set on a new school. An existing school keeps its own; one with another is refused.
+   */
+  identityOrganisation?: string;
   /** ADMIN_RECONNECT=yes: forget the administrator's previous Munaxa account. */
   reconnectAdmin?: boolean;
   /** INVITE_ADMIN=yes: ask Identity to invite the administrator. */
   inviteAdmin?: boolean;
+}
+
+/** The school code is taken by a school that is not this request's (another organisation). */
+export class SchoolCodeTakenError extends Error {
+  constructor() {
+    super('That school code belongs to another school');
+    this.name = 'SchoolCodeTakenError';
+  }
 }
 
 export function readInput(env: NodeJS.ProcessEnv): ProvisionInput {
@@ -91,12 +104,27 @@ export async function provisionSchool(
 
       let tenant = await tx.tenant.findUnique({ where: { slug: input.slug } });
       if (tenant) {
+        // A request for a new school never adds an administrator to somebody else's school: an
+        // existing one is only carried on when it is the same request's (same organisation).
+        if (
+          input.identityOrganisation !== undefined &&
+          tenant.identityOrganisation !== input.identityOrganisation
+        ) {
+          throw new SchoolCodeTakenError();
+        }
         done.push(`school "${input.slug}" exists (${tenant.status}), left as it is`);
       } else {
         done.push(`create school "${input.slug}" (${input.name}), ACTIVE`);
         if (apply) {
           tenant = await tx.tenant.create({
-            data: { name: input.name, slug: input.slug, status: 'ACTIVE' },
+            data: {
+              name: input.name,
+              slug: input.slug,
+              status: 'ACTIVE',
+              ...(input.identityOrganisation === undefined
+                ? {}
+                : { identityOrganisation: input.identityOrganisation }),
+            },
           });
         }
       }
@@ -207,11 +235,15 @@ export async function inviteAdministrator(
   const identity = new IdentitySignInService({
     get: <T>(key: string) => env[key] as T | undefined,
   } as unknown as ConfigService);
-  if (!identity.offers(input.slug)) {
+  if (!identity.offers(input.slug, input.identityOrganisation)) {
     return `not invited: school "${input.slug}" does not sign in with Munaxa here (IDENTITY_SIGN_IN_CLIENTS)`;
   }
   if (!apply) return 'invite the administrator to Munaxa';
-  const result = await identity.inviteStaff(input.slug, input.adminEmail);
+  const result = await identity.inviteStaff(
+    input.slug,
+    input.adminEmail,
+    input.identityOrganisation,
+  );
   return `Munaxa invitation for the administrator: ${result}`;
 }
 

@@ -61,6 +61,7 @@ import { LoggingInterceptor } from './observability/logging.interceptor';
  * Guard order matters: rate limit → authenticate → temp-password gate → CSRF → authorize
  * (permissions) → tenant isolation.
  */
+import { OnboardingModule } from './onboarding/onboarding.module';
 @Module({
   imports: [
     SentryModule.forRoot(),
@@ -115,6 +116,7 @@ import { LoggingInterceptor } from './observability/logging.interceptor';
     YearEndModule,
     EnrollmentExitModule,
     EnrollmentChangeModule,
+    OnboardingModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

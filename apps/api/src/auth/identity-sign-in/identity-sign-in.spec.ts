@@ -60,7 +60,7 @@ describe('parseIdentityClients', () => {
   it('pairs each school with its client, organisation and secret', () => {
     expect(
       parseIdentityClients('al-noor|school-al-noor|al-noor', `school-al-noor=${SECRET}`),
-    ).toEqual({ clients: [CLIENT], problems: [] });
+    ).toEqual({ clients: [CLIENT], deployment: null, problems: [] });
   });
 
   it('reports a client with no secret, a secret with no client, and duplicates', () => {
@@ -188,18 +188,18 @@ describe('IdentitySignInService', () => {
     global.fetch = realFetch;
   });
 
-  it('offers nothing when switched off, and only configured schools when on', () => {
+  it('offers nothing when switched off, and only configured schools when on', async () => {
     expect(
       new IdentitySignInService(config({ IDENTITY_SIGN_IN: 'disabled' })).offers('al-noor'),
     ).toBe(false);
     const service = new IdentitySignInService(config({}));
     expect(service.offers('AL-NOOR')).toBe(true);
-    expect(service.start('other')).toBeNull();
+    expect(await service.start('other')).toBeNull();
   });
 
   it('redeems the code with the verifier and the client secret, then verifies the id token', async () => {
     const service = new IdentitySignInService(config({}));
-    const { pending } = service.start('al-noor')!;
+    const { pending } = (await service.start('al-noor'))!;
     const fetchMock = jest.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ id_token: idToken({ nonce: pending.nonce }) }),
@@ -227,7 +227,7 @@ describe('IdentitySignInService', () => {
 
   it('refuses a callback this browser did not start, without calling Identity', async () => {
     const service = new IdentitySignInService(config({}));
-    const { pending } = service.start('al-noor')!;
+    const { pending } = (await service.start('al-noor'))!;
     const fetchMock = jest.fn();
     global.fetch = fetchMock;
 
@@ -254,7 +254,7 @@ describe('IdentitySignInService', () => {
 
   it('fails closed when Identity refuses or cannot be reached', async () => {
     const service = new IdentitySignInService(config({}));
-    const { pending } = service.start('al-noor')!;
+    const { pending } = (await service.start('al-noor'))!;
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 400,
@@ -269,5 +269,147 @@ describe('IdentitySignInService', () => {
       ok: false,
       reason: 'UNAVAILABLE',
     });
+  });
+});
+
+describe('one Identity client for the whole deployment (walkthrough H-1)', () => {
+  const DEPLOYMENT_SECRET = 'd'.repeat(40);
+  const config = (values: Record<string, string> = {}) =>
+    new ConfigService({
+      IDENTITY_SIGN_IN: 'enabled',
+      IDENTITY_ISSUER: ISSUER,
+      IDENTITY_SIGN_IN_REDIRECT_URI: REDIRECT,
+      IDENTITY_SIGN_IN_CLIENTS: 'al-noor|school-al-noor|al-noor',
+      IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: 'school-nonprod',
+      IDENTITY_SIGN_IN_CLIENT_SECRETS: `school-al-noor=${SECRET},school-nonprod=${DEPLOYMENT_SECRET}`,
+      IDENTITY_PUBLIC_KEYS: JSON.stringify(KEYS),
+      ...values,
+    });
+  /** A stand-in for the database: the schools and their organisations. */
+  const prismaWith = (
+    tenants: Record<string, { status: string; identityOrganisation: string | null }>,
+  ) =>
+    ({
+      $transaction: (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          $executeRaw: () => Promise.resolve(1),
+          tenant: {
+            findUnique: ({ where }: { where: { slug: string } }) =>
+              Promise.resolve(tenants[where.slug] ?? null),
+          },
+        }),
+    }) as never;
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  it('parses the deployment client and refuses one without a secret or reused as a school client', () => {
+    expect(
+      parseIdentityClients('', `school-nonprod=${SECRET}`, 'school-nonprod').deployment,
+    ).toEqual({ clientId: 'school-nonprod', secret: SECRET });
+    expect(parseIdentityClients('', '', 'school-nonprod').problems).toEqual([
+      'IDENTITY_SIGN_IN_CLIENT_SECRETS: school-nonprod has no secret',
+    ]);
+    expect(
+      parseIdentityClients(
+        'al-noor|school-al-noor|al-noor',
+        `school-al-noor=${SECRET}`,
+        'school-al-noor',
+      ).problems,
+    ).toEqual(["IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: school-al-noor is also a school's own client"]);
+  });
+
+  it("names the school's organisation on authorize, read from the school, with no restart", async () => {
+    const tenants: Record<string, { status: string; identityOrganisation: string | null }> = {};
+    const service = new IdentitySignInService(config(), prismaWith(tenants));
+    expect(await service.start('al-amal')).toBeNull();
+
+    // The school is made a moment later (Control's "New school"): the same service offers it.
+    tenants['al-amal'] = { status: 'ACTIVE', identityOrganisation: 'al-amal' };
+    const started = await service.start('al-amal');
+    const url = new URL(started!.url);
+    expect(url.searchParams.get('client_id')).toBe('school-nonprod');
+    expect(url.searchParams.get('organization')).toBe('al-amal');
+
+    // A school with its own configured client keeps it, without an organisation parameter.
+    const own = new URL((await service.start('al-noor'))!.url);
+    expect(own.searchParams.get('client_id')).toBe('school-al-noor');
+    expect(own.searchParams.has('organization')).toBe(false);
+
+    // Not offered: a school with no organisation, or one that is not active.
+    tenants['no-org'] = { status: 'ACTIVE', identityOrganisation: null };
+    tenants['closed'] = { status: 'SUSPENDED', identityOrganisation: 'closed' };
+    expect(await service.start('no-org')).toBeNull();
+    expect(await service.start('closed')).toBeNull();
+    expect(service.offers('al-amal', 'al-amal')).toBe(true);
+    expect(service.offers('al-amal', null)).toBe(false);
+  });
+
+  it("checks the id token against the school's own organisation", async () => {
+    const tenants = { 'al-amal': { status: 'ACTIVE', identityOrganisation: 'al-amal' } };
+    const service = new IdentitySignInService(config(), prismaWith(tenants));
+    const { pending } = (await service.start('al-amal'))!;
+    const answer = (org: string) =>
+      jest.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            id_token: idToken({ nonce: pending.nonce, aud: 'school-nonprod', org }),
+          }),
+      });
+    global.fetch = answer('al-noor');
+    expect(await service.complete(pending, { code: 'c', state: pending.state })).toEqual({
+      ok: false,
+      reason: 'ORGANISATION',
+    });
+    global.fetch = answer('al-amal');
+    expect(await service.complete(pending, { code: 'c', state: pending.state })).toMatchObject({
+      ok: true,
+      school: 'al-amal',
+    });
+  });
+
+  it('invites into the named organisation and creates a new school organisation', async () => {
+    const service = new IdentitySignInService(config(), prismaWith({}));
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ result: 'invited' }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ result: 'created', organisation: 'al-amal' }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: () => Promise.resolve({ error: 'organisation_taken' }),
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        json: () => Promise.resolve({ error: 'organisation_reserved' }),
+      });
+    global.fetch = fetchMock;
+
+    expect(await service.inviteStaff('al-amal', 'p@al-amal.example', 'al-amal')).toBe('invited');
+    const [inviteUrl, invite] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(inviteUrl).toBe(`${ISSUER}/api/auth/oidc/accounts`);
+    expect(JSON.parse(invite.body as string)).toEqual({
+      email: 'p@al-amal.example',
+      organisation: 'al-amal',
+    });
+    expect((invite.headers as Record<string, string>).authorization).toBe(
+      `Basic ${Buffer.from(`school-nonprod:${DEPLOYMENT_SECRET}`).toString('base64')}`,
+    );
+
+    expect(await service.createOrganisation('al-amal', 'Al Amal School')).toBe('created');
+    const [orgUrl, org] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(orgUrl).toBe(`${ISSUER}/api/auth/oidc/organisations`);
+    expect(JSON.parse(org.body as string)).toEqual({ key: 'al-amal', name: 'Al Amal School' });
+    expect(await service.createOrganisation('al-noor', 'x')).toBe('taken');
+    expect(await service.createOrganisation('admin', 'x')).toBe('reserved');
+    // Malformed keys never leave this service.
+    expect(await service.createOrganisation('A', 'x')).toBe('refused');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

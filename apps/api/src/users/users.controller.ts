@@ -90,8 +90,8 @@ export class UsersController {
   @Post(':id/munaxa-invitation')
   @ApiOperation({ summary: 'Send a staff member their Munaxa sign-in invitation again' })
   async resendInvitation(@Param('id', ParseUUIDPipe) id: string) {
-    const { school, email } = await this.repo.invitationTarget(id);
-    return { munaxaInvitation: await this.identity.inviteStaff(school, email) };
+    const { school, email, organisation } = await this.repo.invitationTarget(id);
+    return { munaxaInvitation: await this.identity.inviteStaff(school, email, organisation) };
   }
 
   @Post('app-access/parents/:parentId')
@@ -141,7 +141,13 @@ export class UsersController {
     name: string | undefined,
   ): Promise<SignInDelivery> {
     if (signIn.kind === 'munaxa') {
-      return { munaxaInvitation: await this.identity.inviteStaff(signIn.school, email) };
+      return {
+        munaxaInvitation: await this.identity.inviteStaff(
+          signIn.school,
+          email,
+          signIn.organisation,
+        ),
+      };
     }
     const { sent } = await this.mail.sendTemporaryPassword({
       to: email,

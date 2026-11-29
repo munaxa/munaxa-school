@@ -96,6 +96,17 @@ export const envSchema = z
      */
     IDENTITY_APP_REDIRECT_URI: z.string().url().optional(),
     IDENTITY_SIGN_IN_CLIENTS: z.string().optional(),
+    /**
+     * The deployment's own Identity client (organisation `*` there), whose secret is in
+     * IDENTITY_SIGN_IN_CLIENT_SECRETS: each school's organisation is then stored with the school,
+     * so a new school needs no configuration change (walkthrough H-1).
+     */
+    IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: z.string().optional(),
+    /**
+     * `enabled`: carry out Munaxa Control's "New school" requests for this deployment (needs
+     * LICENSING_MODE=CONTROL_PLANE and IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT). Default `disabled`.
+     */
+    SCHOOL_ONBOARDING: z.enum(['enabled', 'disabled']).default('disabled'),
     /** A secret: `client-id=<secret>,...`. Never logged. */
     IDENTITY_SIGN_IN_CLIENT_SECRETS: z.string().optional(),
     /** JSON `[{"kid":"…","publicKey":"-----BEGIN PUBLIC KEY-----…"}]`. Identity's public keys only. */
@@ -162,11 +173,27 @@ export const envSchema = z
           'staff sign in with Munaxa unless STAFF_PASSWORD_SIGN_IN=enabled, so IDENTITY_SIGN_IN must be enabled',
       });
     }
+    if (env.SCHOOL_ONBOARDING === 'enabled') {
+      if (env.LICENSING_MODE !== 'CONTROL_PLANE') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['SCHOOL_ONBOARDING'],
+          message: 'needs LICENSING_MODE=CONTROL_PLANE: the requests come from Munaxa Control',
+        });
+      }
+      if (env.IDENTITY_SIGN_IN !== 'enabled' || !env.IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['SCHOOL_ONBOARDING'],
+          message:
+            "needs IDENTITY_SIGN_IN=enabled and IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: each new school gets its own Munaxa organisation through the deployment's client",
+        });
+      }
+    }
     if (env.IDENTITY_SIGN_IN === 'enabled') {
       for (const key of [
         'IDENTITY_ISSUER',
         'IDENTITY_SIGN_IN_REDIRECT_URI',
-        'IDENTITY_SIGN_IN_CLIENTS',
         'IDENTITY_SIGN_IN_CLIENT_SECRETS',
         'IDENTITY_PUBLIC_KEYS',
       ] as const) {
@@ -178,9 +205,18 @@ export const envSchema = z
           });
         }
       }
-      const { clients, problems } = parseIdentityClients(
+      if (!env.IDENTITY_SIGN_IN_CLIENTS && !env.IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['IDENTITY_SIGN_IN_CLIENTS'],
+          message:
+            'required when IDENTITY_SIGN_IN=enabled, unless IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT is set',
+        });
+      }
+      const { clients, deployment, problems } = parseIdentityClients(
         env.IDENTITY_SIGN_IN_CLIENTS ?? '',
         env.IDENTITY_SIGN_IN_CLIENT_SECRETS ?? '',
+        env.IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT ?? '',
       );
       for (const problem of problems) {
         const [key = 'IDENTITY_SIGN_IN_CLIENTS', ...rest] = problem.split(': ');
@@ -206,7 +242,10 @@ export const envSchema = z
       }
       // The secrets must be School's own: never a key this service already holds for another use.
       const others = [env.JWT_ACCESS_SECRET, env.JWT_REFRESH_SECRET, env.CONTROL_PLANE_TOKEN];
-      if (clients.some((client) => others.includes(client.secret))) {
+      if (
+        clients.some((client) => others.includes(client.secret)) ||
+        (deployment !== null && others.includes(deployment.secret))
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['IDENTITY_SIGN_IN_CLIENT_SECRETS'],
