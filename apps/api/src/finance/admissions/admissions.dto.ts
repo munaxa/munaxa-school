@@ -102,6 +102,15 @@ export class QuoteDto {
   @Type(() => FeeOverrideDto)
   overrides?: FeeOverrideDto[];
 
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Admit without the fee schedule (no registration or tuition lines), e.g. current students moved in mid-year. Counts as a fee change.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  withoutFees?: boolean;
+
   @ApiPropertyOptional({ default: false, description: 'Persist this quote for later commit' })
   @IsOptional()
   @IsBoolean()

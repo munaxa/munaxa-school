@@ -68,6 +68,8 @@ export interface QuoteRequest {
   installments?: number;
   firstDueDate?: string;
   overrides?: FeeOverride[];
+  /** Admit without the fee schedule (walkthrough M-3): no tuition or registration lines. */
+  withoutFees?: boolean;
   persist?: boolean;
 }
 

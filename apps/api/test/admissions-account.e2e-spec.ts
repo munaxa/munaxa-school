@@ -185,4 +185,59 @@ describe('Unified admissions write path (e2e)', () => {
       expect(distinctDueDates.size).toBe(9);
     });
   });
+  it('admits without fees and keeps the Arabic name, date of birth and gender (walkthrough M-3)', async () => {
+    const q = await http()
+      .post('/api/v1/admissions/quote')
+      .set(auth())
+      .send({ gradeId, academicYearId, paymentMode: 'FULL', withoutFees: true, persist: true })
+      .expect(201);
+    expect(q.body.grandTotal).toBe('0.000');
+    const res = await http()
+      .post('/api/v1/admissions/family/commit')
+      .set(auth())
+      .send({
+        idempotencyKey: `nofee-${Date.now()}`,
+        academicYearId,
+        parent: {
+          firstNameEn: 'Omar',
+          lastNameEn: 'Saleh',
+          firstNameAr: 'عمر',
+          lastNameAr: 'صالح',
+          phone: '0790000003',
+        },
+        paymentMode: 'FULL',
+        installments: 1,
+        firstDueDate: '2026-09-01',
+        students: [
+          {
+            quoteId: q.body.quoteId as string,
+            student: {
+              firstNameEn: 'Lina',
+              lastNameEn: 'Saleh',
+              firstNameAr: 'لينا',
+              lastNameAr: 'صالح',
+              gender: 'FEMALE',
+              dateOfBirth: '2018-03-14',
+              nationalId: 'NF1',
+            },
+          },
+        ],
+      })
+      .expect(201);
+    expect(res.body.enrollmentIds).toHaveLength(1);
+
+    await withPlatform(prisma, async (tx) => {
+      const student = await tx.student.findFirstOrThrow({
+        where: { tenantId: TENANT, nationalId: 'NF1' },
+      });
+      expect(student.firstNameAr).toBe('لينا');
+      expect(student.gender).toBe('FEMALE');
+      expect(student.dateOfBirth?.toISOString().slice(0, 10)).toBe('2018-03-14');
+      const parent = await tx.parent.findFirstOrThrow({
+        where: { tenantId: TENANT, phone: '0790000003' },
+      });
+      expect(parent.firstNameAr).toBe('عمر');
+      expect(await tx.charge.count({ where: { studentId: student.id } })).toBe(0);
+    });
+  });
 });

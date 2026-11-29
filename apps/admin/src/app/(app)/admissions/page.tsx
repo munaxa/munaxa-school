@@ -68,12 +68,16 @@ interface StudentState {
   firstNameAr: string;
   lastNameAr: string;
   nationalId: string;
+  gender: '' | 'MALE' | 'FEMALE';
+  dateOfBirth: string;
   gradeId: string;
   sectionId: string;
   transportDirection: TransportDirection;
   transportAreaId: string;
   transportTrip: string;
   overrides: Record<string, string>; // kind -> new amount (JOD)
+  /** Admit without the fee schedule (walkthrough M-3), e.g. moving current students in mid-year. */
+  withoutFees: boolean;
   quote: (ComputedQuote & { quoteId?: string }) | null;
   quoting: boolean;
 }
@@ -88,12 +92,15 @@ function blankStudent(): StudentState {
     firstNameAr: '',
     lastNameAr: '',
     nationalId: '',
+    gender: '',
+    dateOfBirth: '',
     gradeId: '',
     sectionId: '',
     transportDirection: 'NONE',
     transportAreaId: '',
     transportTrip: '',
     overrides: {},
+    withoutFees: false,
     quote: null,
     quoting: false,
   };
@@ -140,6 +147,8 @@ export default function AdmissionPage() {
   const [addMode, setAddMode] = useState<AddFamilyStudentMode>('MERGE');
   const [pFirstEn, setPFirstEn] = useState('');
   const [pLastEn, setPLastEn] = useState('');
+  const [pFirstAr, setPFirstAr] = useState('');
+  const [pLastAr, setPLastAr] = useState('');
   const [pPhone, setPPhone] = useState('');
   const [pEmail, setPEmail] = useState('');
 
@@ -261,6 +270,7 @@ export default function AdmissionPage() {
         installments: paymentMode === 'INSTALLMENTS' ? Number(installments) : 1,
         firstDueDate,
         ...(overrides.length ? { overrides } : {}),
+        ...(s.withoutFees ? { withoutFees: true } : {}),
         persist: true,
       });
       quote.warnings.forEach((w) => toast.error(w));
@@ -280,7 +290,9 @@ export default function AdmissionPage() {
   const allQuoted = students.length > 0 && students.every((s) => s.quote?.quoteId);
 
   const guardianReady =
-    parentMode === 'EXISTING' ? !!existingParentId : !!(pFirstEn && pLastEn && pPhone.trim());
+    parentMode === 'EXISTING'
+      ? !!existingParentId
+      : !!(pFirstEn && pLastEn && pFirstAr.trim() && pLastAr.trim() && pPhone.trim());
   const canProceed = !!academicYearId && guardianReady;
 
   const entryFor = (s: StudentState) => {
@@ -293,8 +305,10 @@ export default function AdmissionPage() {
             student: {
               firstNameEn: s.firstNameEn,
               lastNameEn: s.lastNameEn,
-              firstNameAr: s.firstNameAr || s.firstNameEn,
-              lastNameAr: s.lastNameAr || s.lastNameEn,
+              firstNameAr: s.firstNameAr.trim(),
+              lastNameAr: s.lastNameAr.trim(),
+              ...(s.gender ? { gender: s.gender } : {}),
+              ...(s.dateOfBirth ? { dateOfBirth: s.dateOfBirth } : {}),
               ...(s.nationalId ? { nationalId: s.nationalId } : {}),
             },
           }),
@@ -316,6 +330,12 @@ export default function AdmissionPage() {
 
   const commit = async () => {
     if (!allQuoted) return toast.error('Price every student before committing');
+    // Walkthrough M-3: the Arabic name is asked for, never copied from the English one.
+    const missingArabic = students.find(
+      (s) => s.mode === 'NEW' && (!s.firstNameAr.trim() || !s.lastNameAr.trim()),
+    );
+    if (missingArabic)
+      return toast.error('Enter the Arabic first and last name of every new student');
     setCommitting(true);
     try {
       if (parentMode === 'EXISTING' && existingAccount) {
@@ -343,6 +363,8 @@ export default function AdmissionPage() {
                 parent: {
                   firstNameEn: pFirstEn,
                   lastNameEn: pLastEn,
+                  firstNameAr: pFirstAr.trim(),
+                  lastNameAr: pLastAr.trim(),
                   phone: pPhone,
                   ...(pEmail ? { email: pEmail } : {}),
                   relation: 'GUARDIAN',
@@ -512,6 +534,22 @@ export default function AdmissionPage() {
                   </Field>
                   <Field label="Last name">
                     <Input value={pLastEn} onChange={(e) => setPLastEn(e.target.value)} />
+                  </Field>
+                  <Field label="First name (Arabic)">
+                    <Input
+                      dir="rtl"
+                      lang="ar"
+                      value={pFirstAr}
+                      onChange={(e) => setPFirstAr(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Last name (Arabic)">
+                    <Input
+                      dir="rtl"
+                      lang="ar"
+                      value={pLastAr}
+                      onChange={(e) => setPLastAr(e.target.value)}
+                    />
                   </Field>
                   <Field label="Mobile number">
                     <Input value={pPhone} onChange={(e) => setPPhone(e.target.value)} />
@@ -741,6 +779,39 @@ function StudentCard({
                 onChange={(e) => onChange({ lastNameEn: e.target.value })}
               />
             </Field>
+            <Field label="First name (Arabic)">
+              <Input
+                dir="rtl"
+                lang="ar"
+                value={s.firstNameAr}
+                onChange={(e) => onChange({ firstNameAr: e.target.value })}
+              />
+            </Field>
+            <Field label="Last name (Arabic)">
+              <Input
+                dir="rtl"
+                lang="ar"
+                value={s.lastNameAr}
+                onChange={(e) => onChange({ lastNameAr: e.target.value })}
+              />
+            </Field>
+            <Field label="Date of birth">
+              <Input
+                type="date"
+                value={s.dateOfBirth}
+                onChange={(e) => onChange({ dateOfBirth: e.target.value })}
+              />
+            </Field>
+            <Field label="Gender">
+              <Select
+                value={s.gender}
+                onChange={(e) => onChange({ gender: e.target.value as StudentState['gender'] })}
+              >
+                <option value="">—</option>
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
+              </Select>
+            </Field>
             <Field label="National ID">
               <Input
                 value={s.nationalId}
@@ -853,6 +924,17 @@ function StudentCard({
             </Field>
           )}
         </div>
+
+        {/* Walkthrough M-3: admit without the fee schedule, e.g. current students moved in
+            mid-year. Charges can be added later from Finance. Re-price to apply. */}
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={s.withoutFees}
+            onChange={(e) => onChange({ withoutFees: e.target.checked, quote: null })}
+          />
+          Admit without fees (for example, moving current students in mid-year)
+        </label>
 
         {/* Fee overrides (advanced): edit any line's amount after pricing, then re-price. */}
         {s.quote && s.quote.lines.length > 0 && (
