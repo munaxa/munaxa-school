@@ -35,7 +35,12 @@ export interface UserSummary {
  */
 export type NewAccountSignIn =
   | { readonly kind: 'school-password'; readonly temporaryPassword: string }
-  | { readonly kind: 'munaxa'; readonly school: string };
+  | {
+      readonly kind: 'munaxa';
+      readonly school: string;
+      /** The school's own Identity organisation, when the deployment's client serves it. */
+      readonly organisation: string | null;
+    };
 
 /** Tenant-scoped staff/user administration (RLS-enforced). */
 @Injectable()
@@ -147,10 +152,14 @@ export class UsersRepository extends TenantRepository {
     if (!usesSchoolPassword(roleKeys)) {
       const tenant = await tx.tenant.findUnique({
         where: { id: tenantId },
-        select: { slug: true },
+        select: { slug: true, identityOrganisation: true },
       });
-      if (tenant && this.identity.offers(tenant.slug))
-        return { kind: 'munaxa', school: tenant.slug };
+      if (tenant && this.identity.offers(tenant.slug, tenant.identityOrganisation))
+        return {
+          kind: 'munaxa',
+          school: tenant.slug,
+          organisation: tenant.identityOrganisation,
+        };
     }
     return { kind: 'school-password', temporaryPassword: this.passwords.generateTemporary() };
   }
@@ -159,7 +168,9 @@ export class UsersRepository extends TenantRepository {
    * The school slug and email to re-send a staff member's Munaxa invitation for, or a 400 when this
    * account does not sign in with Munaxa here.
    */
-  invitationTarget(id: string): Promise<{ school: string; email: string }> {
+  invitationTarget(
+    id: string,
+  ): Promise<{ school: string; email: string; organisation: string | null }> {
     return this.run(async (tx, tenantId) => {
       const user = await tx.user.findFirstOrThrow({
         where: { id, tenantId, deletedAt: null },
@@ -168,9 +179,13 @@ export class UsersRepository extends TenantRepository {
       const roleKeys = user.userRoles.map((ur) => ur.role.key);
       const tenant = await tx.tenant.findUnique({
         where: { id: tenantId },
-        select: { slug: true },
+        select: { slug: true, identityOrganisation: true },
       });
-      if (usesSchoolPassword(roleKeys) || !tenant || !this.identity.offers(tenant.slug)) {
+      if (
+        usesSchoolPassword(roleKeys) ||
+        !tenant ||
+        !this.identity.offers(tenant.slug, tenant.identityOrganisation)
+      ) {
         throw new BadRequestException('This account does not sign in with Munaxa at this school');
       }
       await this.writeAudit(tx, tenantId, {
@@ -178,7 +193,7 @@ export class UsersRepository extends TenantRepository {
         entityType: 'User',
         entityId: id,
       });
-      return { school: tenant.slug, email: user.email };
+      return { school: tenant.slug, email: user.email, organisation: tenant.identityOrganisation };
     });
   }
 

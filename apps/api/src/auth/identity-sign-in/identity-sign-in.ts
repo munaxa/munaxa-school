@@ -26,6 +26,17 @@ import {
  *     IDENTITY_SIGN_IN_CLIENT_SECRETS client-id=<32+ base64url characters> (`,` between; a secret)
  *     IDENTITY_PUBLIC_KEYS           [{"kid":"…","publicKey":"-----BEGIN PUBLIC KEY-----…"}]
  *
+ * **One client for the whole deployment** (walkthrough H-1, 29 Nov 2026): instead of one client per
+ * school in configuration, the deployment's own client (Identity organisation `*`):
+ *
+ *     IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT  school-nonprod   (its secret in IDENTITY_SIGN_IN_CLIENT_SECRETS)
+ *
+ * Each school's Identity organisation is then data (`Tenant.identityOrganisation`), written when
+ * Munaxa Control's "New school" is carried out (`onboarding/`), so a new school needs no
+ * configuration change and no restart. Every request names the school's organisation, and Identity
+ * refuses one this client does not serve. A school listed in IDENTITY_SIGN_IN_CLIENTS keeps its own
+ * client.
+ *
  * Pure: no I/O, so it is shared by the environment check, the service and the tests.
  */
 
@@ -34,7 +45,34 @@ export interface IdentityClient {
   readonly clientId: string;
   readonly organisation: string;
   readonly secret: string;
+  /**
+   * The deployment's client serving this school's organisation: the organisation is named on every
+   * request (`organization` on authorize, `organisation` on an invitation).
+   */
+  readonly namesOrganisation?: boolean;
 }
+
+/** The deployment's own client (organisation `*` in Identity), when one is configured. */
+export interface DeploymentClient {
+  readonly clientId: string;
+  readonly secret: string;
+}
+
+/** An organisation key Identity creates: 3-64 of a-z, 0-9 and -, no `-` at either end. */
+export const ORGANISATION_KEY = /^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$/;
+
+/** The deployment's client for one school whose organisation is stored with the school. */
+export const deploymentClientFor = (
+  deployment: DeploymentClient,
+  school: string,
+  organisation: string,
+): IdentityClient => ({
+  school,
+  clientId: deployment.clientId,
+  organisation,
+  secret: deployment.secret,
+  namesOrganisation: true,
+});
 
 const SCHOOL = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const CLIENT_ID = /^[a-z0-9][a-z0-9-]{2,63}$/;
@@ -44,7 +82,8 @@ const SECRET = /^[A-Za-z0-9_-]{32,256}$/;
 export function parseIdentityClients(
   clients: string,
   secrets: string,
-): { clients: IdentityClient[]; problems: string[] } {
+  deploymentClientId = '',
+): { clients: IdentityClient[]; deployment: DeploymentClient | null; problems: string[] } {
   const problems: string[] = [];
   const secretOf = new Map<string, string>();
   for (const entry of split(secrets, ',')) {
@@ -87,11 +126,28 @@ export function parseIdentityClients(
     }
     parsed.push({ school, clientId, organisation, secret });
   }
+  let deployment: DeploymentClient | null = null;
+  const deploymentId = deploymentClientId.trim();
+  if (deploymentId !== '') {
+    const secret = secretOf.get(deploymentId);
+    if (!CLIENT_ID.test(deploymentId)) {
+      problems.push('IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: a client id is 3-64 of a-z, 0-9 and -');
+    } else if (named.has(deploymentId)) {
+      problems.push(
+        `IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: ${deploymentId} is also a school's own client`,
+      );
+    } else if (secret === undefined) {
+      problems.push(`IDENTITY_SIGN_IN_CLIENT_SECRETS: ${deploymentId} has no secret`);
+    } else {
+      deployment = { clientId: deploymentId, secret };
+      named.add(deploymentId);
+    }
+  }
   for (const id of secretOf.keys()) {
     if (!named.has(id))
       problems.push(`IDENTITY_SIGN_IN_CLIENT_SECRETS: ${id} is not a configured client`);
   }
-  return { clients: parsed, problems };
+  return { clients: parsed, deployment, problems };
 }
 
 const split = (value: string, separator: string): string[] =>
@@ -157,6 +213,9 @@ export function beginSignIn(
     code_challenge: createHash('sha256').update(pending.verifier).digest('base64url'),
     code_challenge_method: 'S256',
   }).toString();
+  // The deployment's client serves many schools: name this school's organisation (Identity refuses
+  // one this client does not serve).
+  if (client.namesOrganisation === true) url.searchParams.set('organization', client.organisation);
   return { url: url.toString(), pending };
 }
 
@@ -166,6 +225,10 @@ export const tokenEndpoint = (issuer: string): string =>
 /** Identity's account invitation endpoint (munaxa-identity `OidcAccountsService`). */
 export const accountsEndpoint = (issuer: string): string =>
   `${issuer.replace(/\/+$/, '')}/api/auth/oidc/accounts`;
+
+/** Identity's organisation creation endpoint (munaxa-identity `OidcOrganisationsService`). */
+export const organisationsEndpoint = (issuer: string): string =>
+  `${issuer.replace(/\/+$/, '')}/api/auth/oidc/organisations`;
 
 /** An S256 PKCE challenge: base64url of a SHA-256 digest, 43 characters. */
 export const isAppChallenge = (value: unknown): value is string =>

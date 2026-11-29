@@ -634,6 +634,9 @@ model Tenant {
   name      String
   slug      String       @unique
   status    TenantStatus @default(PROVISIONING)
+  /// The school's own Munaxa Identity organisation, served by the deployment's Identity client.
+  /// Set when Munaxa Control's "New school" is carried out (apps/api/src/onboarding).
+  identityOrganisation String? @unique
   createdAt DateTime     @default(now()) @db.Timestamptz(6)
   updatedAt DateTime     @updatedAt @db.Timestamptz(6)
 

@@ -29,6 +29,19 @@ export interface ProvisionInput {
   adminEmail: string;
   adminFirstName?: string;
   adminLastName?: string;
+  /**
+   * The school's own Munaxa Identity organisation (Munaxa Control's "New school", onboarding/).
+   * Set on a new school. An existing school keeps its own; one with another is refused.
+   */
+  identityOrganisation?: string;
+}
+
+/** The school code is taken by a school that is not this request's (another organisation). */
+export class SchoolCodeTakenError extends Error {
+  constructor() {
+    super('That school code belongs to another school');
+    this.name = 'SchoolCodeTakenError';
+  }
 }
 
 export function readInput(env: NodeJS.ProcessEnv): ProvisionInput {
@@ -70,12 +83,27 @@ export async function provisionSchool(
 
       let tenant = await tx.tenant.findUnique({ where: { slug: input.slug } });
       if (tenant) {
+        // A request for a new school never adds an administrator to somebody else's school: an
+        // existing one is only carried on when it is the same request's (same organisation).
+        if (
+          input.identityOrganisation !== undefined &&
+          tenant.identityOrganisation !== input.identityOrganisation
+        ) {
+          throw new SchoolCodeTakenError();
+        }
         done.push(`school "${input.slug}" exists (${tenant.status}), left as it is`);
       } else {
         done.push(`create school "${input.slug}" (${input.name}), ACTIVE`);
         if (apply) {
           tenant = await tx.tenant.create({
-            data: { name: input.name, slug: input.slug, status: 'ACTIVE' },
+            data: {
+              name: input.name,
+              slug: input.slug,
+              status: 'ACTIVE',
+              ...(input.identityOrganisation === undefined
+                ? {}
+                : { identityOrganisation: input.identityOrganisation }),
+            },
           });
         }
       }

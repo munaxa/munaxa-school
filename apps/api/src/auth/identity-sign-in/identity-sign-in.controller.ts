@@ -52,7 +52,11 @@ export class IdentitySignInController {
   @Public()
   @Get('start')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  start(@Query('school') school: unknown, @Query('app') app: unknown, @Res() res: Response): void {
+  async start(
+    @Query('school') school: unknown,
+    @Query('app') app: unknown,
+    @Res() res: Response,
+  ): Promise<void> {
     const fromApp = app !== undefined;
     if (fromApp && (!isAppChallenge(app) || !this.identity.appsEnabled)) {
       if (!this.backToApp(res, { error: 'unavailable' })) {
@@ -61,7 +65,9 @@ export class IdentitySignInController {
       return;
     }
     const started =
-      typeof school === 'string' ? this.identity.start(school, fromApp ? app : undefined) : null;
+      typeof school === 'string'
+        ? await this.identity.start(school, fromApp ? app : undefined)
+        : null;
     if (started === null) {
       if (!fromApp || !this.backToApp(res, { error: 'unavailable' })) {
         seeOther(res, `${LOGIN}?identity=unavailable`);

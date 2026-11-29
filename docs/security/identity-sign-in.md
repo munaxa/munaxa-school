@@ -98,7 +98,9 @@ signs in through Munaxa on a development build only.
 | `IDENTITY_SIGN_IN` | `enabled` or `disabled` (default) |
 | `IDENTITY_ISSUER` | Identity's issuer (its `MUNAXA_TOKEN_ISSUER`), https in production |
 | `IDENTITY_SIGN_IN_REDIRECT_URI` | `https://<school host>/api/v1/auth/identity/callback` |
-| `IDENTITY_SIGN_IN_CLIENTS` | `school-slug\|client-id\|identity-organisation`, `;` between schools |
+| `IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT` | The deployment's own Identity client (organisation `*` in Identity), for every school made by Control's **New school** (below). Its secret is in `IDENTITY_SIGN_IN_CLIENT_SECRETS` |
+| `IDENTITY_SIGN_IN_CLIENTS` | Optional with the above: `school-slug\|client-id\|identity-organisation`, `;` between schools, for a school with its own client |
+| `SCHOOL_ONBOARDING` | `enabled`: carry out Control's **New school** requests (needs `LICENSING_MODE=CONTROL_PLANE` and the deployment client). Default `disabled` |
 | `IDENTITY_SIGN_IN_CLIENT_SECRETS` | `client-id=<secret>`, `,` between. A secret: from the secret store only |
 | `IDENTITY_PUBLIC_KEYS` | Identity's public signing keys, the same JSON Work reads |
 | `IDENTITY_APP_REDIRECT_URI` | Optional: where the teacher app's sign-in returns (above). Needs `JWT_REFRESH_SECRET` |
@@ -107,7 +109,34 @@ signs in through Munaxa on a development build only.
 The API refuses to start when the switch is on and any of these is missing or malformed, when a
 client has no secret, or when a client secret equals another secret School holds.
 
-## Pairing a school with Identity
+## A new school in one action (Munaxa Control)
+
+The way to add a school (walkthrough H-1, 29 Nov 2026). Once per deployment:
+
+- Identity: one client for the deployment, `school-<env>|*|https://<school host>/api/v1/auth/identity/callback`
+  in `IDENTITY_OIDC_CLIENTS`, its secret in Identity's bundle, the client named in
+  `IDENTITY_OIDC_ORGANISATION_CLIENTS` and `IDENTITY_OIDC_INVITE_CLIENTS`, invitations on.
+- School: `IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT=school-<env>` with the same secret in
+  `IDENTITY_SIGN_IN_CLIENT_SECRETS`, and `SCHOOL_ONBOARDING=enabled`.
+
+Then, for every school, an operator fills in **New school** in Munaxa Control (customer, school
+name and code, the principal, the plan). Within a minute this deployment (`src/onboarding`):
+
+1. asks Identity for the school's **own** organisation (default: the school code). Never Munaxa
+   Group's: `munaxa…` is refused by Control, this service, Identity and both databases;
+2. creates the school with that organisation (`Tenant.identityOrganisation`), its roles and the
+   principal (SchoolAdmin, no School password), as `school:provision` does. A school code that
+   belongs to another school is never taken over (`SCHOOL_CODE_TAKEN`);
+3. asks Identity to invite the principal into that organisation (an email with a link to choose a
+   password, which also checks the address);
+4. tells Control the school's tenant id; Control links it to the customer and starts the plan.
+
+Nothing is restarted and no configuration changes. Each step is safe to repeat; a request Control
+marks failed (a short code) can be tried again from Control. Staff then sign in with the school
+code: School reads the school's organisation and names it to Identity (`organization`), which
+refuses any organisation the deployment's client does not serve; the id token's `org` must match.
+
+## Pairing a school with its own client (older way)
 
 1. In Identity, add a client for the school: `IDENTITY_OIDC_CLIENTS` gets
    `school-<slug>|<identity organisation>|https://<school host>/api/v1/auth/identity/callback`
