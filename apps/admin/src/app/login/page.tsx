@@ -600,37 +600,6 @@ function SignInCard(p: CardProps) {
           </span>
           <p>{t('auth.securityNotice')}</p>
         </div>
-
-        {/* In-card technology badges. */}
-        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-5">
-          <TechBadge
-            icon={<InvoiceIcon />}
-            title={t('auth.jofotaraConnected')}
-            desc={t('auth.jofotaraConnectedDesc')}
-          />
-          <TechBadge
-            icon={<CloudIcon />}
-            title={t('auth.cloudService')}
-            desc={t('auth.cloudServiceDesc')}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function TechBadge({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
-  return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-border bg-background/40 px-3 py-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
-        {icon}
-      </span>
-      <div className="min-w-0 leading-tight">
-        <p className="flex items-center gap-1 text-xs font-semibold">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
-          {title}
-        </p>
-        <p className="text-[11px] leading-tight text-muted-foreground">{desc}</p>
       </div>
     </div>
   );
@@ -650,28 +619,29 @@ function BrandPanel({ t }: { t: (k: string) => string }) {
         {t('auth.marketingSubtitle')}
       </p>
 
-      <DashboardPreview t={t} />
+      <FeatureList t={t} />
 
       <div className="mt-5 grid grid-cols-2 gap-3">
+        {/* Facts only (M-10): no certification or compliance claim the company does not hold. */}
         <ComplianceBadge
           icon={<ShieldIcon />}
-          title="ISO 27001"
-          sub={t('auth.badgeInfoSecurity')}
+          title={t('auth.badgeTwoStep')}
+          sub={t('auth.badgeTwoStepDesc')}
         />
         <ComplianceBadge
           icon={<CheckBadgeIcon />}
-          title={t('auth.gdprReady')}
-          sub={t('auth.badgeDataProtection')}
+          title={t('auth.badgeRoles')}
+          sub={t('auth.badgeRolesDesc')}
         />
         <ComplianceBadge
           icon={<JordanFlag />}
-          title={t('auth.jordanCompliance')}
-          sub={t('auth.badgeJofotaraReady')}
+          title={t('auth.badgeArabic')}
+          sub={t('auth.badgeArabicDesc')}
         />
         <ComplianceBadge
           icon={<CloudIcon />}
           title={t('auth.cloudHosted')}
-          sub={t('auth.badgeHighlyAvailable')}
+          sub={t('auth.badgeHostedDesc')}
         />
       </div>
     </section>
@@ -700,124 +670,37 @@ function ComplianceBadge({
   );
 }
 
-/** Floating glass analytics panel — Academic, Financial and Operations metrics. */
-function DashboardPreview({ t }: { t: (k: string) => string }) {
-  void t;
-  const academic = [
-    { label: 'Total Students', value: '2,480' },
-    { label: 'Active Teachers', value: '142' },
-    { label: 'Attendance Rate', value: '96.2%' },
-    { label: 'Enrollment Growth', value: '+12%', good: true },
-  ];
-  const ops = [
-    { label: 'Transportation', value: 'On Route 18/20', icon: <BusIcon /> },
-    { label: 'Daily Attendance', value: '94%', icon: <CheckIcon /> },
-    { label: 'Parent Comms', value: '320 sent', icon: <ChatIcon /> },
+/**
+ * What the product does, stated plainly. Walkthrough M-10 / L-10: this panel used to show invented
+ * "live" figures (2,480 students, $48,200 outstanding) to every school, in dollars.
+ */
+function FeatureList({ t }: { t: (k: string) => string }) {
+  const features = [
+    {
+      icon: <CheckIcon />,
+      title: t('auth.featureAttendance'),
+      desc: t('auth.featureAttendanceDesc'),
+    },
+    { icon: <InvoiceIcon />, title: t('auth.featureFinance'), desc: t('auth.featureFinanceDesc') },
+    { icon: <ChatIcon />, title: t('auth.featureParents'), desc: t('auth.featureParentsDesc') },
+    { icon: <BusIcon />, title: t('auth.featureTransport'), desc: t('auth.featureTransportDesc') },
   ];
   return (
-    <div className="relative mt-6 overflow-hidden rounded-2xl border border-border bg-card/70 p-4 shadow-card backdrop-blur-xl">
-      <div className="login-glow pointer-events-none absolute -end-12 -top-12 h-48 w-48 opacity-40 blur-2xl" />
-      <div className="relative">
-        {/* Header */}
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-success" />
-            <p className="text-sm font-semibold">School Overview</p>
-          </div>
-          <p className="font-mono text-[10px] text-muted-foreground">Live • Today</p>
-        </div>
-
-        {/* Academic metrics */}
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {academic.map((s) => (
-            <div key={s.label} className="rounded-xl border border-border bg-background/50 p-2.5">
-              <p className="text-[10px] text-muted-foreground">{s.label}</p>
-              <p
-                className={`font-mono text-base font-bold leading-tight ${
-                  s.good ? 'text-success' : ''
-                }`}
-              >
-                {s.value}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        {/* Financial + Operations */}
-        <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
-          <div className="rounded-xl border border-border bg-background/50 p-3">
-            <div className="mb-1 flex items-center justify-between">
-              <p className="text-[11px] font-medium text-muted-foreground">Revenue Trend</p>
-              <span className="text-[10px] font-semibold text-success">+18%</span>
-            </div>
-            <AreaChart />
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <div>
-                <p className="text-[9px] text-muted-foreground">Tuition Collection</p>
-                <p className="font-mono text-xs font-bold">92%</p>
-              </div>
-              <div>
-                <p className="text-[9px] text-muted-foreground">Outstanding</p>
-                <p className="font-mono text-xs font-bold">$48,200</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-background/50 p-3">
-            <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">Operations</p>
-            <ul className="space-y-2">
-              {ops.map((o) => (
-                <li key={o.label} className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary-strong">
-                    {o.icon}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-[10px] text-muted-foreground">
-                    {o.label}
-                  </span>
-                  <span className="font-mono text-[10px] font-semibold">{o.value}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </div>
-    </div>
+    <ul className="mt-6 grid gap-3 rounded-2xl border border-border bg-card/70 p-4 shadow-card backdrop-blur-xl sm:grid-cols-2">
+      {features.map((f) => (
+        <li key={f.title} className="flex items-start gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-strong">
+            {f.icon}
+          </span>
+          <span className="min-w-0 leading-tight">
+            <span className="block text-sm font-semibold">{f.title}</span>
+            <span className="block text-xs text-muted-foreground">{f.desc}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
-
-/** Tiny area chart drawn with the brand violet. */
-function AreaChart() {
-  const id = useId();
-  const pts = [16, 12, 20, 15, 24, 19, 28, 22, 30, 26, 34, 30];
-  const w = 240;
-  const h = 40;
-  const step = w / (pts.length - 1);
-  const max = Math.max(...pts) + 6;
-  const coords: Array<[number, number]> = pts.map((p, i) => [i * step, h - (p / max) * h]);
-  const line = coords
-    .map(([x, y], i) => `${i ? 'L' : 'M'} ${x.toFixed(1)} ${y.toFixed(1)}`)
-    .join(' ');
-  const area = `${line} L ${w} ${h} L 0 ${h} Z`;
-  return (
-    <svg
-      viewBox={`0 0 ${w} ${h}`}
-      preserveAspectRatio="none"
-      className="h-10 w-full"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" className="[stop-color:hsl(var(--primary))]" stopOpacity="0.35" />
-          <stop offset="100%" className="[stop-color:hsl(var(--primary))]" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#${id})`} />
-      <path d={line} fill="none" className="stroke-primary-strong" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-/* ───────────────────────── Shared inputs ───────────────────────── */
 
 function Field({
   label,
