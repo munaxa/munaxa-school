@@ -47,10 +47,14 @@ export class CardsRepository extends TenantRepository {
     });
   }
 
-  list(studentId?: string): Promise<StudentCard[]> {
+  list(studentId?: string, studentIds?: string[]): Promise<StudentCard[]> {
     return this.run((tx, tenantId) =>
       tx.studentCard.findMany({
-        where: { tenantId, ...(studentId ? { studentId } : {}) },
+        where: {
+          tenantId,
+          ...(studentId ? { studentId } : {}),
+          ...(studentIds ? { studentId: { in: studentIds } } : {}),
+        },
         orderBy: { issuedAt: 'desc' },
         take: 500,
       }),

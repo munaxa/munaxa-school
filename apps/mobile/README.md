@@ -9,15 +9,15 @@ One Flutter codebase, three flavors (build entry points):
 | Teacher | `lib/main_teacher.dart` | Teachers |
 
 ## Stack
-Flutter · Riverpod · GoRouter · Dio · Drift (offline) · Firebase (Auth/FCM) · Sentry · intl (AR/EN, RTL/LTR).
+Flutter · Riverpod · GoRouter · Dio · Drift (offline) · Firebase (Auth/FCM) · intl (AR/EN, RTL/LTR).
 
 ## Run
 
 ```bash
 flutter pub get
-flutter run -t lib/main_parent.dart   --dart-define=API_URL=http://localhost:4000/api/v1
-flutter run -t lib/main_student.dart
-flutter run -t lib/main_teacher.dart
+flutter run --flavor parent  -t lib/main_parent.dart --dart-define=API_URL=http://localhost:4000/api/v1
+flutter run --flavor student -t lib/main_student.dart
+flutter run --flavor teacher -t lib/main_teacher.dart
 ```
 
 ## Test & analyze
@@ -28,7 +28,10 @@ flutter test
 ```
 
 ## Notes
-- Platform folders (`android/`, `ios/`) are generated locally with `flutter create .` (kept out of
-  this foundation commit since the Flutter SDK is not provisioned in the scaffold environment).
+- Platform folders (`android/`, `ios/`) are in the repository with one flavor per app. Store
+  builds need the owner's signing keys: see [RELEASE.md](RELEASE.md).
+- The Teacher app reads only `/api/v1/teacher/*` (and the teacher's own notifications): timetable,
+  my classes with attendance, homework and grades, and class messages. The server limits every
+  call to the classes the teacher teaches.
 - Offline-first attendance (write-ahead queue + background sync) is implemented in **Phase 7**.
 - Firebase config files and `firebase_options.dart` are gitignored (secrets via env / CI).

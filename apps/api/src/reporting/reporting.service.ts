@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ReportingRepository, type DateRange, type ReportStudent } from './reporting.repository';
 import type { ReportTable } from './export/report.types';
+import { subjectAllowed, TeacherScopeService } from '../teacher-portal/scope/teacher-scope.service';
 
 export interface ReportFilters {
   sectionId?: string;
@@ -12,7 +13,25 @@ export interface ReportFilters {
 
 @Injectable()
 export class ReportingService {
-  constructor(private readonly repo: ReportingRepository) {}
+  constructor(
+    private readonly repo: ReportingRepository,
+    private readonly teacherScope: TeacherScopeService,
+  ) {}
+
+  /**
+   * The students a report covers. Teachers (who hold report:read) see only the students of their
+   * own classes, never the whole school (H-1); family accounts only their own children.
+   */
+  private async students(sectionId?: string): Promise<ReportStudent[]> {
+    const students = await this.repo.students(sectionId);
+    const scope = await this.teacherScope.scope();
+    if (!scope) return students;
+    return students.filter(
+      (s) =>
+        (!!s.sectionId && scope.teachSections.includes(s.sectionId)) ||
+        scope.familyStudents.includes(s.id),
+    );
+  }
 
   private name(s: ReportStudent): string {
     return `${s.firstNameEn} ${s.lastNameEn}`.trim();
@@ -36,7 +55,7 @@ export class ReportingService {
 
   // ----- Attendance ----------------------------------------------------------
   async attendance(filters: ReportFilters): Promise<ReportTable> {
-    const students = await this.repo.students(filters.sectionId);
+    const students = await this.students(filters.sectionId);
     const ids = students.map((s) => s.id);
     const counts = ids.length ? await this.repo.attendanceCounts(ids, this.range(filters)) : [];
 
@@ -86,7 +105,7 @@ export class ReportingService {
 
   // ----- Academic ------------------------------------------------------------
   async academic(filters: ReportFilters): Promise<ReportTable> {
-    const students = await this.repo.students(filters.sectionId);
+    const students = await this.students(filters.sectionId);
     const ids = students.map((s) => s.id);
     const records = ids.length
       ? await this.repo.gradeRecords(ids, {
@@ -94,9 +113,19 @@ export class ReportingService {
           semesterId: filters.semesterId,
         })
       : [];
+    const subjects = await this.teacherScope.teacherSubjects();
+    const scope = subjects ? await this.teacherScope.scope() : null;
+    const sectionOf = new Map(students.map((s) => [s.id, s.sectionId]));
+    const visible = subjects
+      ? records.filter((r) => {
+          if (scope?.familyStudents.includes(r.studentId)) return true;
+          const section = sectionOf.get(r.studentId);
+          return !!section && subjectAllowed(subjects.get(section), r.subject);
+        })
+      : records;
 
     const agg = new Map<string, { count: number; sumPercent: number }>();
-    for (const r of records) {
+    for (const r of visible) {
       const max = Number(r.maxScore);
       if (max <= 0) continue;
       const percent = (Number(r.score) / max) * 100;
@@ -132,7 +161,11 @@ export class ReportingService {
 
   // ----- Financial -----------------------------------------------------------
   async financial(filters: ReportFilters): Promise<ReportTable> {
-    const students = await this.repo.students(filters.sectionId);
+    // School fees are not a teacher's business; family see their balance in the parent app.
+    if (await this.teacherScope.scope()) {
+      throw new ForbiddenException('The financial report is for school staff');
+    }
+    const students = await this.students(filters.sectionId);
     const ids = students.map((s) => s.id);
     const [charges, payments] = ids.length
       ? await Promise.all([this.repo.chargeSums(ids), this.repo.verifiedPaymentSums(ids)])
@@ -171,7 +204,7 @@ export class ReportingService {
 
   // ----- Behavior ------------------------------------------------------------
   async behavior(filters: ReportFilters): Promise<ReportTable> {
-    const students = await this.repo.students(filters.sectionId);
+    const students = await this.students(filters.sectionId);
     const ids = students.map((s) => s.id);
     const counts = ids.length ? await this.repo.behaviorCounts(ids, this.range(filters)) : [];
 

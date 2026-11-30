@@ -26,6 +26,8 @@ import { FinanceModule } from './finance/finance.module';
 import { CommunicationModule } from './communication/communication.module';
 import { ParentPortalModule } from './parent-portal/parent-portal.module';
 import { StudentPortalModule } from './student-portal/student-portal.module';
+import { TeacherPortalModule } from './teacher-portal/teacher-portal.module';
+import { TeacherScopeModule } from './teacher-portal/scope/teacher-scope.module';
 import { ReportingModule } from './reporting/reporting.module';
 import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
 import { EInvoicingModule } from './einvoicing/einvoicing.module';
@@ -99,6 +101,8 @@ import { OnboardingModule } from './onboarding/onboarding.module';
     CommunicationModule,
     ParentPortalModule,
     StudentPortalModule,
+    TeacherScopeModule,
+    TeacherPortalModule,
     ReportingModule,
     FeatureFlagsModule,
     AdvancedModule,

@@ -4,6 +4,7 @@ import { StudentAttendanceRepository, type UpsertMark } from './student-attendan
 import { SchedulingService } from '../../scheduling/scheduling.service';
 import { TenantContextStore } from '../../prisma/tenant-context';
 import type { BulkMarkDto, QrMarkDto } from './student-attendance.dto';
+import { TeacherScopeService } from '../../teacher-portal/scope/teacher-scope.service';
 
 export interface AttendanceSummary {
   date: string;
@@ -17,13 +18,15 @@ export class StudentAttendanceService {
   constructor(
     private readonly repo: StudentAttendanceRepository,
     private readonly scheduling: SchedulingService,
+    private readonly teacherScope: TeacherScopeService,
   ) {}
 
   /**
    * The class attendance is currently being taken for — resolved from the published timetable, not
    * asked of the marker. Returns the live current/next class (subject, teacher, class number).
    */
-  currentClass(sectionId: string) {
+  async currentClass(sectionId: string) {
+    await this.teacherScope.assertSection(sectionId);
     return this.scheduling.getCurrentSectionClass(sectionId);
   }
 
@@ -32,6 +35,12 @@ export class StudentAttendanceService {
     if (!(await this.repo.sectionExists(dto.sectionId))) {
       throw new BadRequestException('Section not found in this tenant');
     }
+    // Teachers mark only their own classes, and only students in that class (M-8).
+    await this.teacherScope.assertStudents(
+      dto.records.map((r) => r.studentId),
+      dto.sectionId,
+    );
+    await this.teacherScope.assertSection(dto.sectionId);
     const date = toDate(dto.date);
     const classNumber = dto.classNumber ?? 0;
     const markedById = TenantContextStore.get()?.actorUserId ?? null;
@@ -58,6 +67,7 @@ export class StudentAttendanceService {
     if (!student.sectionId) {
       throw new BadRequestException('Student is not assigned to a section');
     }
+    await this.teacherScope.assertSection(student.sectionId);
     return this.repo.upsert({
       studentId: student.id,
       sectionId: student.sectionId,
@@ -71,11 +81,12 @@ export class StudentAttendanceService {
     });
   }
 
-  listForSection(
+  async listForSection(
     sectionId: string,
     date: string,
     classNumber?: number,
   ): Promise<StudentAttendance[]> {
+    await this.teacherScope.assertSection(sectionId);
     return this.repo.findForSectionDate(sectionId, toDate(date), classNumber);
   }
 
@@ -86,6 +97,7 @@ export class StudentAttendanceService {
   ): Promise<StudentAttendance[]> {
     const student = await this.repo.studentInTenant(studentId);
     if (!student) throw new NotFoundException('Student not found');
+    await this.teacherScope.assertStudents([studentId]);
     return this.repo.findForStudent(
       studentId,
       from ? toDate(from) : undefined,
@@ -94,6 +106,7 @@ export class StudentAttendanceService {
   }
 
   async summary(sectionId: string, date: string, classNumber = 0): Promise<AttendanceSummary> {
+    await this.teacherScope.assertSection(sectionId);
     const rows = await this.repo.findForSectionDate(sectionId, toDate(date), classNumber);
     const counts: Record<AttendanceStatus, number> = { PRESENT: 0, ABSENT: 0, LATE: 0, EXCUSED: 0 };
     for (const row of rows) {

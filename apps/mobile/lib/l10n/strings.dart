@@ -126,9 +126,74 @@ const Map<String, Map<String, String>> _catalog = {
   'grades.selectChild': {'en': 'Select a child to view grades.', 'ar': 'اختر طفلًا لعرض الدرجات.'},
 
   // Teacher tabs
-  'teacher.tab.class': {'en': 'My class', 'ar': 'صفّي'},
-  'teacher.tab.notifications': {'en': 'Notifications', 'ar': 'الإشعارات'},
+  'teacher.tab.today': {'en': 'Timetable', 'ar': 'الجدول'},
+  'teacher.tab.classes': {'en': 'My classes', 'ar': 'صفوفي'},
+  'teacher.tab.messages': {'en': 'Messages', 'ar': 'الرسائل'},
   'teacher.tab.account': {'en': 'Account', 'ar': 'الحساب'},
+
+  // Teacher app
+  'teacher.hello': {'en': 'Hello,', 'ar': 'مرحبًا،'},
+  'teacher.today': {'en': 'Today', 'ar': 'اليوم'},
+  'teacher.prevDay': {'en': 'Previous day', 'ar': 'اليوم السابق'},
+  'teacher.nextDay': {'en': 'Next day', 'ar': 'اليوم التالي'},
+  'teacher.noLessons': {'en': 'No lessons on this day.', 'ar': 'لا توجد حصص في هذا اليوم.'},
+  'teacher.cancelled': {'en': 'Cancelled', 'ar': 'ملغاة'},
+  'teacher.now': {'en': 'Now', 'ar': 'الآن'},
+  'teacher.noClasses': {
+    'en': 'No classes are assigned to you yet. Ask your school administrator.',
+    'ar': 'لم تُسند إليك صفوف بعد. تواصل مع إدارة المدرسة.'
+  },
+  'teacher.students': {'en': 'students', 'ar': 'طالب'},
+  'teacher.classTeacher': {'en': 'Class teacher', 'ar': 'مربّي الصف'},
+  'teacher.attendance': {'en': 'Attendance', 'ar': 'الحضور'},
+  'teacher.homework': {'en': 'Homework', 'ar': 'الواجبات'},
+  'teacher.grades': {'en': 'Grades', 'ar': 'الدرجات'},
+  'teacher.setHomework': {'en': 'Set homework', 'ar': 'إضافة واجب'},
+  'teacher.noHomework': {'en': 'No homework for this class yet.', 'ar': 'لا توجد واجبات لهذا الصف بعد.'},
+  'teacher.due': {'en': 'Due', 'ar': 'الموعد'},
+  'teacher.remove': {'en': 'Remove', 'ar': 'حذف'},
+  'teacher.subject': {'en': 'Subject', 'ar': 'المادة'},
+  'teacher.homeworkTitle': {'en': 'Title', 'ar': 'العنوان'},
+  'teacher.details': {'en': 'Details (optional)', 'ar': 'التفاصيل (اختياري)'},
+  'teacher.save': {'en': 'Save', 'ar': 'حفظ'},
+  'teacher.saveFailed': {'en': 'Could not save. Try again.', 'ar': 'تعذّر الحفظ. حاول مجددًا.'},
+  'teacher.fillTitleSubject': {'en': 'Add a subject and a title.', 'ar': 'أضف المادة والعنوان.'},
+  'teacher.newAssessment': {'en': 'New assessment', 'ar': 'تقييم جديد'},
+  'teacher.assessment': {'en': 'Assessment', 'ar': 'التقييم'},
+  'teacher.assessmentHint': {'en': 'e.g. Quiz 1', 'ar': 'مثال: اختبار قصير 1'},
+  'teacher.maxScore': {'en': 'Out of', 'ar': 'من'},
+  'teacher.saveGrades': {'en': 'Save grades', 'ar': 'حفظ الدرجات'},
+  'teacher.gradesSaved': {'en': 'Grades saved', 'ar': 'تم حفظ الدرجات'},
+  'teacher.fillAssessment': {
+    'en': 'Add the subject, the assessment name and the maximum score.',
+    'ar': 'أضف المادة واسم التقييم والعلامة القصوى.'
+  },
+  'teacher.scoreRange': {
+    'en': 'Each score must be between 0 and the maximum.',
+    'ar': 'يجب أن تكون كل علامة بين 0 والعلامة القصوى.'
+  },
+  'teacher.enterAScore': {'en': 'Enter at least one score.', 'ar': 'أدخل علامة واحدة على الأقل.'},
+  'teacher.messageClass': {'en': 'Message the class', 'ar': 'مراسلة الصف'},
+  'teacher.newMessage': {'en': 'New message', 'ar': 'رسالة جديدة'},
+  'teacher.inbox': {'en': 'Inbox', 'ar': 'الوارد'},
+  'teacher.sent': {'en': 'Sent', 'ar': 'المرسلة'},
+  'teacher.noSent': {'en': 'You have not sent any messages yet.', 'ar': 'لم ترسل أي رسائل بعد.'},
+  'teacher.toClass': {'en': 'To class', 'ar': 'إلى الصف'},
+  'teacher.messageAudience': {
+    'en': 'Students in this class and their parents will get this message.',
+    'ar': 'سيصل هذا الإشعار إلى طلاب الصف وأولياء أمورهم.'
+  },
+  'teacher.messageTitle': {'en': 'Subject line', 'ar': 'العنوان'},
+  'teacher.messageBody': {'en': 'Message', 'ar': 'الرسالة'},
+  'teacher.send': {'en': 'Send', 'ar': 'إرسال'},
+  'teacher.sending': {'en': 'Sending…', 'ar': 'جارٍ الإرسال…'},
+  'teacher.messageSent': {'en': 'Message sent', 'ar': 'تم إرسال الرسالة'},
+  'teacher.sendFailed': {'en': 'Could not send. Try again.', 'ar': 'تعذّر الإرسال. حاول مجددًا.'},
+  'teacher.fillMessage': {
+    'en': 'Choose a class and write a subject line and a message.',
+    'ar': 'اختر الصف واكتب العنوان والرسالة.'
+  },
+  'account.name': {'en': 'Name', 'ar': 'الاسم'},
 
   // Dashboard metric labels (shared parent/student)
   'metric.attendance30': {'en': 'Attendance (30d)', 'ar': 'الحضور (30 يومًا)'},
@@ -206,12 +271,7 @@ const Map<String, Map<String, String>> _catalog = {
   'resources.openFailed': {'en': 'Could not open this resource.', 'ar': 'تعذّر فتح هذا المصدر.'},
 
   // Teacher class (attendance)
-  'class.section': {'en': 'Classroom', 'ar': 'الشعبة'},
   'class.period': {'en': 'Period', 'ar': 'الحصة'},
-  'class.pickSection': {
-    'en': 'Pick a classroom to load its roster.',
-    'ar': 'اختر شعبة لتحميل قائمتها.'
-  },
   'class.markAllPresent': {'en': 'Mark all present', 'ar': 'تعليم الجميع حاضرين'},
   'class.marked': {'en': 'marked', 'ar': 'تم تعليمهم'},
   'class.save': {'en': 'Save attendance', 'ar': 'حفظ الحضور'},

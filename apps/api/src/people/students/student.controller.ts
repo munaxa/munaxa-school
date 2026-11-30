@@ -15,12 +15,16 @@ import {
   UpdateStudentDto,
   UpdateVaccineDto,
 } from './student.dto';
+import { TeacherScopeService } from '../../teacher-portal/scope/teacher-scope.service';
 
 @ApiTags('students')
 @ApiBearerAuth()
 @Controller({ path: 'students', version: '1' })
 export class StudentController {
-  constructor(private readonly service: StudentService) {}
+  constructor(
+    private readonly service: StudentService,
+    private readonly teacherScope: TeacherScopeService,
+  ) {}
 
   @Post()
   @RequirePermissions(Permission.STUDENT_MANAGE)
@@ -47,12 +51,22 @@ export class StudentController {
     description:
       'Matches across name parts (given/father/grandfather/family, EN+AR), national ID, MoE no.',
   })
-  list(
+  async list(
     @Query('sectionId') sectionId?: string,
     @Query('status') status?: StudentStatus,
     @Query('search') search?: string,
   ) {
-    return this.service.list({ sectionId, status, search });
+    // Teachers (attendance markers) list only the students of their own classes (M-8); family
+    // accounts only their own children (or themselves).
+    const scope = await this.teacherScope.scope();
+    const students = await this.service.list({ sectionId, status, search });
+    return scope
+      ? students.filter(
+          (s) =>
+            (!!s.sectionId && scope.teachSections.includes(s.sectionId)) ||
+            scope.familyStudents.includes(s.id),
+        )
+      : students;
   }
 
   @Get(':id')

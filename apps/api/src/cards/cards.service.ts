@@ -7,10 +7,14 @@ import {
 import type { CardType, StudentCard } from '@prisma/client';
 import { CardsRepository, DuplicateCardError } from './cards.repository';
 import type { IssueCardDto, UpdateCardDto } from './cards.dto';
+import { TeacherScopeService } from '../teacher-portal/scope/teacher-scope.service';
 
 @Injectable()
 export class CardsService {
-  constructor(private readonly repo: CardsRepository) {}
+  constructor(
+    private readonly repo: CardsRepository,
+    private readonly teacherScope: TeacherScopeService,
+  ) {}
 
   async issue(dto: IssueCardDto): Promise<StudentCard> {
     if (!(await this.repo.studentExists(dto.studentId))) {
@@ -29,13 +33,20 @@ export class CardsService {
     }
   }
 
-  list(studentId?: string): Promise<StudentCard[]> {
-    return this.repo.list(studentId);
+  /** Teachers (card:read) see only the cards of students in their classes (M-2). */
+  async list(studentId?: string): Promise<StudentCard[]> {
+    if (studentId) {
+      await this.teacherScope.assertStudents([studentId]);
+      return this.repo.list(studentId);
+    }
+    const allowed = await this.teacherScope.allowedStudentIds();
+    return this.repo.list(undefined, allowed ?? undefined);
   }
 
   async get(id: string): Promise<StudentCard> {
     const card = await this.repo.findById(id);
     if (!card) throw new NotFoundException('Card not found');
+    await this.teacherScope.assertStudents([card.studentId]);
     return card;
   }
 

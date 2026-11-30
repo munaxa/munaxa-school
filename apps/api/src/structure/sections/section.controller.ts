@@ -7,12 +7,16 @@ import {
 } from '../../auth/decorators/require-permissions.decorator';
 import { SectionService } from './section.service';
 import { CreateSectionDto, UpdateSectionDto } from './section.dto';
+import { TeacherScopeService } from '../../teacher-portal/scope/teacher-scope.service';
 
 @ApiTags('sections')
 @ApiBearerAuth()
 @Controller({ path: 'sections', version: '1' })
 export class SectionController {
-  constructor(private readonly service: SectionService) {}
+  constructor(
+    private readonly service: SectionService,
+    private readonly teacherScope: TeacherScopeService,
+  ) {}
 
   @Post()
   @RequirePermissions(Permission.SECTION_MANAGE)
@@ -24,14 +28,19 @@ export class SectionController {
   // Readable by structure managers AND attendance markers (teachers picking a class roster).
   @RequireAnyPermission(Permission.SECTION_MANAGE, Permission.ATTENDANCE_CREATE)
   @ApiQuery({ name: 'gradeId', required: false })
-  list(@Query('gradeId') gradeId?: string) {
-    return this.service.list(gradeId);
+  async list(@Query('gradeId') gradeId?: string) {
+    const sections = await this.service.list(gradeId);
+    // Teachers see only their own classes (M-8).
+    const allowed = await this.teacherScope.allowedSectionIds();
+    return allowed ? sections.filter((s) => allowed.includes(s.id)) : sections;
   }
 
   @Get(':id')
   @RequireAnyPermission(Permission.SECTION_MANAGE, Permission.ATTENDANCE_CREATE)
-  get(@Param('id') id: string) {
-    return this.service.get(id);
+  async get(@Param('id') id: string) {
+    const section = await this.service.get(id);
+    await this.teacherScope.assertSection(section.id, 'read');
+    return section;
   }
 
   @Patch(':id')

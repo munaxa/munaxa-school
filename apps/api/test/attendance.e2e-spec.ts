@@ -219,8 +219,9 @@ describe('Attendance (e2e)', () => {
       .expect(403);
   });
 
-  it('lets an attendance marker (Teacher) list sections and a class roster', async () => {
-    // Provision a Teacher-role login (holds attendance:create but not section/student manage).
+  it('lets an attendance marker (Teacher) list their own class and its roster', async () => {
+    // Provision a Teacher-role login (holds attendance:create but not section/student manage),
+    // linked to a Teacher profile that teaches this section (teachers see only their classes).
     const passwords = app.get(PasswordService);
     const rbac = app.get(RbacService);
     const hash = await passwords.hash(PASSWORD);
@@ -235,6 +236,17 @@ describe('Attendance (e2e)', () => {
         },
       });
       await rbac.assignRole(tx, TENANT, u.id, RoleKey.Teacher);
+      const t = await tx.teacher.create({
+        data: {
+          tenantId: TENANT,
+          userId: u.id,
+          firstNameEn: 'Rami',
+          lastNameEn: 'K',
+          firstNameAr: 'رامي',
+          lastNameAr: 'ك',
+        },
+      });
+      await tx.teacherSection.create({ data: { tenantId: TENANT, teacherId: t.id, sectionId } });
     });
     const teacherToken = await login('teacher@att.example');
 

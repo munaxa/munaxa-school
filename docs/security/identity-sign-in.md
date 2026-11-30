@@ -86,10 +86,11 @@ and ends that session. Administrators still need Identity's two-step verificatio
 belongs to the app (Android App Links, iOS universal links, iOS 17.4+), because any app can claim a
 custom scheme. Outside production a reverse-domain scheme is accepted, the app's default
 `com.munaxa.teacher://signed-in` (`--dart-define=MUNAXA_SIGN_IN_RETURN=…` changes it). The app's
-platform folders are generated at build time, so the release build adds the
-`flutter_web_auth_2` callback activity (Android) and, for https, the associated domain and the
-`assetlinks.json` / `apple-app-site-association` files on the School host. Until then the app
-signs in through Munaxa on a development build only.
+`android/` and `ios/` folders register that scheme per flavor (the `flutter_web_auth_2` callback
+activity on Android, `CFBundleURLTypes` on iOS). For https, the release build adds the associated
+domain and the `assetlinks.json` / `apple-app-site-association` files on the School host, which
+need the store signing keys (`apps/mobile/RELEASE.md`). Until then the app signs in through
+Munaxa on a development build only.
 
 ## Configuration
 

@@ -70,7 +70,9 @@ export class ReportingRepository extends TenantRepository {
   gradeRecords(
     studentIds: string[],
     filter: { sectionId?: string; semesterId?: string },
-  ): Promise<Array<{ studentId: string; score: Prisma.Decimal; maxScore: Prisma.Decimal }>> {
+  ): Promise<
+    Array<{ studentId: string; subject: string; score: Prisma.Decimal; maxScore: Prisma.Decimal }>
+  > {
     return this.run((tx) =>
       tx.gradeRecord.findMany({
         where: {
@@ -78,7 +80,7 @@ export class ReportingRepository extends TenantRepository {
           ...(filter.sectionId ? { sectionId: filter.sectionId } : {}),
           ...(filter.semesterId ? { semesterId: filter.semesterId } : {}),
         },
-        select: { studentId: true, score: true, maxScore: true },
+        select: { studentId: true, subject: true, score: true, maxScore: true },
       }),
     );
   }

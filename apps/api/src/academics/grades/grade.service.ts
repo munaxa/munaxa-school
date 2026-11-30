@@ -4,6 +4,7 @@ import type { GradeRecord } from '@prisma/client';
 import { GradeRepository, type UpsertGrade } from './grade.repository';
 import { TenantContextStore } from '../../prisma/tenant-context';
 import type { CreateGradeDto, ImportGradesDto } from './grade.dto';
+import { TeacherScopeService } from '../../teacher-portal/scope/teacher-scope.service';
 
 export interface ImportResult {
   imported: number;
@@ -25,7 +26,10 @@ export interface GradeReport {
 
 @Injectable()
 export class GradeService {
-  constructor(private readonly repo: GradeRepository) {}
+  constructor(
+    private readonly repo: GradeRepository,
+    private readonly teacherScope: TeacherScopeService,
+  ) {}
 
   async create(dto: CreateGradeDto): Promise<GradeRecord> {
     if (!(await this.repo.studentExists(dto.studentId))) {
@@ -34,11 +38,17 @@ export class GradeService {
     if (dto.score > dto.maxScore) {
       throw new BadRequestException('score cannot exceed maxScore');
     }
+    // Teachers grade only students in their classes, in subjects they teach there.
+    await this.teacherScope.assertGradeWrite([dto.studentId], dto.subject);
+    if (dto.sectionId) await this.teacherScope.assertSection(dto.sectionId);
     return this.repo.upsert(this.toUpsert(dto));
   }
 
-  list(studentId: string, semesterId?: string): Promise<GradeRecord[]> {
-    return this.repo.findForStudent(studentId, semesterId);
+  async list(studentId: string, semesterId?: string): Promise<GradeRecord[]> {
+    await this.teacherScope.assertStudents([studentId]);
+    const records = await this.repo.findForStudent(studentId, semesterId);
+    // Teachers see only the subjects they teach in the student's class.
+    return this.teacherScope.filterGrades(studentId, records);
   }
 
   // ----- Grade import engine (CSV) -----------------------------------------
@@ -84,6 +94,19 @@ export class GradeService {
       });
     });
 
+    // Teachers import only for their own students and subjects; one bad row refuses the file.
+    for (const subject of new Set(valid.map((g) => g.subject))) {
+      await this.teacherScope.assertGradeWrite(
+        valid.filter((g) => g.subject === subject).map((g) => g.studentId),
+        subject,
+      );
+    }
+    for (const sectionId of new Set(
+      valid.map((g) => g.sectionId).filter((x): x is string => !!x),
+    )) {
+      await this.teacherScope.assertSection(sectionId);
+    }
+
     let imported = 0;
     for (const grade of valid) {
       try {
@@ -101,7 +124,11 @@ export class GradeService {
     if (!(await this.repo.studentExists(studentId))) {
       throw new NotFoundException('Student not found');
     }
-    const grades = await this.repo.findForStudent(studentId, semesterId);
+    await this.teacherScope.assertStudents([studentId]);
+    const grades = await this.teacherScope.filterGrades(
+      studentId,
+      await this.repo.findForStudent(studentId, semesterId),
+    );
     const bySubject = new Map<string, { sumPercent: number; count: number }>();
     for (const grade of grades) {
       const percent = (Number(grade.score) / Number(grade.maxScore)) * 100;
