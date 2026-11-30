@@ -34,6 +34,11 @@ interface Request {
   readonly id: string;
   readonly tenant: { readonly slug: string; readonly name: string };
   readonly organisation: string;
+  /**
+   * Munaxa Control's signed approval to serve the customer's existing organisation (Identity
+   * ADR-0011), when the operator added the school to it. Passed to Identity as it is.
+   */
+  readonly approval?: string;
   readonly administrator: {
     readonly email: string | null;
     readonly firstName: string | null;
@@ -147,7 +152,11 @@ export class OnboardingWorker implements OnModuleInit, OnModuleDestroy {
       return { outcome: 'failed', reason: 'ORGANISATION_IN_USE' };
     }
 
-    const made = await this.identity.createOrganisation(organisation, name);
+    const approval =
+      typeof request.approval === 'string' && request.approval.length <= 4_096
+        ? request.approval
+        : undefined;
+    const made = await this.identity.createOrganisation(organisation, name, approval);
     switch (made) {
       case 'created':
       case 'exists':
@@ -156,6 +165,8 @@ export class OnboardingWorker implements OnModuleInit, OnModuleDestroy {
         return { outcome: 'failed', reason: 'ORGANISATION_TAKEN' };
       case 'reserved':
         return { outcome: 'failed', reason: 'ORGANISATION_RESERVED' };
+      case 'unapproved':
+        return { outcome: 'failed', reason: 'APPROVAL_REFUSED' };
       case 'refused':
         return { outcome: 'failed', reason: 'IDENTITY_REFUSED' };
       default:

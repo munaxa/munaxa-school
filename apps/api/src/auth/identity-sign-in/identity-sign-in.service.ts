@@ -270,11 +270,18 @@ export class IdentitySignInService {
    * Ask Identity for a new school's own organisation, with the deployment's client (Identity
    * `POST /api/auth/oidc/organisations`). `created` or `exists` (this client already serves it);
    * anything else is a short code for Control. Never throws.
+   *
+   * With `approval` (Munaxa Control's signed approval, Identity ADR-0011) the organisation may be the
+   * customer's existing one, which Docs or Work already use: School then serves it too, and the
+   * customer stays one organisation. School passes the approval along; it cannot make one.
    */
   async createOrganisation(
     key: string,
     name: string,
-  ): Promise<'created' | 'exists' | 'taken' | 'reserved' | 'refused' | 'unavailable'> {
+    approval?: string,
+  ): Promise<
+    'created' | 'exists' | 'taken' | 'reserved' | 'unapproved' | 'refused' | 'unavailable'
+  > {
     if (!this.servesNewSchools || this.deployment === null) return 'unavailable';
     if (!ORGANISATION_KEY.test(key)) return 'refused';
     try {
@@ -287,7 +294,7 @@ export class IdentitySignInService {
             `${encodeURIComponent(this.deployment.clientId)}:${encodeURIComponent(this.deployment.secret)}`,
           ).toString('base64')}`,
         },
-        body: JSON.stringify({ key, name }),
+        body: JSON.stringify(approval === undefined ? { key, name } : { key, name, approval }),
         redirect: 'error',
         signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
       });
@@ -302,6 +309,7 @@ export class IdentitySignInService {
       this.logger.warn(`Identity organisation refused: ${response.status} ${error}`);
       if (error === 'organisation_taken') return 'taken';
       if (error === 'organisation_reserved') return 'reserved';
+      if (error === 'approval_refused') return 'unapproved';
       if (response.status === 400 || response.status === 403) return 'refused';
       return 'unavailable';
     } catch (error) {
