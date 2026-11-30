@@ -214,6 +214,47 @@ describe('New school from Munaxa Control (e2e)', () => {
     ).toBeNull();
   });
 
+  it("passes Control's approval to Identity to join the customer's existing organisation (ADR-0011)", async () => {
+    organisationAnswer = { status: 200, body: { result: 'exists', organisation: `acme-${run}` } };
+    const slug = `acme-school-${run}`;
+    requests = [
+      request({
+        tenant: { slug, name: 'Acme School' },
+        organisation: `acme-${run}`,
+        approval: 'header.claims.signature',
+      }),
+    ];
+    expect(await worker.tick()).toBe(1);
+    expect(calls.find((c) => c.url.endsWith('/organisations'))?.body).toEqual({
+      key: `acme-${run}`,
+      name: 'Acme School',
+      approval: 'header.claims.signature',
+    });
+    const tenant = await withPlatform(prisma, (tx) =>
+      tx.tenant.findUniqueOrThrow({ where: { slug } }),
+    );
+    expect(tenant.identityOrganisation).toBe(`acme-${run}`);
+
+    // An approval Identity does not accept is reported, and no school is made.
+    calls = [];
+    organisationAnswer = { status: 403, body: { error: 'approval_refused' } };
+    const refused = `refused-${run}`;
+    requests = [
+      request({
+        tenant: { slug: refused, name: 'Refused' },
+        organisation: `refused-org-${run}`,
+        approval: 'header.claims.forged',
+      }),
+    ];
+    await worker.tick();
+    expect(reports().map((c) => c.body)).toEqual([
+      { outcome: 'failed', reason: 'APPROVAL_REFUSED' },
+    ]);
+    expect(
+      await withPlatform(prisma, (tx) => tx.tenant.findUnique({ where: { slug: refused } })),
+    ).toBeNull();
+  });
+
   it('leaves a request for the next pass while Identity cannot be reached', async () => {
     organisationAnswer = { status: 503, body: {} };
     const slug = `later-${run}`;
