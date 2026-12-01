@@ -38,7 +38,7 @@ Because Arabic is shaped by the font, the raw glyph stream's reverse mapping (To
 reliable source of the original text. `drawText` therefore attaches the **original logical** Unicode as
 an `/ActualText` marked-content entry (UTF-16BE). Conforming consumers — Adobe Acrobat, Chrome/Edge
 (pdf.js), poppler `pdftotext`, PDF/UA screen readers — return that logical text on copy/search. Verified
-by decoding the spans out of a rendered document (`أكاديمية مناكسة الدولية`, `أحمد محمد الخطيب`, …).
+by decoding the spans out of a rendered document (`أكاديمية Munaxa الدولية`, `أحمد محمد الخطيب`, …).
 **Caveat:** extractors that ignore `/ActualText` (e.g. PyMuPDF's default `get_text`) return the shaped
 glyph order — a limitation of those tools, not of the document.
 

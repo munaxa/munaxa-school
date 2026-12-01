@@ -194,6 +194,9 @@ jobs:
         run: |
           node --test scripts/deploy-gate.test.mjs
           node scripts/deploy-gate.mjs lint
+      # Owner rule (1 Dec 2026): "Munaxa" stays in Latin letters in every language.
+      - name: Brand name · never translated
+        run: node --test scripts/brand-name.test.mjs
       # actionlint, built from its tagged module (Go verifies it against the checksum database).
       # Workflow syntax, expressions and contexts; the embedded shell is not linted here.
       - name: Workflow lint (actionlint)

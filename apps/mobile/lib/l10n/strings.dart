@@ -32,7 +32,7 @@ const Map<String, Map<String, String>> _catalog = {
   'common.syncNow': {'en': 'Sync now', 'ar': 'مزامنة الآن'},
 
   // Auth — login
-  'auth.brand': {'en': 'Munaxa', 'ar': 'منَخَة'},
+  'auth.brand': {'en': 'Munaxa', 'ar': 'Munaxa'},
   'auth.schoolOptional': {'en': 'School (optional)', 'ar': 'المدرسة (اختياري)'},
   'auth.identifier': {'en': 'Email or username', 'ar': 'البريد الإلكتروني أو اسم المستخدم'},
   'auth.password': {'en': 'Password', 'ar': 'كلمة المرور'},
@@ -43,22 +43,22 @@ const Map<String, Map<String, String>> _catalog = {
   'auth.passwordRequired': {'en': 'Enter your password', 'ar': 'أدخل كلمة المرور'},
   'auth.signIn': {'en': 'Sign in', 'ar': 'تسجيل الدخول'},
   'auth.signingIn': {'en': 'Signing in…', 'ar': 'جارٍ تسجيل الدخول…'},
-  'auth.signInWithMunaxa': {'en': 'Sign in with Munaxa', 'ar': 'تسجيل الدخول عبر منَخَة'},
+  'auth.signInWithMunaxa': {'en': 'Sign in with Munaxa', 'ar': 'تسجيل الدخول عبر Munaxa'},
   'auth.schoolCode': {'en': 'School code', 'ar': 'رمز المدرسة'},
   'auth.schoolCodeRequired': {'en': 'Enter your school code', 'ar': 'أدخل رمز مدرستك'},
   'auth.usePassword': {'en': 'Sign in with a password', 'ar': 'تسجيل الدخول بكلمة مرور'},
   'auth.munaxa.failed': {
     'en': 'Sign in with Munaxa did not finish. Try again.',
-    'ar': 'لم يكتمل تسجيل الدخول عبر منَخَة. حاول مرة أخرى.'
+    'ar': 'لم يكتمل تسجيل الدخول عبر Munaxa. حاول مرة أخرى.'
   },
   'auth.munaxa.cancelled': {'en': 'Sign in was cancelled.', 'ar': 'أُلغي تسجيل الدخول.'},
   'auth.munaxa.unavailable': {
     'en': 'This school does not sign in with Munaxa yet.',
-    'ar': 'هذه المدرسة لا تستخدم تسجيل الدخول عبر منَخَة بعد.'
+    'ar': 'هذه المدرسة لا تستخدم تسجيل الدخول عبر Munaxa بعد.'
   },
   'auth.munaxa.no-account': {
     'en': 'No account at this school uses that Munaxa sign-in. Ask your school administrator.',
-    'ar': 'لا يوجد حساب في هذه المدرسة مرتبط بحساب منَخَة هذا. راجع مسؤول المدرسة.'
+    'ar': 'لا يوجد حساب في هذه المدرسة مرتبط بحساب Munaxa هذا. راجع مسؤول المدرسة.'
   },
   'auth.munaxa.blocked': {
     'en': 'This account cannot sign in right now. Ask your school administrator.',
@@ -70,7 +70,7 @@ const Map<String, Map<String, String>> _catalog = {
   },
   'auth.munaxa.unverified-email': {
     'en': 'Your Munaxa email address is not confirmed yet. Open the invitation email from Munaxa, or ask your school administrator to send it again.',
-    'ar': 'لم يتم تأكيد بريدك الإلكتروني في منَخَة بعد. افتح رسالة الدعوة من منَخَة، أو اطلب من مسؤول المدرسة إرسالها مجددًا.'
+    'ar': 'لم يتم تأكيد بريدك الإلكتروني في Munaxa بعد. افتح رسالة الدعوة من Munaxa، أو اطلب من مسؤول المدرسة إرسالها مجددًا.'
   },
   'auth.signInFailed': {
     'en': 'Sign in failed. Check your credentials.',
