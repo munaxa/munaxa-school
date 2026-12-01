@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/security/app_lock.dart';
 import '../../data/auth/identity_form.dart';
 import '../../l10n/strings.dart';
 import '../auth/login_screen.dart' show outcomeText;
@@ -43,11 +44,16 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
   String? _uri;
   List<String> _codes = const [];
   IdentityForm? _form;
+  bool _lockOn = false;
 
   @override
   void initState() {
     super.initState();
     _form = ref.read(identityFormProvider);
+    // The authenticator secret and recovery codes stay out of screenshots and the recent-apps
+    // preview while this screen is open, whatever the app lock says.
+    _lockOn = ref.read(appLockProvider).enabled;
+    unawaited(SecureScreen.set(true));
   }
 
   @override
@@ -55,6 +61,7 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
     final tokens = _tokens;
     final form = _form;
     if (tokens != null && form != null) unawaited(form.revoke(tokens));
+    unawaited(SecureScreen.set(_lockOn));
     _email.dispose();
     _password.dispose();
     _code.dispose();
@@ -87,11 +94,16 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
   /// One step of the sign-in on this screen: tokens, or the code, or which organisation.
   Future<void> _step(Future<FormAnswer> Function(IdentityForm form) call) => _busy((form) async {
     final answer = await call(form);
-    if (!mounted) return;
+    final tokens = answer.tokens;
+    if (!mounted) {
+      // Closed while signing in: the session it just made is not left alive.
+      if (tokens != null) unawaited(form.revoke(tokens));
+      return;
+    }
     _password.clear();
     _code.clear();
-    final tokens = answer.tokens;
     if (tokens != null) {
+      _dropSession();
       _tokens = tokens;
       await _load(form);
     } else if (answer.challenge != null) {
@@ -116,6 +128,7 @@ class _TwoStepScreenState extends ConsumerState<TwoStepScreen> {
     if (token == null) return;
     final answer = await form.twoStepStatus(token);
     if (!mounted) return;
+    if (!answer.ok) _dropSession();
     setState(() {
       _status = answer;
       _view = answer.ok ? _View.status : _View.signIn;

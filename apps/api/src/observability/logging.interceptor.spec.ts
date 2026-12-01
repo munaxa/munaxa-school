@@ -1,6 +1,6 @@
 import { Logger, type CallHandler, type ExecutionContext } from '@nestjs/common';
 import { firstValueFrom, of } from 'rxjs';
-import { LoggingInterceptor } from './logging.interceptor';
+import { LoggingInterceptor, withoutLoginHint } from './logging.interceptor';
 
 /** A fake express response that records the `finish` handler so the test can fire it. */
 function fakeResponse(statusCode: number) {
@@ -95,5 +95,15 @@ describe('LoggingInterceptor', () => {
     );
     resHealth.emitFinish();
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it('keeps the work email typed for Microsoft or Google sign-in out of the log line', () => {
+    expect(
+      withoutLoginHint('/api/v1/auth/identity/start?app=1&login_hint=rania%40example.test&lang=ar'),
+    ).toBe('/api/v1/auth/identity/start?app=1&login_hint=[redacted]&lang=ar');
+    expect(withoutLoginHint('/api/v1/auth/identity/start?login_hint=a@b.test')).toBe(
+      '/api/v1/auth/identity/start?login_hint=[redacted]',
+    );
+    expect(withoutLoginHint('/api/v1/x')).toBe('/api/v1/x');
   });
 });

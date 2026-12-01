@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/security/app_lock.dart';
 import '../../data/auth/identity_form.dart';
 import '../../l10n/strings.dart';
 import '../settings/locale_controller.dart';
@@ -35,9 +38,19 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   String? _error;
   String? _resetToken;
   String? _organization;
+  bool _lockOn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The new password stays out of screenshots and the recent-apps preview.
+    _lockOn = ref.read(appLockProvider).enabled;
+    unawaited(SecureScreen.set(true));
+  }
 
   @override
   void dispose() {
+    unawaited(SecureScreen.set(_lockOn));
     _email.dispose();
     _code.dispose();
     _password.dispose();
