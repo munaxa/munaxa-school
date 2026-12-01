@@ -54,7 +54,7 @@ Content helps school communities understand records, make safe decisions, comple
 | Loading | Loading student records… | Please wait… | جارٍ تحميل سجلات الطلاب… | انتظر… |
 | Confirmation | Archive Lina Haddad’s record? This removes it from active lists. | Are you sure? | هل تريد أرشفة سجل لينا حداد؟ سيُزال من القوائم النشطة. | هل أنت متأكد؟ |
 | Email subject | Attendance confirmation needed for Lina Haddad | Urgent!!! | مطلوب تأكيد حضور لينا حداد | عاجل!!! |
-| SMS | Munaxa: Lina was marked absent today. Confirm: [secure link] | Lina absent. Click. | مناخا: سُجل غياب لينا اليوم. للتأكيد: [رابط آمن] | لينا غائبة. اضغط. |
+| SMS | Munaxa: Lina was marked absent today. Confirm: [secure link] | Lina absent. Click. | Munaxa: سُجل غياب لينا اليوم. للتأكيد: [رابط آمن] | لينا غائبة. اضغط. |
 | Push | Attendance confirmation needed | Important school info | مطلوب تأكيد الحضور | معلومات مهمة |
 | Search empty | No authorized records match “MUN-2048”. | Zero results. | لا توجد سجلات مصرح بها تطابق «MUN-2048». | صفر نتائج. |
 

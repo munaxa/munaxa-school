@@ -784,7 +784,7 @@ function buildOnce(): Baseline {
   return {
     school: {
       nameEn: 'Munaxa Academy',
-      nameAr: 'أكاديمية مُناقسة',
+      nameAr: 'أكاديمية Munaxa',
       academicYear: YEAR,
       term: TERM,
       principal: 'Dr. Samir Khoury',
