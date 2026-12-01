@@ -501,3 +501,157 @@ describe('one Identity client for the whole deployment (walkthrough H-1)', () =>
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
+
+describe("a staff app's own sign-in screen, exchanged once (Identity ADR-0013)", () => {
+  const config = (values: Record<string, string> = {}) =>
+    new ConfigService({
+      IDENTITY_SIGN_IN: 'enabled',
+      IDENTITY_ISSUER: ISSUER,
+      IDENTITY_SIGN_IN_REDIRECT_URI: REDIRECT,
+      IDENTITY_SIGN_IN_CLIENTS: 'al-noor|school-al-noor|al-noor',
+      IDENTITY_SIGN_IN_CLIENT_SECRETS: `school-al-noor=${SECRET}`,
+      IDENTITY_PUBLIC_KEYS: JSON.stringify(KEYS),
+      ...values,
+    });
+  const APP_TOKEN = 'eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl';
+  const realFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  /** Identity's answer, signed with the nonce School sent (read back from the request). */
+  const identityAnswers = (claims: Record<string, unknown> = {}, typed = true) =>
+    jest.fn().mockImplementation((_url: string, init: RequestInit) => {
+      const nonce = new URLSearchParams(init.body as string).get('nonce') ?? '';
+      const token = idToken({ nonce, ...claims });
+      return Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            access_token: token,
+            id_token: token,
+            token_type: 'N_A',
+            ...(typed ? { issued_token_type: 'urn:ietf:params:oauth:token-type:id_token' } : {}),
+          }),
+      });
+    });
+
+  it("sends the app's token to Identity with School's own client and a fresh nonce, and verifies the answer", async () => {
+    const service = new IdentitySignInService(config());
+    expect(service.appSignInEnabled).toBe(true);
+    const fetchMock = identityAnswers();
+    global.fetch = fetchMock;
+
+    expect(await service.exchangeAppSignIn(APP_TOKEN)).toEqual({
+      ok: true,
+      school: 'al-noor',
+      claims: { subject: 'identity-user-1', email: 'teacher@alnoor.example', mfa: false },
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${ISSUER}/api/auth/oidc/token`);
+    const headers = init.headers as Record<string, string>;
+    expect(headers.authorization).toBe(
+      `Basic ${Buffer.from(`school-al-noor:${SECRET}`).toString('base64')}`,
+    );
+    const sent = Object.fromEntries(new URLSearchParams(init.body as string));
+    expect(sent).toEqual({
+      grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+      subject_token: APP_TOKEN,
+      subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+      requested_token_type: 'urn:ietf:params:oauth:token-type:id_token',
+      nonce: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+    });
+    // The secret travels only in the header.
+    expect(init.body as string).not.toContain(SECRET);
+
+    // A second exchange uses another nonce.
+    await service.exchangeAppSignIn(APP_TOKEN);
+    const [, again] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(new URLSearchParams(again.body as string).get('nonce')).not.toBe(sent.nonce);
+  });
+
+  it('reports a sign-in that used a second factor', async () => {
+    const service = new IdentitySignInService(config());
+    global.fetch = identityAnswers({ acr: 'mfa' });
+    const result = await service.exchangeAppSignIn(APP_TOKEN);
+    expect(result.ok && result.claims.mfa).toBe(true);
+  });
+
+  it('refuses a token of the wrong shape without calling Identity', async () => {
+    const service = new IdentitySignInService(config());
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock;
+    for (const token of [
+      undefined,
+      42,
+      '',
+      'not-a-jwt',
+      `${APP_TOKEN}.extra`,
+      `a.b.${'c'.repeat(9000)}`,
+    ]) {
+      expect(await service.exchangeAppSignIn(token)).toEqual({ ok: false, reason: 'NO_TOKEN' });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses an answer that is not Identity's id token for this sign-in", async () => {
+    const service = new IdentitySignInService(config());
+    const cases: [Record<string, unknown>, string][] = [
+      [{ nonce: 'someone-elses-nonce' }, 'NONCE'],
+      [{ aud: 'docs-munaxa-group' }, 'AUDIENCE'],
+      [{ org: 'al-amal' }, 'ORGANISATION'],
+      [{ email_verified: false }, 'EMAIL'],
+      [{ iss: 'https://evil.example' }, 'ISSUER'],
+    ];
+    for (const [claims, reason] of cases) {
+      // identityAnswers signs with School's own nonce unless the case names another one.
+      global.fetch = identityAnswers(claims);
+      expect(await service.exchangeAppSignIn(APP_TOKEN)).toEqual({ ok: false, reason });
+    }
+    global.fetch = identityAnswers({}, false);
+    expect(await service.exchangeAppSignIn(APP_TOKEN)).toEqual({
+      ok: false,
+      reason: 'NO_ID_TOKEN',
+    });
+  });
+
+  it('fails closed when Identity refuses or cannot be reached', async () => {
+    const service = new IdentitySignInService(config());
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: () => Promise.resolve({ error: 'invalid_grant' }),
+    });
+    expect(await service.exchangeAppSignIn(APP_TOKEN)).toEqual({
+      ok: false,
+      reason: 'TOKEN_REFUSED',
+    });
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: () => Promise.resolve({ error: 'temporarily_unavailable' }),
+    });
+    expect(await service.exchangeAppSignIn(APP_TOKEN)).toEqual({
+      ok: false,
+      reason: 'UNAVAILABLE',
+    });
+    global.fetch = jest.fn().mockRejectedValue(new Error('down'));
+    expect(await service.exchangeAppSignIn(APP_TOKEN)).toEqual({
+      ok: false,
+      reason: 'UNAVAILABLE',
+    });
+  });
+
+  it('is off without Identity, and where a school code is needed', async () => {
+    const off = new IdentitySignInService(config({ IDENTITY_SIGN_IN: 'disabled' }));
+    expect(off.appSignInEnabled).toBe(false);
+    expect(await off.exchangeAppSignIn(APP_TOKEN)).toEqual({ ok: false, reason: 'NOT_OFFERED' });
+    const two = new IdentitySignInService(
+      config({
+        IDENTITY_SIGN_IN_CLIENTS: 'al-noor|school-al-noor|al-noor;al-amal|school-al-amal|al-amal',
+        IDENTITY_SIGN_IN_CLIENT_SECRETS: `school-al-noor=${SECRET},school-al-amal=${SECRET}`,
+      }),
+    );
+    expect(two.appSignInEnabled).toBe(false);
+  });
+});

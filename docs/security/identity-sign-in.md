@@ -96,6 +96,34 @@ domain and the `assetlinks.json` / `apple-app-site-association` files on the Sch
 need the store signing keys (`apps/mobile/RELEASE.md`). Until then the app signs in through
 Munaxa on a development build only.
 
+### On the app's own screen (owner, 1 Dec 2026)
+
+Tamer asked for "the regular mobile app login like other applications". The staff apps now ask for
+the Munaxa email and password, then the two-step code, on their own screens (Identity ADR-0012),
+and use the browser above only for Microsoft or Google, for setting two-step up and for a required
+password change:
+
+1. The app posts the email and password to Identity's `POST /api/auth/native/password` (client
+   `school-mobile`, JSON), then the code to `/native/two-step`, or the organisation the person
+   picked to `/native/organization`. Identity runs its ordinary sign-in: lockout, limits, the same
+   answer for a wrong address and a wrong password. The password goes to Identity only, never to
+   School, and is never stored on the phone.
+2. Identity answers an access token for that sign-in. The app sends it at once to
+   `POST /api/v1/auth/identity/app-sign-in {accessToken}`.
+3. School exchanges it at Identity's token endpoint with its own client secret (Identity ADR-0013,
+   RFC 8693 token exchange) for the id token its browser callback gets, with a fresh nonce of its
+   own, and verifies it exactly as at the callback (issuer, audience, nonce, a checked address, the
+   organisation). Identity accepts this only for a sign-in of an app that names this client
+   (`school-mobile|…|<School's client>` in `IDENTITY_NATIVE_CLIENTS`), once, within five minutes of
+   the sign-in, and it ends the app's Identity session as it answers.
+4. School signs the person in as after the callback (`AuthService.signInWithIdentity`: the school
+   of the organisation, the linked or checked account, two-step for administrators) and answers the
+   ordinary mobile token pair. Refusals carry `code`: `failed`, `unavailable`, `no-school`,
+   `unverified-email`, `mfa-required`, `blocked` or `no-account`.
+
+It works where Sign in with Munaxa needs no school code (`schoolCodeOptional`: the deployment's
+client, or a deployment with one school); `GET /auth/identity/enabled` says so as `appSignIn`.
+
 ## Configuration
 
 | Variable | Value |
