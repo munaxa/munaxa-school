@@ -208,7 +208,8 @@ export function LiveMap({
         observer = new MutationObserver(() => {
           if (isDark() === dark) return;
           dark = isDark();
-          map.setStyle(mapStyleUrl(dark, latest.current.language));
+          // diff: false, so style.load fires and addLayers puts stops and the path back.
+          map.setStyle(mapStyleUrl(dark, latest.current.language), { diff: false });
         });
         observer.observe(document.documentElement, {
           attributes: true,
@@ -304,7 +305,7 @@ export function LiveMap({
     const map = mapRef.current;
     if (!map || !ready || shownLanguage.current === language) return;
     shownLanguage.current = language;
-    map.setStyle(mapStyleUrl(isDark(), language));
+    map.setStyle(mapStyleUrl(isDark(), language), { diff: false });
   }, [language, ready]);
 
   useEffect(() => {
