@@ -31,7 +31,10 @@ describe('staff app sign-in: School failing after the exchange', () => {
     throw new Error('expected a refusal');
   };
 
-  beforeEach(() => jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined));
+  let logged: jest.SpyInstance;
+  beforeEach(() => {
+    logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  });
   afterEach(() => jest.restoreAllMocks());
 
   it('names the person’s own outcomes', async () => {
@@ -47,7 +50,7 @@ describe('staff app sign-in: School failing after the exchange', () => {
       status: 403,
       code: 'mfa-required',
     });
-    expect(Logger.prototype.error).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
   });
 
   it('answers unavailable, and logs it, when School itself fails', async () => {
@@ -55,10 +58,8 @@ describe('staff app sign-in: School failing after the exchange', () => {
       status: 503,
       code: 'unavailable',
     });
-    expect(Logger.prototype.error).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledTimes(1);
     // The log names the failure's kind only, never the token or the person.
-    expect(String((Logger.prototype.error as jest.Mock).mock.calls[0]?.[0])).not.toContain(
-      'a@example.test',
-    );
+    expect(String(logged.mock.calls[0]?.[0])).not.toContain('a@example.test');
   });
 });
