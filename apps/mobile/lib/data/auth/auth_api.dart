@@ -62,12 +62,15 @@ class AuthApi {
     required String password,
     String? tenantSlug,
   }) async {
-    final res = await _dio.post<Map<String, dynamic>>('/auth/login', data: {
-      // The API accepts email or username via `identifier` (falls back to `email`).
-      'identifier': identifier,
-      'password': password,
-      if (tenantSlug != null && tenantSlug.isNotEmpty) 'tenantSlug': tenantSlug,
-    });
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/auth/login',
+      data: {
+        // The API accepts email or username via `identifier` (falls back to `email`).
+        'identifier': identifier,
+        'password': password,
+        if (tenantSlug != null && tenantSlug.isNotEmpty) 'tenantSlug': tenantSlug,
+      },
+    );
     return TokenPair.fromJson(res.data!);
   }
 
@@ -78,6 +81,25 @@ class AuthApi {
       data: {'handoff': handoff, 'verifier': verifier},
     );
     return TokenPair.fromJson(res.data!);
+  }
+
+  /// A staff app's own sign-in screen signed the person in with Munaxa Identity: School exchanges
+  /// Identity's access token once for a School token pair (`POST /auth/identity/app-sign-in`).
+  /// Throws [AppSignInRefused] with School's `code` when it does not.
+  Future<TokenPair> appSignIn({required String identityAccessToken}) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/auth/identity/app-sign-in',
+        data: {'accessToken': identityAccessToken},
+      );
+      return TokenPair.fromJson(res.data!);
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final code = data is Map && data['code'] is String ? data['code'] as String : null;
+      if (code != null) throw AppSignInRefused(code);
+      if (e.response == null) throw const AppSignInRefused('offline');
+      throw const AppSignInRefused('failed');
+    }
   }
 
   Future<TokenPair> refresh(String refreshToken) async {
@@ -101,9 +123,21 @@ class AuthApi {
     required String currentPassword,
     required String newPassword,
   }) async {
-    await _dio.post<void>('/auth/password/change', data: {
-      'currentPassword': currentPassword,
-      'newPassword': newPassword,
-    });
+    await _dio.post<void>(
+      '/auth/password/change',
+      data: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    );
   }
+}
+
+/// School did not open a session for an Identity sign-in. [code] is School's outcome: `failed`,
+/// `unavailable`, `no-school`, `unverified-email`, `mfa-required`, `blocked`, `no-account`, or
+/// `offline` when School could not be reached.
+class AppSignInRefused implements Exception {
+  const AppSignInRefused(this.code);
+
+  final String code;
+
+  @override
+  String toString() => 'AppSignInRefused($code)';
 }

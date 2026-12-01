@@ -19,15 +19,22 @@ Munaxa Driver shares the bus location only during a trip the driver starts (see
 ## Development builds (no keys needed)
 
 ```bash
-flutter run --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL=https://<school host>/api/v1
+flutter run --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL=https://<school host>/api/v1 \
+  --dart-define=IDENTITY_URL=https://<identity host>
 flutter build apk --debug --flavor teacher -t lib/main_teacher.dart
 flutter build ios --no-codesign --flavor teacher -t lib/main_teacher.dart   # on a Mac
 ```
 
 CI builds the Teacher debug APK on every pull request that changes `apps/mobile`, and keeps two
 installable Android test files pointed at the Testing School (`munaxa-android-test-apps`, 14 days):
-Munaxa Driver and Munaxa Parent, profile builds signed with the debug key, so they install from a
-file but can never be uploaded to Google Play. The map style can be changed with
+Munaxa Teacher, Munaxa Driver, Munaxa Parent and Munaxa Student, profile builds signed with the debug
+key, so they install from a file but can never be uploaded to Google Play.
+
+`IDENTITY_URL` (https only; the app refuses to start with anything else) gives the staff apps their
+own sign-in screen: the Munaxa email, password and two-step code are sent to Munaxa Identity there,
+and School exchanges the sign-in for its own session (`docs/security/identity-sign-in.md`, "On the
+app's own screen"). Without it, they sign in in the browser. The launcher icons are drawn from the
+platform's School symbol by `python3 tool/school_icons.py <symbol.png>`. The map style can be changed with
 `--dart-define=MAP_STYLE_LIGHT=…` and `MAP_STYLE_DARK=…` (default: OpenFreeMap).
 
 ## Android release (owner step)

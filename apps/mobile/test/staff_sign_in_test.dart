@@ -1,0 +1,362 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:munaxa_mobile/app.dart';
+import 'package:munaxa_mobile/core/config/flavor.dart';
+import 'package:munaxa_mobile/data/auth/auth_api.dart';
+import 'package:munaxa_mobile/data/auth/identity_form.dart';
+import 'package:munaxa_mobile/data/auth/token_storage.dart';
+import 'package:munaxa_mobile/features/auth/auth_controller.dart';
+import 'package:munaxa_mobile/features/auth/auth_providers.dart';
+import 'package:munaxa_mobile/features/auth/staff_sign_in_controller.dart';
+
+const _identity = 'https://id.test.munaxa.com';
+const _password = 'Correct-Horse-Battery';
+
+class _MemoryTokenStorage implements TokenStorage {
+  String? access;
+  String? refresh;
+  final saved = <String>[];
+  @override
+  Future<String?> readAccess() async => access;
+  @override
+  Future<String?> readRefresh() async => refresh;
+  @override
+  Future<void> save({required String access, required String refresh}) async {
+    this.access = access;
+    this.refresh = refresh;
+    saved
+      ..add(access)
+      ..add(refresh);
+  }
+
+  @override
+  Future<void> clear() async {
+    access = null;
+    refresh = null;
+  }
+}
+
+/// Stands in for Munaxa Identity's native routes: records every request, answers like Identity.
+class _FakeIdentity extends Interceptor {
+  final requests = <RequestOptions>[];
+  bool twoStep = false;
+  bool organizations = false;
+  int wrongCodes = 0;
+
+  Map<String, Object?> body(int index) => requests[index].data as Map<String, Object?>;
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    requests.add(options);
+    final data = options.data as Map<String, Object?>;
+    Response<Object?> answer(
+      int status,
+      Map<String, Object?> json, [
+      Map<String, List<String>>? headers,
+    ]) => Response<Object?>(
+      requestOptions: options,
+      statusCode: status,
+      data: json,
+      headers: Headers.fromMap(headers ?? const {}),
+    );
+    const tokens = {
+      'access_token': 'identity.access.token',
+      'token_type': 'Bearer',
+      'expires_in': 300,
+      'refresh_token': 'identity-refresh-token',
+      'organization': 'munaxa-group',
+    };
+    switch (options.path) {
+      case '/api/auth/native/password':
+        if (data['password'] != _password) {
+          return handler.resolve(answer(400, {'error': 'invalid_credentials'}));
+        }
+        if (organizations) {
+          return handler.resolve(
+            answer(200, {
+              'next': 'choose_organization',
+              'choice': 'choice-token-1234567890',
+              'organizations': [
+                {'key': 'munaxa-group', 'name': 'Munaxa Demo School'},
+                {'key': 'other-org', 'name': 'Other'},
+              ],
+              'expires_in': 300,
+            }),
+          );
+        }
+        if (twoStep) {
+          return handler.resolve(
+            answer(200, {
+              'next': 'two_step',
+              'challenge': 'challenge-token-1234567890',
+              'expires_in': 300,
+            }),
+          );
+        }
+        return handler.resolve(answer(200, tokens));
+      case '/api/auth/native/organization':
+        return handler.resolve(answer(200, tokens));
+      case '/api/auth/native/two-step':
+        if (data['code'] != '123456') {
+          wrongCodes++;
+          return handler.resolve(answer(400, {'error': 'invalid_code'}));
+        }
+        return handler.resolve(answer(200, tokens));
+      case '/api/auth/native/revoke':
+        return handler.resolve(answer(200, {}));
+    }
+    handler.resolve(answer(404, {}));
+  }
+}
+
+/// Stands in for School's API: the exchange, and who is signed in.
+class _FakeSchool extends AuthApi {
+  _FakeSchool() : super(Dio());
+  final exchanged = <String>[];
+  String? refuseWith;
+
+  @override
+  Future<TokenPair> appSignIn({required String identityAccessToken}) async {
+    exchanged.add(identityAccessToken);
+    final code = refuseWith;
+    if (code != null) throw AppSignInRefused(code);
+    return const TokenPair(
+      accessToken: 'school-access',
+      refreshToken: 'school-refresh',
+      expiresIn: 900,
+    );
+  }
+
+  @override
+  Future<Principal> me() async => const Principal(
+    userId: 'u1',
+    tenantId: 't1',
+    isPlatform: false,
+    roles: ['Teacher'],
+    permissions: [],
+  );
+}
+
+void main() {
+  late _FakeIdentity identity;
+  late _FakeSchool school;
+  late _MemoryTokenStorage storage;
+  late ProviderContainer container;
+
+  setUp(() {
+    AppConfig.init(
+      const AppConfig(
+        flavor: Flavor.teacher,
+        appName: 'Munaxa Teacher',
+        apiBaseUrl: 'https://school.test.munaxa.com/api/v1',
+        munaxaSignInReturn: 'com.munaxa.teacher://signed-in',
+        identityUrl: _identity,
+      ),
+    );
+    identity = _FakeIdentity();
+    school = _FakeSchool();
+    storage = _MemoryTokenStorage();
+    final dio = Dio(BaseOptions(baseUrl: _identity, validateStatus: (_) => true))
+      ..interceptors.add(identity);
+    container = ProviderContainer(
+      overrides: [
+        identityFormProvider.overrideWithValue(
+          IdentityForm(identityUrl: _identity, clientId: 'school-mobile', dio: dio),
+        ),
+        authApiProvider.overrideWithValue(school),
+        tokenStorageProvider.overrideWithValue(storage),
+      ],
+    );
+  });
+  tearDown(() => container.dispose());
+
+  StaffSignInController controller() => container.read(staffSignInProvider.notifier);
+  StaffSignInState state() => container.read(staffSignInProvider);
+
+  test('signs in with the email and password, and keeps only School’s session', () async {
+    await controller().signIn(' teacher@school.example ', _password);
+
+    expect(identity.requests, hasLength(1));
+    final sent = identity.requests.single;
+    expect(sent.path, '/api/auth/native/password');
+    expect(sent.data, {
+      'client_id': 'school-mobile',
+      'identifier': 'teacher@school.example',
+      'password': _password,
+    });
+    expect(sent.headers['content-type'], 'application/json');
+    expect(sent.headers['user-agent'], startsWith('MunaxaSchool/1 ('));
+    // Identity's access token goes to School, once; only School's pair is stored.
+    expect(school.exchanged, ['identity.access.token']);
+    expect(storage.saved, ['school-access', 'school-refresh']);
+    expect(storage.saved.join(), isNot(contains(_password)));
+    expect(storage.saved.join(), isNot(contains('identity')));
+    expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+    expect(state().error, isNull);
+  });
+
+  test(
+    'answers a wrong password without telling which part was wrong, and sends nothing to School',
+    () async {
+      await controller().signIn('teacher@school.example', 'wrong');
+      expect(state().error, 'invalid_credentials');
+      expect(state().stage, StaffSignInStage.password);
+      expect(school.exchanged, isEmpty);
+      expect(storage.saved, isEmpty);
+    },
+  );
+
+  test(
+    'asks for the two-step code on the same device, and stays on it after a wrong one',
+    () async {
+      identity.twoStep = true;
+      await controller().signIn('teacher@school.example', _password);
+      expect(state().stage, StaffSignInStage.twoStep);
+      expect(school.exchanged, isEmpty);
+
+      await controller().submitTwoStep(code: '000000');
+      expect(state().stage, StaffSignInStage.twoStep);
+      expect(state().error, 'invalid_code');
+
+      await controller().submitTwoStep(code: '123456');
+      expect(identity.body(2), {
+        'client_id': 'school-mobile',
+        'challenge': 'challenge-token-1234567890',
+        'code': '123456',
+      });
+      // The same device name on every step: Identity binds the challenge to it.
+      expect(identity.requests.map((r) => r.headers['user-agent']).toSet(), hasLength(1));
+      expect(school.exchanged, ['identity.access.token']);
+      expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+    },
+  );
+
+  test('lets the person pick their school’s organisation', () async {
+    identity.organizations = true;
+    await controller().signIn('teacher@school.example', _password);
+    expect(state().stage, StaffSignInStage.organization);
+    expect(state().organizations.map((o) => o.name), ['Munaxa Demo School', 'Other']);
+    await controller().pickOrganization('munaxa-group');
+    expect(identity.body(1), {
+      'client_id': 'school-mobile',
+      'choice': 'choice-token-1234567890',
+      'organization': 'munaxa-group',
+    });
+    expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+  });
+
+  test('when School refuses, says why, stores nothing and ends the Identity session', () async {
+    school.refuseWith = 'no-account';
+    await controller().signIn('teacher@school.example', _password);
+    expect(state().error, 'no-account');
+    expect(storage.saved, isEmpty);
+    expect(identity.requests.last.path, '/api/auth/native/revoke');
+    expect(identity.requests.last.data, {
+      'access_token': 'identity.access.token',
+      'refresh_token': 'identity-refresh-token',
+    });
+    expect(container.read(authControllerProvider), isNot(isA<AuthAuthenticated>()));
+  });
+
+  test('sends School administrators without two-step to the browser to set it up', () async {
+    school.refuseWith = 'mfa-required';
+    await controller().signIn('admin@school.example', _password);
+    expect(state().needsBrowser, isTrue);
+  });
+
+  test('reads Identity’s limits and no connection as such', () async {
+    final limited = IdentityForm(
+      identityUrl: _identity,
+      clientId: 'school-mobile',
+      dio: Dio(BaseOptions(baseUrl: _identity, validateStatus: (_) => true))
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) => handler.resolve(
+              Response<Object?>(
+                requestOptions: options,
+                statusCode: 429,
+                data: jsonDecode('{"code":"RATE_LIMITED"}'),
+                headers: Headers.fromMap({
+                  'retry-after': ['42'],
+                }),
+              ),
+            ),
+          ),
+        ),
+    );
+    final answer = await limited.password('a@b.example', 'x');
+    expect(answer.error, 'slow_down');
+    expect(answer.retryAfterSeconds, 42);
+
+    final offline = IdentityForm(
+      identityUrl: _identity,
+      clientId: 'school-mobile',
+      dio: Dio(BaseOptions(baseUrl: _identity))
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) => handler.reject(
+              DioException(requestOptions: options, type: DioExceptionType.connectionError),
+            ),
+          ),
+        ),
+    );
+    expect((await offline.password('a@b.example', 'x')).error, 'offline');
+  });
+
+  test('refuses an Identity address that is not https', () {
+    expect(AppConfig.identityFrom(''), isNull);
+    expect(AppConfig.identityFrom('https://id.test.munaxa.com/'), 'https://id.test.munaxa.com');
+    for (final bad in [
+      'http://id.test.munaxa.com',
+      'id.test.munaxa.com',
+      'https://u:p@id.example',
+      'https://id.example?x=1',
+    ]) {
+      expect(() => AppConfig.identityFrom(bad), throwsArgumentError, reason: bad);
+    }
+  });
+
+  testWidgets('the whole sign-in on screen: password, two-step code, then the app', (tester) async {
+    identity.twoStep = true;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const MunaxaApp()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('staff-email')), 'teacher@school.example');
+    await tester.enterText(find.byKey(const ValueKey('staff-password')), _password);
+    await tester.tap(find.byKey(const ValueKey('staff-sign-in')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Two-step verification'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('two-step-false')), '123456');
+    await tester.pumpAndSettle();
+
+    expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+  });
+
+  testWidgets('a wrong password is cleared and explained, in Arabic too', (tester) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const MunaxaApp()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('staff-email')), 'teacher@school.example');
+    await tester.enterText(find.byKey(const ValueKey('staff-password')), 'wrong');
+    await tester.tap(find.byKey(const ValueKey('staff-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('don’t match'), findsOneWidget);
+    final password = tester.widget<TextField>(find.byKey(const ValueKey('staff-password')));
+    expect(password.controller!.text, isEmpty);
+
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل الدخول عبر Microsoft أو Google'), findsOneWidget);
+    // "Munaxa" stays in Latin letters in Arabic.
+    expect(find.textContaining('مناخة'), findsNothing);
+  });
+}

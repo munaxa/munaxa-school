@@ -130,6 +130,128 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'فشل تسجيل الدخول. تحقّق من بياناتك.',
   },
 
+  // Auth — the app's own sign-in screen (staff apps sign in with Munaxa Identity)
+  'auth.tagline.teacher': {
+    'en': 'Your classes, attendance and messages.',
+    'ar': 'صفوفك والحضور والرسائل.',
+  },
+  'auth.tagline.driver': {
+    'en': 'Share your bus with families on the way.',
+    'ar': 'شارك موقع حافلتك مع الأهالي أثناء الرحلة.',
+  },
+  'auth.tagline.parent': {
+    'en': 'Your children’s school, in your pocket.',
+    'ar': 'مدرسة أبنائك في جيبك.',
+  },
+  'auth.tagline.student': {
+    'en': 'Your timetable, homework and grades.',
+    'ar': 'جدولك وواجباتك ودرجاتك.',
+  },
+  'auth.form.title': {'en': 'Sign in', 'ar': 'تسجيل الدخول'},
+  'auth.form.staffBody': {
+    'en': 'Use your Munaxa account.',
+    'ar': 'استخدم حسابك في Munaxa.',
+  },
+  'auth.form.email': {'en': 'Email', 'ar': 'البريد الإلكتروني'},
+  'auth.form.showPassword': {'en': 'Show password', 'ar': 'إظهار كلمة المرور'},
+  'auth.form.hidePassword': {'en': 'Hide password', 'ar': 'إخفاء كلمة المرور'},
+  'auth.form.fillBoth': {
+    'en': 'Enter your email and password.',
+    'ar': 'أدخل بريدك الإلكتروني وكلمة المرور.',
+  },
+  'auth.form.forgot': {'en': 'Forgot your password?', 'ar': 'نسيت كلمة المرور؟'},
+  'auth.form.or': {'en': 'or', 'ar': 'أو'},
+  'auth.form.company': {
+    'en': 'Sign in with Microsoft or Google',
+    'ar': 'تسجيل الدخول عبر Microsoft أو Google',
+  },
+  'auth.form.waitingForBrowser': {
+    'en': 'Finish signing in in the browser…',
+    'ar': 'أكمل تسجيل الدخول في المتصفح…',
+  },
+  'auth.form.continueInBrowser': {'en': 'Continue in the browser', 'ar': 'المتابعة في المتصفح'},
+  'auth.form.haveSchoolCode': {'en': 'I have a school code', 'ar': 'لدي رمز مدرسة'},
+  'auth.form.twoStepTitle': {'en': 'Two-step verification', 'ar': 'التحقق بخطوتين'},
+  'auth.form.twoStepBody': {
+    'en': 'Enter the 6-digit code from your authenticator app.',
+    'ar': 'أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.',
+  },
+  'auth.form.recoveryBody': {
+    'en': 'Enter one of the recovery codes you saved when you set up two-step verification.',
+    'ar': 'أدخل أحد رموز الاسترداد التي حفظتها عند إعداد التحقق بخطوتين.',
+  },
+  'auth.form.code': {'en': '6-digit code', 'ar': 'الرمز من 6 أرقام'},
+  'auth.form.recoveryCode': {'en': 'Recovery code', 'ar': 'رمز الاسترداد'},
+  'auth.form.useRecovery': {
+    'en': 'Use a recovery code instead',
+    'ar': 'استخدم رمز استرداد بدلًا من ذلك',
+  },
+  'auth.form.useAuthenticator': {
+    'en': 'Use the authenticator app instead',
+    'ar': 'استخدم تطبيق المصادقة بدلًا من ذلك',
+  },
+  'auth.form.verify': {'en': 'Verify', 'ar': 'تحقّق'},
+  'auth.form.back': {'en': 'Back', 'ar': 'رجوع'},
+  'auth.form.chooseTitle': {'en': 'Choose where to sign in', 'ar': 'اختر جهة تسجيل الدخول'},
+  'auth.form.chooseBody': {
+    'en': 'Your account belongs to more than one organisation. Choose your school’s.',
+    'ar': 'حسابك تابع لأكثر من جهة. اختر جهة مدرستك.',
+  },
+  // Why a step did not move on (Identity's and School's codes).
+  'auth.form.error.invalid_credentials': {
+    'en': 'That email and password don’t match. Check them and try again.',
+    'ar': 'البريد الإلكتروني وكلمة المرور غير متطابقين. تحقّق منهما وحاول مجددًا.',
+  },
+  'auth.form.error.invalid_code': {
+    'en': 'That code isn’t right. Try the newest code in the app.',
+    'ar': 'الرمز غير صحيح. جرّب أحدث رمز في التطبيق.',
+  },
+  'auth.form.error.expired': {
+    'en': 'That took too long. Sign in again.',
+    'ar': 'استغرق ذلك وقتًا طويلًا. سجّل الدخول مجددًا.',
+  },
+  'auth.form.error.locked': {
+    'en': 'Too many wrong codes. Wait a few minutes, then sign in again.',
+    'ar': 'رموز خاطئة كثيرة. انتظر بضع دقائق ثم سجّل الدخول مجددًا.',
+  },
+  'auth.form.error.slow_down': {
+    'en': 'Too many tries. Wait a moment, then try again.',
+    'ar': 'محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
+  },
+  'auth.form.error.slow_down_seconds': {
+    'en': 'Too many tries. Try again in {n} seconds.',
+    'ar': 'محاولات كثيرة. حاول مجددًا بعد {n} ثانية.',
+  },
+  'auth.form.error.offline': {
+    'en': 'Can’t reach Munaxa. Check your connection and try again.',
+    'ar': 'تعذّر الوصول إلى Munaxa. تحقّق من اتصالك وحاول مجددًا.',
+  },
+  'auth.form.error.two_step_setup_required': {
+    'en': 'Your account needs two-step verification first. Set it up in the browser, once.',
+    'ar': 'يحتاج حسابك إلى التحقق بخطوتين أولًا. أعدّه في المتصفح مرة واحدة.',
+  },
+  'auth.form.error.password_change_required': {
+    'en': 'You need to choose a new password first. Do it in the browser, once.',
+    'ar': 'عليك اختيار كلمة مرور جديدة أولًا. قم بذلك في المتصفح مرة واحدة.',
+  },
+  'auth.form.error.mfa-required': {
+    'en':
+        'School administrators sign in with two-step verification. Set it up in the browser, once.',
+    'ar': 'يسجّل مسؤولو المدرسة الدخول بالتحقق بخطوتين. أعدّه في المتصفح مرة واحدة.',
+  },
+  'auth.form.error.unavailable': {
+    'en': 'Signing in here is not available right now. Try again later.',
+    'ar': 'تسجيل الدخول هنا غير متاح حاليًا. حاول لاحقًا.',
+  },
+  'auth.form.error.no-school': {
+    'en': 'Your Munaxa account is not part of a school here. Ask your school administrator.',
+    'ar': 'حسابك في Munaxa غير تابع لمدرسة هنا. راجع مسؤول المدرسة.',
+  },
+  'auth.form.error.failed': {
+    'en': 'Signing in didn’t work. Try again.',
+    'ar': 'لم ينجح تسجيل الدخول. حاول مجددًا.',
+  },
+
   // Auth — change password
   'auth.setNewPassword': {'en': 'Set a new password', 'ar': 'تعيين كلمة مرور جديدة'},
   'auth.chooseNewPassword': {'en': 'Choose a new password', 'ar': 'اختر كلمة مرور جديدة'},

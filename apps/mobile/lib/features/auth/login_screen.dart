@@ -1,68 +1,516 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/flavor.dart';
-import '../../core/widgets/munaxa_logo.dart';
+import '../../core/theme/school_palette.dart';
 import '../../data/auth/munaxa_sign_in.dart';
 import '../../l10n/strings.dart';
-import '../settings/locale_toggle.dart';
+import '../settings/locale_controller.dart';
 import 'auth_controller.dart';
+import 'staff_sign_in_controller.dart';
 
-/// Sign-in screen. Apps whose people sign in with Munaxa (the teacher app) lead with
-/// "Sign in with Munaxa" and keep the password form one tap away; the others sign in with a
-/// password. On success, AuthController transitions to AuthAuthenticated and the router (wired
-/// with the app shells) redirects home.
-class LoginScreen extends ConsumerStatefulWidget {
+/// The first screen: the Munaxa School logo on the School colour, and the sign-in form on a card.
+///
+/// - **Staff apps (Munaxa Teacher, Munaxa Driver)** sign in with their Munaxa account on this
+///   screen: email and password, then the two-step code (Identity ADR-0012), and School exchanges
+///   the sign-in for its own session (ADR-0013). Microsoft or Google, setting two-step up and a
+///   required password change open in the browser, because those pages must be shown as they are.
+///   A build without Identity's address keeps the browser sign-in only.
+/// - **Parent and student apps** sign in with the School password the school gave them.
+///
+/// On success the auth state changes and the router opens the app.
+class LoginScreen extends ConsumerWidget {
   const LoginScreen({super.key});
 
   @override
-  ConsumerState<LoginScreen> createState() => _LoginScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final config = AppConfig.instance;
+    final Widget card;
+    if (config.signsInOnOwnScreen) {
+      card = const _StaffSignIn();
+    } else if (config.signsInWithMunaxa) {
+      card = const _BrowserSignIn();
+    } else {
+      card = const _SchoolPasswordSignIn();
+    }
+    return Scaffold(
+      backgroundColor: SchoolBrand.brand,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              children: [
+                const Align(alignment: AlignmentDirectional.centerEnd, child: _LanguageButton()),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Semantics(
+                    label: 'Munaxa School',
+                    image: true,
+                    child: Image.asset(
+                      // The platform's School lockup for dark backgrounds (@munaxa/platform).
+                      'assets/munaxa-logo-dark.png',
+                      height: 48,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  config.appName,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  s.t('auth.tagline.${config.flavor.name}'),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
+                ),
+                const SizedBox(height: 24),
+                Card(
+                  margin: EdgeInsets.zero,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      alignment: Alignment.topCenter,
+                      child: card,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _school = TextEditingController();
-  final _identifier = TextEditingController();
-  final _password = TextEditingController();
-  bool _loading = false;
-  String? _error;
+/// English or Arabic, in the other language's own script.
+class _LanguageButton extends ConsumerWidget {
+  const _LanguageButton();
 
-  bool get _munaxa => AppConfig.instance.munaxaSignInReturn != null;
-
-  Future<void> _signInWithMunaxa() async {
-    final school = _school.text.trim();
-    final s = ref.read(stringsProvider);
-    if (school.isEmpty) {
-      setState(() => _error = s.t('auth.schoolCodeRequired'));
-      return;
-    }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      await ref.read(authControllerProvider.notifier).signInWithMunaxa(school: school);
-    } on MunaxaSignInException catch (e) {
-      final key = 'auth.munaxa.${e.code}';
-      final text = s.t(key);
-      setState(() => _error = text == key ? s.t('auth.munaxa.failed') : text);
-    } catch (_) {
-      setState(() => _error = s.t('auth.munaxa.failed'));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAr = ref.watch(localeProvider).languageCode == 'ar';
+    return TextButton(
+      onPressed: () => ref.read(localeProvider.notifier).toggle(),
+      style: TextButton.styleFrom(foregroundColor: Colors.white),
+      child: Text(
+        isAr ? 'English' : 'العربية',
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+    );
   }
+}
+
+/// The text for an outcome code, from the form's own wording, then the browser sign-in's.
+String outcomeText(AppStrings s, String code, {int? retryAfterSeconds}) {
+  if (code == 'slow_down' && retryAfterSeconds != null && retryAfterSeconds > 0) {
+    return s.f('auth.form.error.slow_down_seconds', {'n': '$retryAfterSeconds'});
+  }
+  for (final key in ['auth.form.error.$code', 'auth.munaxa.$code']) {
+    final text = s.t(key);
+    if (text != key) return text;
+  }
+  return s.t('auth.form.error.failed');
+}
+
+// -------------------------------------------------------------------------------------------------
+// Staff: the Munaxa account on the app's own screen
+// -------------------------------------------------------------------------------------------------
+
+class _StaffSignIn extends ConsumerWidget {
+  const _StaffSignIn();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stage = ref.watch(staffSignInProvider.select((state) => state.stage));
+    return switch (stage) {
+      StaffSignInStage.password => const _StaffPasswordForm(),
+      StaffSignInStage.twoStep => const _TwoStepForm(),
+      StaffSignInStage.organization => const _OrganizationChoice(),
+    };
+  }
+}
+
+class _StaffPasswordForm extends ConsumerStatefulWidget {
+  const _StaffPasswordForm();
+
+  @override
+  ConsumerState<_StaffPasswordForm> createState() => _StaffPasswordFormState();
+}
+
+class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
+  bool _hidden = true;
+  String? _local;
 
   @override
   void dispose() {
-    _school.dispose();
-    _identifier.dispose();
+    _email.dispose();
     _password.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isEmpty || password.isEmpty) {
+      setState(() => _local = ref.read(stringsProvider).t('auth.form.fillBoth'));
+      return;
+    }
+    setState(() => _local = null);
+    FocusScope.of(context).unfocus();
+    await ref.read(staffSignInProvider.notifier).signIn(email, password);
+    if (!mounted) return;
+    final after = ref.read(staffSignInProvider);
+    if (after.error != null) {
+      // A refused password is cleared, so it is not left on the screen; the address stays.
+      _password.clear();
+      HapticFeedback.heavyImpact();
+    } else {
+      TextInput.finishAutofillContext();
+    }
+  }
+
+  Future<void> _forgot() async {
+    final identity = AppConfig.instance.identityUrl;
+    if (identity == null) return;
+    final lang = ref.read(localeProvider).languageCode;
+    await launchUrl(
+      Uri.parse(
+        '$identity/api/auth/password/forgot',
+      ).replace(queryParameters: {'lang': lang, 'product': 'school'}),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(stringsProvider);
+    final state = ref.watch(staffSignInProvider);
+    final controller = ref.read(staffSignInProvider.notifier);
+    final theme = Theme.of(context);
+    final error = state.error;
+    return AutofillGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(s.t('auth.form.title'), style: theme.textTheme.titleLarge),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            s.t('auth.form.staffBody'),
+            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const ValueKey('staff-email'),
+            controller: _email,
+            enabled: !state.busy,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            autocorrect: false,
+            enableSuggestions: false,
+            textDirection: TextDirection.ltr,
+            autofillHints: const [AutofillHints.email, AutofillHints.username],
+            decoration: InputDecoration(
+              labelText: s.t('auth.form.email'),
+              prefixIcon: const Icon(Icons.mail_outline),
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _passwordFocus.requestFocus(),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('staff-password'),
+            controller: _password,
+            focusNode: _passwordFocus,
+            enabled: !state.busy,
+            obscureText: _hidden,
+            keyboardType: TextInputType.visiblePassword,
+            textInputAction: TextInputAction.done,
+            autocorrect: false,
+            enableSuggestions: false,
+            textDirection: TextDirection.ltr,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(
+              labelText: s.t('auth.password'),
+              prefixIcon: const Icon(Icons.lock_outline),
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                tooltip: s.t(_hidden ? 'auth.form.showPassword' : 'auth.form.hidePassword'),
+                icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                onPressed: () => setState(() => _hidden = !_hidden),
+              ),
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_local != null || error != null) ...[
+            const SizedBox(height: 12),
+            _ErrorBox(_local ?? outcomeText(s, error!, retryAfterSeconds: state.retryAfterSeconds)),
+          ],
+          if (error != null && state.needsBrowser) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: state.busy ? null : controller.continueInBrowser,
+              child: Text(s.t('auth.form.continueInBrowser')),
+            ),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(
+            key: const ValueKey('staff-sign-in'),
+            onPressed: state.busy ? null : _submit,
+            style: _bigButton,
+            child: state.working ? _Busy(label: s.t('auth.signingIn')) : Text(s.t('auth.signIn')),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: state.busy ? null : _forgot,
+              child: Text(s.t('auth.form.forgot')),
+            ),
+          ),
+          const SizedBox(height: 4),
+          _OrDivider(label: s.t('auth.form.or')),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('staff-company'),
+            onPressed: state.busy ? null : controller.continueInBrowser,
+            style: _bigButton,
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: Text(s.t(state.inBrowser ? 'auth.form.waitingForBrowser' : 'auth.form.company')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The two-step code from the authenticator app, or a recovery code.
+class _TwoStepForm extends ConsumerStatefulWidget {
+  const _TwoStepForm();
+
+  @override
+  ConsumerState<_TwoStepForm> createState() => _TwoStepFormState();
+}
+
+class _TwoStepFormState extends ConsumerState<_TwoStepForm> {
+  final _code = TextEditingController();
+  bool _recovery = false;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final value = _code.text.trim();
+    if (value.isEmpty) return;
+    final controller = ref.read(staffSignInProvider.notifier);
+    if (_recovery) {
+      await controller.submitTwoStep(recoveryCode: value);
+    } else {
+      if (value.length != 6) return;
+      await controller.submitTwoStep(code: value);
+    }
+    if (!mounted) return;
+    if (ref.read(staffSignInProvider).error != null) {
+      _code.clear();
+      HapticFeedback.heavyImpact();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(stringsProvider);
+    final state = ref.watch(staffSignInProvider);
+    final controller = ref.read(staffSignInProvider.notifier);
+    final theme = Theme.of(context);
+    final error = state.error;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StepHeader(
+          title: s.t('auth.form.twoStepTitle'),
+          backLabel: s.t('auth.form.back'),
+          onBack: state.working ? null : controller.back,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          s.t(_recovery ? 'auth.form.recoveryBody' : 'auth.form.twoStepBody'),
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          key: ValueKey('two-step-$_recovery'),
+          controller: _code,
+          autofocus: true,
+          enabled: !state.working,
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          keyboardType: _recovery ? TextInputType.visiblePassword : TextInputType.number,
+          autofillHints: _recovery ? null : const [AutofillHints.oneTimeCode],
+          inputFormatters: _recovery
+              ? [LengthLimitingTextInputFormatter(40)]
+              : [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+          autocorrect: false,
+          enableSuggestions: false,
+          style: _recovery
+              ? theme.textTheme.titleMedium
+              : theme.textTheme.headlineSmall?.copyWith(
+                  letterSpacing: 8,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+          decoration: InputDecoration(
+            labelText: s.t(_recovery ? 'auth.form.recoveryCode' : 'auth.form.code'),
+            floatingLabelAlignment: FloatingLabelAlignment.center,
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (value) {
+            // Six digits are the whole code: no need to reach for the button.
+            if (!_recovery && value.length == 6) _submit();
+          },
+          onSubmitted: (_) => _submit(),
+        ),
+        if (error != null) ...[
+          const SizedBox(height: 12),
+          _ErrorBox(outcomeText(s, error, retryAfterSeconds: state.retryAfterSeconds)),
+        ],
+        if (error != null && state.needsBrowser) ...[
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: state.busy ? null : controller.continueInBrowser,
+            child: Text(s.t('auth.form.continueInBrowser')),
+          ),
+        ],
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: state.working ? null : _submit,
+          style: _bigButton,
+          child: state.working
+              ? _Busy(label: s.t('auth.signingIn'))
+              : Text(s.t('auth.form.verify')),
+        ),
+        const SizedBox(height: 4),
+        TextButton(
+          onPressed: state.working
+              ? null
+              : () => setState(() {
+                  _recovery = !_recovery;
+                  _code.clear();
+                }),
+          child: Text(s.t(_recovery ? 'auth.form.useAuthenticator' : 'auth.form.useRecovery')),
+        ),
+      ],
+    );
+  }
+}
+
+/// The person's own organisations, after their password was proven.
+class _OrganizationChoice extends ConsumerWidget {
+  const _OrganizationChoice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final state = ref.watch(staffSignInProvider);
+    final controller = ref.read(staffSignInProvider.notifier);
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _StepHeader(
+          title: s.t('auth.form.chooseTitle'),
+          backLabel: s.t('auth.form.back'),
+          onBack: state.working ? null : controller.back,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          s.t('auth.form.chooseBody'),
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        if (state.error != null) ...[
+          const SizedBox(height: 12),
+          _ErrorBox(outcomeText(s, state.error!)),
+        ],
+        const SizedBox(height: 12),
+        for (final option in state.organizations)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: OutlinedButton(
+              onPressed: state.working ? null : () => controller.pickOrganization(option.key),
+              style: OutlinedButton.styleFrom(
+                alignment: AlignmentDirectional.centerStart,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 16,
+                    backgroundColor: theme.colorScheme.primaryContainer,
+                    child: Text(
+                      option.name.characters.first.toUpperCase(),
+                      style: TextStyle(color: theme.colorScheme.onPrimaryContainer),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(option.name, style: theme.textTheme.titleSmall)),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Staff, in a build with no sign-in screen of its own: the browser
+// -------------------------------------------------------------------------------------------------
+
+class _BrowserSignIn extends ConsumerStatefulWidget {
+  const _BrowserSignIn();
+
+  @override
+  ConsumerState<_BrowserSignIn> createState() => _BrowserSignInState();
+}
+
+class _BrowserSignInState extends ConsumerState<_BrowserSignIn> {
+  final _school = TextEditingController();
+  bool _withCode = false;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _school.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
     setState(() {
       _loading = true;
       _error = null;
@@ -70,12 +518,114 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref
           .read(authControllerProvider.notifier)
+          .signInWithMunaxa(school: _withCode ? _school.text.trim() : '');
+    } on MunaxaSignInException catch (e) {
+      setState(() => _error = e.code);
+    } on Object {
+      setState(() => _error = 'failed');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(stringsProvider);
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(s.t('auth.form.title'), style: theme.textTheme.titleLarge),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          s.t('auth.form.staffBody'),
+          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        if (_withCode) ...[
+          TextField(
+            controller: _school,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: s.t('auth.schoolCode'),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (_error != null) ...[_ErrorBox(outcomeText(s, _error!)), const SizedBox(height: 12)],
+        FilledButton(
+          onPressed: _loading ? null : _signIn,
+          style: _bigButton,
+          child: Text(s.t(_loading ? 'auth.form.waitingForBrowser' : 'auth.signInWithMunaxa')),
+        ),
+        if (!_withCode)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => setState(() => _withCode = true),
+              child: Text(s.t('auth.form.haveSchoolCode')),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Parents and students: the School password
+// -------------------------------------------------------------------------------------------------
+
+class _SchoolPasswordSignIn extends ConsumerStatefulWidget {
+  const _SchoolPasswordSignIn();
+
+  @override
+  ConsumerState<_SchoolPasswordSignIn> createState() => _SchoolPasswordSignInState();
+}
+
+class _SchoolPasswordSignInState extends ConsumerState<_SchoolPasswordSignIn> {
+  final _formKey = GlobalKey<FormState>();
+  final _school = TextEditingController();
+  final _identifier = TextEditingController();
+  final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
+  bool _withCode = false;
+  bool _hidden = true;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _school.dispose();
+    _identifier.dispose();
+    _password.dispose();
+    _passwordFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final school = _school.text.trim();
+      await ref
+          .read(authControllerProvider.notifier)
           .login(
             identifier: _identifier.text.trim(),
             password: _password.text,
-            tenantSlug: _school.text.trim().isEmpty ? null : _school.text.trim(),
+            tenantSlug: _withCode && school.isNotEmpty ? school : null,
           );
-    } catch (e) {
+      TextInput.finishAutofillContext();
+    } on Object {
+      _password.clear();
+      HapticFeedback.heavyImpact();
       setState(() => _error = ref.read(stringsProvider).t('auth.signInFailed'));
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -85,113 +635,205 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    return Scaffold(
-      body: SafeArea(
-        child: Stack(
+    final theme = Theme.of(context);
+    return Form(
+      key: _formKey,
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Align(
-              alignment: AlignmentDirectional.topEnd,
-              child: Padding(padding: EdgeInsets.all(8), child: LocaleToggleButton()),
+            Semantics(
+              header: true,
+              child: Text(s.t('auth.form.title'), style: theme.textTheme.titleLarge),
             ),
-            Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Center(child: MunaxaLogo(height: 96)),
-                        const SizedBox(height: 12),
-                        Center(
-                          child: Text(
-                            s.t('auth.brand'),
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        TextFormField(
-                          controller: _school,
-                          autocorrect: false,
-                          decoration: InputDecoration(
-                            labelText: s.t(_munaxa ? 'auth.schoolCode' : 'auth.schoolOptional'),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        if (_munaxa) ...[
-                          FilledButton(
-                            onPressed: _loading ? null : _signInWithMunaxa,
-                            child: Text(s.t('auth.signInWithMunaxa')),
-                          ),
-                          const SizedBox(height: 8),
-                          ExpansionTile(
-                            title: Text(s.t('auth.usePassword')),
-                            tilePadding: EdgeInsets.zero,
-                            children: [
-                              TextFormField(
-                                controller: _identifier,
-                                keyboardType: TextInputType.emailAddress,
-                                autocorrect: false,
-                                decoration: InputDecoration(labelText: s.t('auth.identifier')),
-                                validator: (v) => (v == null || v.trim().isEmpty)
-                                    ? s.t('auth.identifierRequired')
-                                    : null,
-                              ),
-                              const SizedBox(height: 12),
-                              TextFormField(
-                                controller: _password,
-                                obscureText: true,
-                                decoration: InputDecoration(labelText: s.t('auth.password')),
-                                validator: (v) =>
-                                    (v == null || v.isEmpty) ? s.t('auth.passwordRequired') : null,
-                              ),
-                              const SizedBox(height: 12),
-                              OutlinedButton(
-                                onPressed: _loading ? null : _submit,
-                                child: Text(_loading ? s.t('auth.signingIn') : s.t('auth.signIn')),
-                              ),
-                            ],
-                          ),
-                        ] else ...[
-                          TextFormField(
-                            controller: _identifier,
-                            keyboardType: TextInputType.emailAddress,
-                            autocorrect: false,
-                            decoration: InputDecoration(labelText: s.t('auth.identifier')),
-                            validator: (v) => (v == null || v.trim().isEmpty)
-                                ? s.t('auth.identifierRequired')
-                                : null,
-                          ),
-                          const SizedBox(height: 12),
-                          TextFormField(
-                            controller: _password,
-                            obscureText: true,
-                            decoration: InputDecoration(labelText: s.t('auth.password')),
-                            validator: (v) =>
-                                (v == null || v.isEmpty) ? s.t('auth.passwordRequired') : null,
-                          ),
-                        ],
-                        if (_error != null) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            _error!,
-                            style: TextStyle(color: Theme.of(context).colorScheme.error),
-                          ),
-                        ],
-                        if (!_munaxa) ...[
-                          const SizedBox(height: 24),
-                          FilledButton(
-                            onPressed: _loading ? null : _submit,
-                            child: Text(_loading ? s.t('auth.signingIn') : s.t('auth.signIn')),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+            const SizedBox(height: 16),
+            if (_withCode) ...[
+              TextFormField(
+                controller: _school,
+                autocorrect: false,
+                textDirection: TextDirection.ltr,
+                decoration: InputDecoration(
+                  labelText: s.t('auth.schoolCode'),
+                  prefixIcon: const Icon(Icons.school_outlined),
+                  border: const OutlineInputBorder(),
                 ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextFormField(
+              controller: _identifier,
+              enabled: !_loading,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              enableSuggestions: false,
+              textDirection: TextDirection.ltr,
+              autofillHints: const [AutofillHints.username, AutofillHints.email],
+              decoration: InputDecoration(
+                labelText: s.t('auth.identifier'),
+                prefixIcon: const Icon(Icons.person_outline),
+                border: const OutlineInputBorder(),
+              ),
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? s.t('auth.identifierRequired') : null,
+              onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _password,
+              focusNode: _passwordFocus,
+              enabled: !_loading,
+              obscureText: _hidden,
+              keyboardType: TextInputType.visiblePassword,
+              textInputAction: TextInputAction.done,
+              autocorrect: false,
+              enableSuggestions: false,
+              textDirection: TextDirection.ltr,
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(
+                labelText: s.t('auth.password'),
+                prefixIcon: const Icon(Icons.lock_outline),
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: s.t(_hidden ? 'auth.form.showPassword' : 'auth.form.hidePassword'),
+                  icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  onPressed: () => setState(() => _hidden = !_hidden),
+                ),
+              ),
+              validator: (v) => (v == null || v.isEmpty) ? s.t('auth.passwordRequired') : null,
+              onFieldSubmitted: (_) => _submit(),
+            ),
+            if (_error != null) ...[const SizedBox(height: 12), _ErrorBox(_error!)],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _loading ? null : _submit,
+              style: _bigButton,
+              child: _loading ? _Busy(label: s.t('auth.signingIn')) : Text(s.t('auth.signIn')),
+            ),
+            if (!_withCode)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () => setState(() => _withCode = true),
+                  child: Text(s.t('auth.form.haveSchoolCode')),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Pieces
+// -------------------------------------------------------------------------------------------------
+
+final ButtonStyle _bigButton = ButtonStyle(
+  minimumSize: WidgetStateProperty.all(const Size.fromHeight(52)),
+  shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+);
+
+class _StepHeader extends StatelessWidget {
+  const _StepHeader({required this.title, required this.backLabel, required this.onBack});
+
+  final String title;
+  final String backLabel;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(tooltip: backLabel, onPressed: onBack, icon: const BackButtonIcon()),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OrDivider extends StatelessWidget {
+  const _OrDivider({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        const Expanded(child: Divider()),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+        const Expanded(child: Divider()),
+      ],
+    );
+  }
+}
+
+class _Busy extends StatelessWidget {
+  const _Busy({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: DefaultTextStyle.of(context).style.color,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(label),
+      ],
+    );
+  }
+}
+
+class _ErrorBox extends StatelessWidget {
+  const _ErrorBox(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline, size: 18, color: scheme.onErrorContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
           ],
