@@ -37,6 +37,13 @@ import {
  * refuses one this client does not serve. A school listed in IDENTITY_SIGN_IN_CLIENTS keeps its own
  * client.
  *
+ * **No school code** (owner, 1 Dec 2026): with the deployment's client, a sign-in may name no
+ * school. Identity then signs the person in to their own organisation (one this client serves, with
+ * the organisation switcher if they are signed in to another) and the id token's `org` says which;
+ * School signs them in to the school whose `Tenant.identityOrganisation` that is, and refuses an
+ * organisation that is no active school's. A deployment with only one school's own client and no
+ * deployment client uses that school. Otherwise the school code is still asked for.
+ *
  * Pure: no I/O, so it is shared by the environment check, the service and the tests.
  */
 
@@ -51,6 +58,13 @@ export interface IdentityClient {
    */
   readonly namesOrganisation?: boolean;
 }
+
+/**
+ * A client's `organisation` when the sign-in names none and Identity signs the person in to their
+ * own organisation (the deployment's client with no school code, owner 1 Dec 2026). The id token's
+ * `org` then says which, and the caller finds the school by it (`Tenant.identityOrganisation`).
+ */
+export const ANY_ORGANISATION = '*';
 
 /** The deployment's own client (organisation `*` in Identity), when one is configured. */
 export interface DeploymentClient {
@@ -292,7 +306,12 @@ export interface IdentityClaims {
 }
 
 export type IdTokenCheck =
-  | { readonly ok: true; readonly claims: IdentityClaims }
+  | {
+      readonly ok: true;
+      readonly claims: IdentityClaims;
+      /** Only for a client whose organisation is {@link ANY_ORGANISATION}: the token's `org`. */
+      readonly organisation?: string;
+    }
   | { readonly ok: false; readonly reason: string };
 
 /** Clock skew allowed on exp, nbf and iat. */
@@ -368,7 +387,15 @@ export function verifyIdToken(
   if (typeof body.nonce !== 'string' || !sameValue(body.nonce, expected.nonce)) {
     return { ok: false, reason: 'NONCE' };
   }
-  if (body.org !== expected.client.organisation) return { ok: false, reason: 'ORGANISATION' };
+  const anyOrganisation = expected.client.organisation === ANY_ORGANISATION;
+  if (anyOrganisation) {
+    // Which organisation Identity signed the person in to: the caller must find it among its own.
+    if (typeof body.org !== 'string' || !ORGANISATION_KEY.test(body.org)) {
+      return { ok: false, reason: 'ORGANISATION' };
+    }
+  } else if (body.org !== expected.client.organisation) {
+    return { ok: false, reason: 'ORGANISATION' };
+  }
   if (typeof body.sub !== 'string' || body.sub === '') return { ok: false, reason: 'SUBJECT' };
   if (
     body.email_verified !== true ||
@@ -377,8 +404,6 @@ export function verifyIdToken(
   ) {
     return { ok: false, reason: 'EMAIL' };
   }
-  return {
-    ok: true,
-    claims: { subject: body.sub, email: body.email.toLowerCase(), mfa: body.acr === 'mfa' },
-  };
+  const claims = { subject: body.sub, email: body.email.toLowerCase(), mfa: body.acr === 'mfa' };
+  return anyOrganisation ? { ok: true, claims, organisation: body.org } : { ok: true, claims };
 }
