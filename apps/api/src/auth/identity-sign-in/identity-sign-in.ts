@@ -406,6 +406,6 @@ export function verifyIdToken(
   }
   const claims = { subject: body.sub, email: body.email.toLowerCase(), mfa: body.acr === 'mfa' };
   return anyOrganisation
-    ? { ok: true, claims, organisation: body.org as string }
+    ? { ok: true, claims, organisation: body.org }
     : { ok: true, claims };
 }
