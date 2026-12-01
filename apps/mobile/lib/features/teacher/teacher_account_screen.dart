@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/strings.dart';
 import '../auth/auth_controller.dart';
+import '../auth/staff_sign_in_controller.dart';
 import '../settings/app_lock_widgets.dart';
+import '../settings/two_step_screen.dart';
 import 'teacher_providers.dart';
 
 /// Teacher account tab: the teacher's name, roles, and sign-out.
@@ -41,6 +43,19 @@ class TeacherAccountTab extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         const Card(child: AppLockTile()),
+        if (ref.watch(identityFormProvider) != null) ...[
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.key_outlined),
+              title: Text(s.t('twoStep.title')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => const TwoStepScreen())),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         FilledButton.icon(
           onPressed: () => ref.read(authControllerProvider.notifier).logout(),

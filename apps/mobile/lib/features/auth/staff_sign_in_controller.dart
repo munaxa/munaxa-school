@@ -93,12 +93,16 @@ class StaffSignInController extends Notifier<StaffSignInState> {
   }
 
   /// Microsoft or Google, setting two-step up, or a password change: School's sign-in in the system
-  /// browser (no school code), ending in the same School session.
-  Future<void> continueInBrowser() async {
+  /// browser (no school code), ending in the same School session. With [email] (typed on the
+  /// sign-in screen) it is Microsoft or Google: the browser opens at that company's page, for the
+  /// password only (Identity ADR-0014).
+  Future<void> continueInBrowser({String? email, String? language}) async {
     if (state.busy) return;
     state = StaffSignInState(inBrowser: true, retryAfterSeconds: state.retryAfterSeconds);
     try {
-      await ref.read(authControllerProvider.notifier).signInWithMunaxa();
+      await ref
+          .read(authControllerProvider.notifier)
+          .signInWithMunaxa(loginHint: email, language: language);
       state = const StaffSignInState();
     } on MunaxaSignInException catch (e) {
       state = StaffSignInState(error: e.code);

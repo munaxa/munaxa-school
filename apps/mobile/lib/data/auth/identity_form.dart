@@ -66,6 +66,88 @@ class IdentityForm {
         if (recoveryCode != null) 'recovery_code': recoveryCode,
       });
 
+  // -----------------------------------------------------------------------------------------------
+  // Forgotten password, by an emailed code (Identity ADR-0014). No session.
+
+  /// Emails an 8-digit code. Identity answers the same whether or not the address has an account.
+  Future<AccountAnswer> requestPasswordReset(String identifier, {String? language}) => _account(
+    'password-reset',
+    body: {'identifier': identifier.trim(), if (language != null) 'lang': language},
+  );
+
+  /// The emailed code, exchanged for a one-time reset token.
+  Future<AccountAnswer> redeemResetCode(String identifier, String code) => _account(
+    'password-reset/code',
+    body: {'identifier': identifier.trim(), 'code': code.replaceAll(RegExp(r'\s'), '')},
+  );
+
+  /// The new password. Every session of the Munaxa account ends.
+  Future<AccountAnswer> setNewPassword({
+    required String organization,
+    required String resetToken,
+    required String password,
+  }) => _account(
+    'password-reset/new-password',
+    body: {'organization': organization, 'reset_token': resetToken, 'password': password},
+  );
+
+  // -----------------------------------------------------------------------------------------------
+  // Two-step settings (Identity ADR-0014), with the Identity access token of a sign-in made on the
+  // settings screen itself (School keeps only its own session).
+
+  Future<AccountAnswer> twoStepStatus(String accessToken) =>
+      _account('account/two-step', accessToken: accessToken);
+
+  Future<AccountAnswer> startTwoStep(String accessToken) =>
+      _account('account/two-step/setup', accessToken: accessToken, body: {});
+
+  Future<AccountAnswer> confirmTwoStep(String accessToken, String code) =>
+      _account('account/two-step/confirm', accessToken: accessToken, body: {'code': code});
+
+  Future<AccountAnswer> turnOffTwoStep(String accessToken) =>
+      _account('account/two-step/off', accessToken: accessToken, body: {});
+
+  Future<AccountAnswer> newRecoveryCodes(String accessToken) =>
+      _account('account/two-step/recovery-codes', accessToken: accessToken, body: {});
+
+  Future<AccountAnswer> _account(
+    String route, {
+    String? accessToken,
+    Map<String, String>? body,
+  }) async {
+    final Response<Object?> response;
+    final options = Options(
+      headers: {...headers, if (accessToken != null) 'authorization': 'Bearer $accessToken'},
+    );
+    try {
+      response = body == null
+          ? await _dio.get<Object?>(
+              '/api/auth/native/$route',
+              queryParameters: {'client_id': clientId},
+              options: options,
+            )
+          : await _dio.post<Object?>(
+              '/api/auth/native/$route',
+              data: {'client_id': clientId, ...body},
+              options: options,
+            );
+    } on Object {
+      return const AccountAnswer.unreachable();
+    }
+    final status = response.statusCode ?? 0;
+    final data = response.data;
+    final json = data is Map ? data.cast<String, Object?>() : const <String, Object?>{};
+    if (status == 200) return AccountAnswer(200, json);
+    if (status == 0 || status >= 500) return const AccountAnswer.unreachable();
+    final error = json['error'];
+    return AccountAnswer(
+      status,
+      json,
+      error: error is String ? error : (status == 429 ? 'slow_down' : 'failed'),
+      retryAfterSeconds: int.tryParse(response.headers.value('retry-after') ?? ''),
+    );
+  }
+
   /// Ends the Identity session of a sign-in School did not take. Best effort: nothing is kept on
   /// the phone either way, and School's exchange has usually ended it already.
   Future<void> revoke(IdentityTokens tokens) async {
@@ -123,6 +205,36 @@ class IdentityForm {
     final code = error is String ? error : (status == 429 ? 'slow_down' : 'failed');
     return FormAnswer.refused(code, retryAfterSeconds: retryAfter);
   }
+}
+
+/// What a password reset or two-step settings route answered.
+class AccountAnswer {
+  const AccountAnswer(this.status, this.body, {this.error, this.retryAfterSeconds});
+  const AccountAnswer.unreachable()
+    : status = 0,
+      body = const {},
+      error = 'offline',
+      retryAfterSeconds = null;
+
+  /// The HTTP status; 0 when Identity could not be reached (or answered 5xx).
+  final int status;
+  final Map<String, Object?> body;
+
+  /// Identity's error code (`invalid_code`, `confirm_required`, ...), or `offline`.
+  final String? error;
+  final int? retryAfterSeconds;
+
+  bool get ok => status == 200;
+
+  String? text(String key) => body[key] is String ? body[key]! as String : null;
+  bool flag(String key) => body[key] == true;
+  int? number(String key) => body[key] is num ? (body[key]! as num).toInt() : null;
+  List<String> texts(String key) => body[key] is List
+      ? [
+          for (final item in body[key]! as List)
+            if (item is String) item,
+        ]
+      : const [];
 }
 
 /// Identity's tokens for one sign-in, held in memory only until School exchanges them.

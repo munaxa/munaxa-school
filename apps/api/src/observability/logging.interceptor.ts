@@ -31,7 +31,7 @@ export class LoggingInterceptor implements NestInterceptor {
       const status = res.statusCode;
       const tenant = req.user?.tenantId ?? '-';
       const user = req.user?.userId ?? 'anon';
-      const line = `${req.method} ${req.originalUrl ?? req.url} ${status} ${durationMs}ms tenant=${tenant} user=${user}`;
+      const line = `${req.method} ${withoutLoginHint(req.originalUrl ?? req.url)} ${status} ${durationMs}ms tenant=${tenant} user=${user}`;
       if (status >= 500) this.logger.error(line);
       else if (status >= 400) this.logger.warn(line);
       else this.logger.log(line);
@@ -39,4 +39,9 @@ export class LoggingInterceptor implements NestInterceptor {
 
     return next.handle();
   }
+}
+
+/** The work email typed for Microsoft or Google sign-in (`login_hint`) never reaches the logs. */
+export function withoutLoginHint(url: string): string {
+  return url.replace(/([?&]login_hint=)[^&]*/gi, '$1[redacted]');
 }

@@ -164,7 +164,12 @@ export class IdentitySignInService {
   async start(
     school: string,
     app?: string,
-    options: { readonly mfa?: boolean; readonly appReturn?: number } = {},
+    options: {
+      readonly mfa?: boolean;
+      readonly appReturn?: number;
+      readonly loginHint?: string;
+      readonly language?: 'en' | 'ar';
+    } = {},
   ): Promise<{ url: string; pending: PendingSignIn } | null> {
     const client = school.trim() === '' ? this.withoutCode() : await this.resolve(school);
     if (client === undefined) return null;
@@ -208,6 +213,17 @@ export class IdentitySignInService {
       // Identity could not get a second factor from this person (it tries once, H-2).
       if (query.error === 'access_denied' && query.error_description === 'mfa_required') {
         return { ok: false, reason: 'MFA_UNAVAILABLE' };
+      }
+      // Company sign-in with the typed address (Identity ADR-0014): the company does not use
+      // Microsoft or Google with Munaxa, or the person came back still signed out.
+      if (
+        query.error === 'access_denied' &&
+        query.error_description === 'company_sign_in_not_offered'
+      ) {
+        return { ok: false, reason: 'COMPANY_NOT_OFFERED' };
+      }
+      if (query.error === 'access_denied' && query.error_description === 'company_sign_in_failed') {
+        return { ok: false, reason: 'COMPANY_FAILED' };
       }
       // Started without a school code and refused: the person belongs to no school Identity signs
       // in for this deployment. Say so, rather than "try again".

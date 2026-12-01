@@ -31,7 +31,14 @@ class MunaxaSignIn {
       base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
 
   /// The page the system browser opens. [school] may be empty.
-  Uri startAddress({String school = '', required String verifier}) {
+  /// With [loginHint] (the work email typed in the app) School asks Identity to go straight to that
+  /// company's Microsoft or Google page (Identity ADR-0014), so only the password is typed there.
+  Uri startAddress({
+    String school = '',
+    required String verifier,
+    String? loginHint,
+    String? language,
+  }) {
     final base = Uri.parse(apiBaseUrl.endsWith('/') ? apiBaseUrl : '$apiBaseUrl/');
     return base
         .resolve('auth/identity/start')
@@ -43,6 +50,8 @@ class MunaxaSignIn {
             'app': challengeFor(verifier),
             // Which app this is (teacher, driver…): School returns only to an address it lists.
             'return': returnAddress.toString(),
+            if (loginHint != null && loginHint.trim().isNotEmpty) 'login_hint': loginHint.trim(),
+            if (language != null) 'lang': language,
           },
         );
   }
@@ -72,8 +81,8 @@ class MunaxaReturn {
 
   final String? handoff;
 
-  /// `failed`, `unavailable`, `no-account`, `blocked`, `mfa-required` or `unverified-email`
-  /// (School's outcomes).
+  /// `failed`, `unavailable`, `no-account`, `blocked`, `mfa-required`, `unverified-email`,
+  /// `company-not-offered` or `company-failed` (School's outcomes).
   final String? error;
 }
 

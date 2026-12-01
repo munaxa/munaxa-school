@@ -2,6 +2,7 @@ import { createHash, createSign, generateKeyPairSync } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import {
   beginSignIn,
+  isLoginHint,
   decodePending,
   encodePending,
   parseIdentityClients,
@@ -108,6 +109,23 @@ describe('beginSignIn', () => {
     });
     expect(new Set([pending.state, pending.nonce, pending.verifier]).size).toBe(3);
     expect(pending.school).toBe('al-noor');
+  });
+
+  it('passes the work email a staff app typed, for company sign-in only (Identity ADR-0014)', () => {
+    const url = new URL(
+      beginSignIn(ISSUER, REDIRECT, CLIENT, { loginHint: 'rania@example.test', language: 'ar' })
+        .url,
+    );
+    expect(url.searchParams.get('login_hint')).toBe('rania@example.test');
+    expect(url.searchParams.get('sign_in')).toBe('company');
+    expect(url.searchParams.get('lang')).toBe('ar');
+    expect(new URL(beginSignIn(ISSUER, REDIRECT, CLIENT).url).searchParams.has('login_hint')).toBe(
+      false,
+    );
+    expect(isLoginHint('rania@example.test')).toBe(true);
+    for (const bad of ['', 'no-at', 'a b@example.test', 'x@y&sign_in=z', 'x@y#z', 42, undefined]) {
+      expect(isLoginHint(bad)).toBe(false);
+    }
   });
 
   it('asks for two-step verification when told to, and remembers that it did', () => {

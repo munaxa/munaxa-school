@@ -12,6 +12,7 @@ import 'package:munaxa_mobile/data/auth/token_storage.dart';
 import 'package:munaxa_mobile/features/auth/auth_controller.dart';
 import 'package:munaxa_mobile/features/auth/auth_providers.dart';
 import 'package:munaxa_mobile/features/auth/staff_sign_in_controller.dart';
+import 'package:munaxa_mobile/features/settings/two_step_screen.dart';
 
 const _identity = 'https://id.test.munaxa.com';
 const _password = 'Correct-Horse-Battery';
@@ -47,12 +48,16 @@ class _FakeIdentity extends Interceptor {
   bool organizations = false;
   int wrongCodes = 0;
 
+  /// Two-step settings and the forgotten password (Identity ADR-0014).
+  bool enrolled = false;
+  String? newPassword;
+
   Map<String, Object?> body(int index) => requests[index].data as Map<String, Object?>;
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     requests.add(options);
-    final data = options.data as Map<String, Object?>;
+    final data = (options.data as Map<String, Object?>?) ?? const <String, Object?>{};
     Response<Object?> answer(
       int status,
       Map<String, Object?> json, [
@@ -108,6 +113,60 @@ class _FakeIdentity extends Interceptor {
         return handler.resolve(answer(200, tokens));
       case '/api/auth/native/revoke':
         return handler.resolve(answer(200, {}));
+      case '/api/auth/native/password-reset':
+        return handler.resolve(answer(200, {'ok': true, 'expires_in': 1800}));
+      case '/api/auth/native/password-reset/code':
+        if (data['code'] != '12345678') {
+          return handler.resolve(answer(400, {'error': 'invalid_code'}));
+        }
+        return handler.resolve(
+          answer(200, {
+            'reset_token': 'reset-token',
+            'organization': 'munaxa-group',
+            'expires_in': 1800,
+          }),
+        );
+      case '/api/auth/native/password-reset/new-password':
+        if (data['reset_token'] != 'reset-token') {
+          return handler.resolve(answer(400, {'error': 'expired'}));
+        }
+        newPassword = data['password'] as String?;
+        return handler.resolve(answer(200, {'ok': true}));
+    }
+    if (options.path.startsWith('/api/auth/native/account/')) {
+      if (options.headers['authorization'] != 'Bearer identity.access.token') {
+        return handler.resolve(answer(401, {'error': 'invalid_token'}));
+      }
+      switch (options.path.replaceFirst('/api/auth/native/account/', '')) {
+        case 'two-step':
+          return handler.resolve(
+            answer(200, {
+              'available': true,
+              'enabled': enrolled,
+              'required': false,
+              'recovery_codes_left': enrolled ? 10 : null,
+              'confirmed': true,
+              'has_password': true,
+            }),
+          );
+        case 'two-step/setup':
+          return handler.resolve(
+            answer(200, {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Munaxa:t?secret=X'}),
+          );
+        case 'two-step/confirm':
+          if (data['code'] != '123456') {
+            return handler.resolve(answer(400, {'error': 'invalid_code'}));
+          }
+          enrolled = true;
+          return handler.resolve(
+            answer(200, {
+              'recovery_codes': ['aaaa-bbbb', 'cccc-dddd'],
+            }),
+          );
+        case 'two-step/off':
+          enrolled = false;
+          return handler.resolve(answer(200, {'ok': true}));
+      }
     }
     handler.resolve(answer(404, {}));
   }
@@ -373,6 +432,88 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+  });
+
+  testWidgets('Microsoft or Google asks for the email first (Identity ADR-0014)', (tester) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const MunaxaApp()),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('staff-company')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('staff-company')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Type your email first'), findsOneWidget);
+    expect(state().inBrowser, isFalse);
+  });
+
+  testWidgets('forgot password: email, emailed code, new password, all in the app', (tester) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const MunaxaApp()),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('staff-email')), 'teacher@school.example');
+    await tester.ensureVisible(find.text('Forgot your password?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forgot your password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset your password'), findsOneWidget);
+
+    await tester.tap(find.text('Email me a code'));
+    await tester.pumpAndSettle();
+    expect(identity.requests.last.path, '/api/auth/native/password-reset');
+    expect((identity.requests.last.data as Map)['identifier'], 'teacher@school.example');
+
+    await tester.enterText(find.byKey(const ValueKey('reset-code')), '00000000');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('code'), findsWidgets);
+    await tester.enterText(find.byKey(const ValueKey('reset-code')), '12345678');
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const ValueKey('reset-new')), 'A-new-password-1');
+    await tester.enterText(find.byKey(const ValueKey('reset-repeat')), 'A-new-password-1');
+    await tester.tap(find.text('Save password'));
+    await tester.pumpAndSettle();
+    expect(identity.newPassword, 'A-new-password-1');
+    expect(find.text('Your password is changed. Sign in with it now.'), findsOneWidget);
+  });
+
+  testWidgets('two-step: signs in to Munaxa on the screen, turns it on, then off', (tester) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: TwoStepScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('two-step-email')), 'teacher@school.example');
+    await tester.enterText(find.byKey(const ValueKey('two-step-password')), _password);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Off'), findsOneWidget);
+
+    await tester.tap(find.text('Turn on two-step verification'));
+    await tester.pumpAndSettle();
+    expect(find.text('JBSW Y3DP EHPK 3PXP'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('two-step-setup-code')), '123456');
+    await tester.tap(find.text('Verify'));
+    await tester.pumpAndSettle();
+    expect(identity.enrolled, isTrue);
+    expect(find.text('aaaa-bbbb'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('On'), findsOneWidget);
+
+    await tester.tap(find.text('Turn off two-step verification'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Turn off'));
+    await tester.pumpAndSettle();
+    expect(identity.enrolled, isFalse);
+
+    // Leaving the screen ends the Identity session it made.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(identity.requests.last.path, '/api/auth/native/revoke');
   });
 
   testWidgets('a wrong password is cleared and explained, in Arabic too', (tester) async {
