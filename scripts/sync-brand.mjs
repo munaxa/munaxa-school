@@ -6,7 +6,7 @@
  *   apps/api/src/branding/school-palette.generated.ts   HTML email and PDF colours (the API is a
  *                                                        CommonJS NestJS app and does not depend
  *                                                        on the React design-system package)
- *   apps/mobile/lib/core/theme/school_palette.g.dart     the Flutter apps' colour scheme
+ *   apps/mobile/lib/core/theme/school_palette.dart     the Flutter apps' colour scheme
  *   apps/mobile/assets/munaxa-*.png                      the Flutter apps' in-app logos
  *
  * The platform is the single source of truth (`@munaxa/platform/palettes/school.json` and
@@ -139,7 +139,7 @@ const ARTWORK = {
 
 const outputs = [
   ['apps/api/src/branding/school-palette.generated.ts', Buffer.from(apiTs)],
-  ['apps/mobile/lib/core/theme/school_palette.g.dart', Buffer.from(dart)],
+  ['apps/mobile/lib/core/theme/school_palette.dart', Buffer.from(dart)],
   ...Object.entries(ARTWORK).map(([to, from]) => [to, readFileSync(join(artwork, from))]),
 ];
 

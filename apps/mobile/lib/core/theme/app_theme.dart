@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'school_palette.g.dart';
+import 'school_palette.dart';
 
 /// The Munaxa School colour schemes.
 ///
 /// Every colour comes from the shared platform palette (`@munaxa/platform/palettes/school.json`),
-/// generated into `school_palette.g.dart` by `scripts/sync-brand.mjs`; none is written here.
+/// generated into `school_palette.dart` by `scripts/sync-brand.mjs`; none is written here.
 abstract class AppTheme {
   static ThemeData get dark {
     final scheme = ColorScheme.fromSeed(
