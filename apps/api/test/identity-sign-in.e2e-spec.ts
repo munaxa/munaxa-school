@@ -204,7 +204,13 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
   it('tells the sign-in page to offer Munaxa only', async () => {
     const res = await request(app.getHttpServer()).get('/api/v1/auth/identity/enabled');
     // One school on this deployment: Munaxa sign-in needs no school code.
-    expect(res.body).toEqual({ enabled: true, staffPasswords: 'disabled', schoolCode: 'optional' });
+    expect(res.body).toEqual({
+      enabled: true,
+      staffPasswords: 'disabled',
+      schoolCode: 'optional',
+      // The staff apps may sign in on their own screen (Identity ADR-0013).
+      appSignIn: true,
+    });
   });
 
   it('starts a sign-in with no school code for the only school here', async () => {
