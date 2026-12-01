@@ -421,7 +421,7 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
                         {canManage ? (
                           <Button
                             size="sm"
-                            variant={placingStop === stop.id ? undefined : 'outline'}
+                            variant={placingStop === stop.id ? 'secondary' : 'outline'}
                             onClick={() =>
                               setPlacingStop((cur) => (cur === stop.id ? null : stop.id))
                             }
@@ -484,7 +484,7 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
                     </span>
                     <Button
                       size="sm"
-                      variant={shownTrip === trip.id ? undefined : 'outline'}
+                      variant={shownTrip === trip.id ? 'secondary' : 'outline'}
                       disabled={trip.pointCount === 0}
                       onClick={() => void showPath(trip)}
                     >

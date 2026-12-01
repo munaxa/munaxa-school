@@ -265,13 +265,13 @@ export function LiveMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    map.getSource<GeoJSONSource>('stops')?.setData(stopFeatures(stops));
+    void map.getSource<GeoJSONSource>('stops')?.setData(stopFeatures(stops));
   }, [stops, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    map.getSource<GeoJSONSource>('path')?.setData(lineFeature(path ?? []));
+    void map.getSource<GeoJSONSource>('path')?.setData(lineFeature(path ?? []));
     if (path && path.length > 0) {
       void import('maplibre-gl').then((maplibregl) => fitTo(map, maplibregl.LngLatBounds, path));
     }
