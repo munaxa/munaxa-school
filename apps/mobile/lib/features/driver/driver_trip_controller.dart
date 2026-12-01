@@ -94,8 +94,9 @@ class DriverTripController extends Notifier<DriverTripState> {
 
   @override
   DriverTripState build() {
-    _api = ref.watch(busApiProvider);
-    _location = ref.watch(locationSourceProvider);
+    // read, not watch: a rebuild mid-trip would reset the state and stop sharing.
+    _api = ref.read(busApiProvider);
+    _location = ref.read(locationSourceProvider);
     ref.onDispose(_stopSharing);
     return const DriverTripState();
   }
@@ -134,13 +135,19 @@ class DriverTripController extends Notifier<DriverTripState> {
           notificationTitle: s.t('driver.notificationTitle'),
           notificationText: s.t('driver.notificationText'),
         )
-        .listen(_onPoint, onError: (_) {});
+        .listen(
+          _onPoint,
+          // Location switched off or taken away mid-trip: say so; the trip stays open and
+          // sharing resumes when positions come back.
+          onError: (_) => state = state.copyWith(notice: DriverNotice.locationOff),
+        );
     _timer = Timer.periodic(sendEvery, (_) => flush());
   }
 
   void _onPoint(TripPoint p) {
     if (_buffer.isNotEmpty && p.at.difference(_buffer.last.at) < minGap) return;
     _buffer.add(p);
+    if (state.notice == DriverNotice.locationOff) dismissNotice();
     if (_buffer.length > maxPending) _buffer.removeRange(0, _buffer.length - maxPending);
     state = state.copyWith(lastFixAt: p.at, pending: _buffer.length);
     // The first position goes at once, so families see the bus straight away.
@@ -162,6 +169,17 @@ class DriverTripController extends Notifier<DriverTripState> {
     } on TripEndedException {
       await _stopSharing();
       state = const DriverTripState(notice: DriverNotice.endedByServer);
+    } on DioException catch (e) {
+      // The server refused this batch as malformed (it never will be accepted): drop it so the
+      // rest can go. Anything else (no signal, server busy) keeps the positions for the next tick.
+      final status = e.response?.statusCode;
+      if (status == 400 || status == 422) {
+        final dropped = _buffer.length < BusApi.maxPointsPerUpload
+            ? _buffer.length
+            : BusApi.maxPointsPerUpload;
+        _buffer.removeRange(0, dropped);
+        state = state.copyWith(pending: _buffer.length);
+      }
     } catch (_) {
       // No signal: keep the positions and try again on the next tick.
     } finally {

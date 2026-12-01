@@ -111,6 +111,20 @@ void main() {
       expect(location.stopped, isTrue);
     });
 
+    test('drops a batch the server refuses as malformed, keeps sharing', () async {
+      final trip = container.read(driverTripProvider.notifier);
+      await trip.start('bus-7');
+      pointsStatus = 400;
+      location.emit(_p(0));
+      await _settle();
+      await trip.flush();
+      await _settle();
+      final state = container.read(driverTripProvider);
+      expect(state.onTrip, isTrue);
+      expect(state.pending, 0);
+      await trip.end();
+    });
+
     test('drops positions closer than 8 seconds apart', () async {
       final trip = container.read(driverTripProvider.notifier);
       await trip.start('bus-7');
