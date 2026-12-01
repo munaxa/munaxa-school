@@ -180,9 +180,9 @@ export function LiveMap({
           addLayers();
           if (!cancelled) setReady(true);
         });
-        map.on('error', (event: { error?: Error }) => {
+        map.on('error', (event) => {
           // A style that cannot load at all (blocked network, wrong address).
-          if (!map.isStyleLoaded() && !cancelled && event.error?.message) setFailed(true);
+          if (!map.isStyleLoaded() && !cancelled && event.error.message) setFailed(true);
         });
         map.on('click', (event) => {
           if (latest.current.placing) latest.current.onPick(event.lngLat.lat, event.lngLat.lng);
