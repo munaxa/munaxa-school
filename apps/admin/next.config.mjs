@@ -12,7 +12,7 @@ const apiOrigin = (() => {
 })();
 
 // The live bus map (fleet/live-map.tsx) loads its style, tiles, fonts and icons from the map
-// host by fetch, and runs the map library's worker from a blob: URL.
+// host by fetch, and runs the map library's worker from this site (public/maplibre/).
 const MAP_STYLE_DEFAULTS = [
   'https://tiles.openfreemap.org/styles/positron',
   'https://tiles.openfreemap.org/styles/dark',
@@ -44,7 +44,7 @@ const csp = [
   `connect-src 'self' ${apiOrigin} ${mapOrigins} https://*.ingest.sentry.io`
     .replace(/\s+/g, ' ')
     .trim(),
-  "worker-src 'self' blob:",
+  "worker-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

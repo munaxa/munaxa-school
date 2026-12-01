@@ -14,6 +14,9 @@ const STYLE_LIGHT =
 const STYLE_DARK =
   process.env.NEXT_PUBLIC_MAP_STYLE_DARK || 'https://tiles.openfreemap.org/styles/dark';
 
+/** MapLibre's worker, served by this site (same origin, so worker-src 'self' covers it). */
+const WORKER_URL = '/maplibre/maplibre-gl-worker.mjs';
+
 /** Amman, when there is nothing on the map yet. */
 const DEFAULT_CENTER: [number, number] = [35.91, 31.95];
 
@@ -39,6 +42,30 @@ export interface MapFocus {
   lng: number;
   /** Changes on every request, so asking for the same place twice still moves the map. */
   key: number;
+}
+
+/**
+ * A design-system colour as rgb(), for the map's own drawing (MapLibre paints with colour strings,
+ * not CSS classes): the colour of an element with `className`, read back through a 1 x 1 canvas
+ * so any CSS colour form (oklch included) comes out as rgb.
+ */
+function tokenColor(className: string, fallback: string): string {
+  try {
+    const probe = document.createElement('span');
+    probe.className = className;
+    probe.style.display = 'none';
+    document.body.appendChild(probe);
+    const css = getComputedStyle(probe).color;
+    probe.remove();
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx || !css) return fallback;
+    ctx.fillStyle = css;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return `rgb(${r ?? 0}, ${g ?? 0}, ${b ?? 0})`;
+  } catch {
+    return fallback;
+  }
 }
 
 const isDark = (): boolean =>
@@ -99,7 +126,9 @@ export function LiveMap({
     const markerMap = markers.current;
     void (async () => {
       try {
-        const maplibregl = (await import('maplibre-gl')).default;
+        const maplibregl = await import('maplibre-gl');
+        // MapLibre 6 runs a module worker; scripts/copy-map-worker.mjs puts it in public/.
+        maplibregl.setWorkerUrl(WORKER_URL);
         if (cancelled || !container.current) return;
         const map = new maplibregl.Map({
           container: container.current,
@@ -113,6 +142,8 @@ export function LiveMap({
 
         // Stops and a past path live in the style, so add them again after a style change.
         const addLayers = () => {
+          const primary = tokenColor('text-primary', 'rgb(6, 63, 71)');
+          const surface = tokenColor('text-background', 'rgb(255, 255, 255)');
           if (!map.getSource('stops')) {
             map.addSource('stops', { type: 'geojson', data: stopFeatures(latest.current.stops) });
             map.addLayer({
@@ -121,8 +152,8 @@ export function LiveMap({
               source: 'stops',
               paint: {
                 'circle-radius': 6,
-                'circle-color': '#ffffff',
-                'circle-stroke-color': '#063F47',
+                'circle-color': surface,
+                'circle-stroke-color': primary,
                 'circle-stroke-width': 3,
               },
             });
@@ -138,7 +169,7 @@ export function LiveMap({
                 type: 'line',
                 source: 'path',
                 layout: { 'line-cap': 'round', 'line-join': 'round' },
-                paint: { 'line-color': '#0E7C86', 'line-width': 4, 'line-opacity': 0.85 },
+                paint: { 'line-color': primary, 'line-width': 4, 'line-opacity': 0.7 },
               },
               'stops',
             );
@@ -149,7 +180,7 @@ export function LiveMap({
           addLayers();
           if (!cancelled) setReady(true);
         });
-        map.on('error', (event) => {
+        map.on('error', (event: { error?: Error }) => {
           // A style that cannot load at all (blocked network, wrong address).
           if (!map.isStyleLoaded() && !cancelled && event.error?.message) setFailed(true);
         });
@@ -186,7 +217,7 @@ export function LiveMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    void import('maplibre-gl').then(({ default: maplibregl }) => {
+    void import('maplibre-gl').then((maplibregl) => {
       const seen = new Set<string>();
       for (const bus of buses) {
         seen.add(bus.id);
@@ -209,8 +240,8 @@ export function LiveMap({
         el.setAttribute('aria-label', bus.label);
         el.className = [
           'rounded-full px-2.5 py-1 text-xs font-semibold shadow-md ring-2 transition-colors',
-          bus.fresh ? 'bg-[#063F47] text-white' : 'bg-amber-500 text-black',
-          bus.selected ? 'ring-[#F2B705] z-10' : 'ring-white dark:ring-neutral-900',
+          bus.fresh ? 'bg-primary text-primary-foreground' : 'bg-warning text-warning-foreground',
+          bus.selected ? 'z-10 ring-ring' : 'ring-background',
         ].join(' ');
       }
       for (const [id, marker] of markers.current) {
@@ -234,17 +265,15 @@ export function LiveMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    (map.getSource('stops') as GeoJSONSource | undefined)?.setData(stopFeatures(stops));
+    map.getSource<GeoJSONSource>('stops')?.setData(stopFeatures(stops));
   }, [stops, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    (map.getSource('path') as GeoJSONSource | undefined)?.setData(lineFeature(path ?? []));
+    map.getSource<GeoJSONSource>('path')?.setData(lineFeature(path ?? []));
     if (path && path.length > 0) {
-      void import('maplibre-gl').then(({ default: maplibregl }) =>
-        fitTo(map, maplibregl.LngLatBounds, path),
-      );
+      void import('maplibre-gl').then((maplibregl) => fitTo(map, maplibregl.LngLatBounds, path));
     }
   }, [path, ready]);
 

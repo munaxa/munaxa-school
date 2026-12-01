@@ -17,7 +17,7 @@ sensitive, so every rule below is enforced by the API, not by the screens.
 | A student sees only their own bus, under the same rules. | `StudentBusController` |
 | The office (`bus:read`) sees every bus live with its driver, and trip paths. `bus:manage` can end a trip a driver forgot. | `BusLiveController` |
 | Only `bus:manage` can place a stop on the map (`PATCH /bus/routes/stops/:id/location`, valid latitude and longitude only). | `BusController.setStopLocation` |
-| The office's Live buses page (School website, Transport) asks for positions every 10 seconds only while it is open and visible. Its map loads only the map host named at build time (the page's `connect-src`), and its worker from `blob:` (`worker-src`). | `apps/admin` `fleet/live.tsx`, `next.config.mjs` |
+| The office's Live buses page (School website, Transport) asks for positions every 10 seconds only while it is open and visible. Its map loads only the map host named at build time (the page's `connect-src`), and its worker only from the site itself (`worker-src 'self'`, copied from MapLibre 6.19.0, which fixes GHSA-jrc7-96c5-q579). | `apps/admin` `fleet/live.tsx`, `next.config.mjs` |
 | Stored points are deleted after 30 days (when the school next starts a trip). The live position is overwritten with each upload. | `startTrip` retention |
 | Each school sees only its own trips and points (row-level security on `BusTrip` and `BusTripPoint`). | migration |
 | The whole feature is off unless the school turns on `bus_tracking`. | `FeatureFlagGuard` |

@@ -71,5 +71,7 @@ school/apps/mobile/*.iml
 # Generated, never authored: committing a snapshot is how an application keeps serving last
 # quarter's logo after the approved one changed upstream.
 apps/*/public/branding/
+# MapLibre worker, copied from node_modules before dev/build (apps/admin/scripts/copy-map-worker.mjs)
+apps/admin/public/maplibre/
 munaxademo/public/branding/
 __pycache__/
