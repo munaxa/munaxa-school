@@ -296,7 +296,7 @@ export function decodePending(raw: string | undefined): PendingSignIn | null {
       verifier,
       school,
       ...(app === undefined ? {} : { app }),
-      ...(appReturn === undefined ? {} : { appReturn: appReturn as number }),
+      ...(appReturn === undefined ? {} : { appReturn }),
       ...(mfa === true ? { mfa: true as const } : {}),
     };
   } catch {
