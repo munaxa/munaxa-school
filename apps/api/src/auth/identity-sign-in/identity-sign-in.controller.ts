@@ -20,7 +20,7 @@ import { Public } from '../decorators/public.decorator';
 import { AuthService, IdentityMfaRequiredException } from '../services/auth.service';
 import { TokenService } from '../services/token.service';
 import { setAuthCookies } from '../cookies';
-import { decodePending, encodePending, isAppChallenge } from './identity-sign-in';
+import { decodePending, encodePending, isAppChallenge, isLoginHint } from './identity-sign-in';
 import { appReturn, openHandoff, sealHandoff } from './identity-app-handoff';
 import { BINDING_COOKIE, IDENTITY_COOKIE_TTL_MS, identityCookieOptions } from './identity-cookies';
 import { IdentitySignInService } from './identity-sign-in.service';
@@ -66,7 +66,9 @@ export class IdentitySignInController {
    * Without `school` (or empty) where `schoolCode` is optional, Identity signs the person in to
    * their own organisation and the school is the one it belongs to (identity-sign-in.ts).
    * A School mobile app adds `&app=<its PKCE challenge, S256>` (identity-app-handoff.ts), and an
-   * app other than the first configured one adds `&return=<its own return address>`.
+   * app other than the first configured one adds `&return=<its own return address>`. With
+   * `&login_hint=<the work email typed in the app>` the browser goes straight to that company's
+   * Microsoft or Google page (Identity ADR-0014); `&lang=ar` shows Identity's pages in Arabic.
    */
   @Public()
   @Get('start')
@@ -75,6 +77,8 @@ export class IdentitySignInController {
     @Query('school') school: unknown,
     @Query('app') app: unknown,
     @Query('return') returnTo: unknown,
+    @Query('login_hint') loginHint: unknown,
+    @Query('lang') language: unknown,
     @Res() res: Response,
   ): Promise<void> {
     const fromApp = app !== undefined;
@@ -95,6 +99,8 @@ export class IdentitySignInController {
       typeof school === 'string' || school === undefined
         ? await this.identity.start(school ?? '', fromApp ? app : undefined, {
             appReturn: appIndex,
+            ...(isLoginHint(loginHint) ? { loginHint } : {}),
+            ...(language === 'ar' || language === 'en' ? { language } : {}),
           })
         : null;
     if (started === null) {
@@ -228,7 +234,11 @@ export class IdentitySignInController {
             ? 'mfa-required'
             : completed.reason === 'NO_SCHOOL'
               ? 'no-school'
-              : 'failed',
+              : completed.reason === 'COMPANY_NOT_OFFERED'
+                ? 'company-not-offered'
+                : completed.reason === 'COMPANY_FAILED'
+                  ? 'company-failed'
+                  : 'failed',
       );
       return;
     }

@@ -148,10 +148,7 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'جدولك وواجباتك ودرجاتك.',
   },
   'auth.form.title': {'en': 'Sign in', 'ar': 'تسجيل الدخول'},
-  'auth.form.staffBody': {
-    'en': 'Use your Munaxa account.',
-    'ar': 'استخدم حسابك في Munaxa.',
-  },
+  'auth.form.staffBody': {'en': 'Use your Munaxa account.', 'ar': 'استخدم حسابك في Munaxa.'},
   'auth.form.email': {'en': 'Email', 'ar': 'البريد الإلكتروني'},
   'auth.form.showPassword': {'en': 'Show password', 'ar': 'إظهار كلمة المرور'},
   'auth.form.hidePassword': {'en': 'Hide password', 'ar': 'إخفاء كلمة المرور'},
@@ -235,10 +232,126 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'عليك اختيار كلمة مرور جديدة أولًا. قم بذلك في المتصفح مرة واحدة.',
   },
   'auth.form.error.mfa-required': {
-    'en':
-        'School administrators sign in with two-step verification. Set it up in the browser, once.',
-    'ar': 'يسجّل مسؤولو المدرسة الدخول بالتحقق بخطوتين. أعدّه في المتصفح مرة واحدة.',
+    'en': 'Munaxa staff sign in with two-step verification. Set it up in the browser, once.',
+    'ar': 'يسجّل فريق Munaxa الدخول بالتحقق بخطوتين. أعدّه في المتصفح مرة واحدة.',
   },
+  'auth.form.error.company-not-offered': {
+    'en':
+        'Your organisation does not use Microsoft or Google sign-in with Munaxa. Sign in with your password.',
+    'ar':
+        'لا تستخدم مؤسستك تسجيل الدخول عبر Microsoft أو Google مع Munaxa. سجّل الدخول بكلمة المرور.',
+  },
+  'auth.form.error.company-failed': {
+    'en': 'Microsoft or Google sign-in did not finish. Try again.',
+    'ar': 'لم يكتمل تسجيل الدخول عبر Microsoft أو Google. حاول مجددًا.',
+  },
+  'auth.form.emailFirst': {
+    'en': 'Type your email first, then choose Microsoft or Google.',
+    'ar': 'اكتب بريدك الإلكتروني أولًا، ثم اختر Microsoft أو Google.',
+  },
+  'auth.form.error.password_rejected': {
+    'en':
+        'That password is not allowed. Choose a longer one that is not common and not one you used before.',
+    'ar': 'كلمة المرور هذه غير مسموحة. اختر كلمة أطول، غير شائعة ولم تستخدمها من قبل.',
+  },
+  'auth.form.error.reset_not_offered': {
+    'en': 'Your organisation resets passwords for you. Ask your administrator.',
+    'ar': 'تتولى مؤسستك إعادة تعيين كلمات المرور. اسأل المسؤول.',
+  },
+  'auth.form.error.confirm_required': {
+    'en': 'Please sign in again to change this.',
+    'ar': 'يرجى تسجيل الدخول مجددًا لتغيير هذا.',
+  },
+  'auth.form.error.required_by_organization': {
+    'en': 'Your organisation requires two-step verification, so it cannot be turned off.',
+    'ar': 'تشترط مؤسستك التحقق بخطوتين، لذا لا يمكن إيقافه.',
+  },
+  'auth.form.error.temporarily_unavailable': {
+    'en': 'This is temporarily unavailable. Try again later.',
+    'ar': 'هذا غير متاح مؤقتًا. حاول لاحقًا.',
+  },
+
+  // Forgotten password, on the app's own screens (Identity ADR-0014)
+  'reset.title': {'en': 'Reset your password', 'ar': 'إعادة تعيين كلمة المرور'},
+  'reset.emailBody': {
+    'en': 'Type your email. We will email you an 8-digit code.',
+    'ar': 'اكتب بريدك الإلكتروني. سنرسل إليك رمزًا من 8 أرقام.',
+  },
+  'reset.sendCode': {'en': 'Email me a code', 'ar': 'أرسل لي رمزًا'},
+  'reset.codeBody': {
+    'en': 'If {email} has a Munaxa account, a code is on its way. Type it here.',
+    'ar': 'إذا كان للعنوان {email} حساب في Munaxa فالرمز في طريقه إليك. اكتبه هنا.',
+  },
+  'reset.code': {'en': '8-digit code', 'ar': 'رمز من 8 أرقام'},
+  'reset.sendAnother': {'en': 'Send a new code', 'ar': 'إرسال رمز جديد'},
+  'reset.newBody': {'en': 'Choose a new password.', 'ar': 'اختر كلمة مرور جديدة.'},
+  'reset.repeat': {'en': 'New password again', 'ar': 'كلمة المرور الجديدة مرة أخرى'},
+  'reset.differ': {
+    'en': 'The two passwords are not the same.',
+    'ar': 'كلمتا المرور غير متطابقتين.',
+  },
+  'reset.save': {'en': 'Save password', 'ar': 'حفظ كلمة المرور'},
+  'reset.done': {
+    'en': 'Your password is changed. Sign in with it now.',
+    'ar': 'تم تغيير كلمة المرور. سجّل الدخول بها الآن.',
+  },
+  'reset.backToSignIn': {'en': 'Back to sign in', 'ar': 'العودة إلى تسجيل الدخول'},
+
+  // Two-step settings, on the app's own screen (Identity ADR-0014)
+  'twoStep.title': {'en': 'Two-step verification', 'ar': 'التحقق بخطوتين'},
+  'twoStep.signInBody': {
+    'en': 'Type your Munaxa password to see or change two-step verification.',
+    'ar': 'اكتب كلمة مرور Munaxa لعرض التحقق بخطوتين أو تغييره.',
+  },
+  'twoStep.on': {'en': 'On', 'ar': 'مفعّل'},
+  'twoStep.off': {'en': 'Off', 'ar': 'غير مفعّل'},
+  'twoStep.intro': {
+    'en':
+        'Two-step verification asks for a code from an authenticator app after your password. It is your choice, and it keeps your account safe even if someone learns your password.',
+    'ar':
+        'يطلب التحقق بخطوتين رمزًا من تطبيق المصادقة بعد كلمة المرور. القرار لك، وهو يحمي حسابك حتى لو عرف أحد كلمة مرورك.',
+  },
+  'twoStep.codesLeft': {
+    'en': 'You have {n} of 10 recovery codes left.',
+    'ar': 'بقي لديك {n} من 10 رموز استرداد.',
+  },
+  'twoStep.turnOn': {'en': 'Turn on two-step verification', 'ar': 'تفعيل التحقق بخطوتين'},
+  'twoStep.turnOff': {'en': 'Turn off two-step verification', 'ar': 'إيقاف التحقق بخطوتين'},
+  'twoStep.turnOffQuestion': {
+    'en': 'Turn off two-step verification? Your password alone will open your account.',
+    'ar': 'هل تريد إيقاف التحقق بخطوتين؟ ستكفي كلمة المرور وحدها لفتح حسابك.',
+  },
+  'twoStep.turnOffConfirm': {'en': 'Turn off', 'ar': 'إيقاف'},
+  'twoStep.newCodes': {'en': 'Get new recovery codes', 'ar': 'الحصول على رموز استرداد جديدة'},
+  'twoStep.setupBody': {
+    'en':
+        'Add Munaxa to your authenticator app (Microsoft Authenticator, Google Authenticator or similar): open it there, or type this key. Then type the 6-digit code it shows.',
+    'ar':
+        'أضف Munaxa إلى تطبيق المصادقة (Microsoft Authenticator أو Google Authenticator أو غيرهما): افتحه هناك، أو اكتب هذا المفتاح. ثم اكتب الرمز المكوّن من 6 أرقام الذي يظهره.',
+  },
+  'twoStep.openApp': {'en': 'Open in my authenticator app', 'ar': 'فتح في تطبيق المصادقة'},
+  'twoStep.copyKey': {'en': 'Copy key', 'ar': 'نسخ المفتاح'},
+  'twoStep.codesTitle': {'en': 'Your recovery codes', 'ar': 'رموز الاسترداد'},
+  'twoStep.codesBody': {
+    'en':
+        'Keep these somewhere safe. Each one works once, if you lose your phone. They are shown only now.',
+    'ar': 'احفظها في مكان آمن. يعمل كل رمز مرة واحدة إذا فقدت هاتفك. لن تظهر إلا الآن.',
+  },
+  'twoStep.copyCodes': {'en': 'Copy codes', 'ar': 'نسخ الرموز'},
+  'twoStep.copied': {'en': 'Copied.', 'ar': 'تم النسخ.'},
+  'twoStep.done': {'en': 'Done', 'ar': 'تم'},
+  'twoStep.nowOn': {'en': 'Two-step verification is on.', 'ar': 'تم تفعيل التحقق بخطوتين.'},
+  'twoStep.nowOff': {'en': 'Two-step verification is off.', 'ar': 'تم إيقاف التحقق بخطوتين.'},
+  'twoStep.required': {
+    'en': 'Your organisation requires two-step verification, so it cannot be turned off.',
+    'ar': 'تشترط مؤسستك التحقق بخطوتين، لذا لا يمكن إيقافه.',
+  },
+  'twoStep.companyAccount': {
+    'en':
+        'You sign in with Microsoft or Google, so two-step verification is set by your organisation there.',
+    'ar': 'أنت تسجّل الدخول عبر Microsoft أو Google، لذا تضبط مؤسستك التحقق بخطوتين هناك.',
+  },
+  'common.continue': {'en': 'Continue', 'ar': 'متابعة'},
   'auth.form.error.unavailable': {
     'en': 'Signing in here is not available right now. Try again later.',
     'ar': 'تسجيل الدخول هنا غير متاح حاليًا. حاول لاحقًا.',

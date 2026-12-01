@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/flavor.dart';
 import '../../core/theme/school_palette.dart';
@@ -9,6 +8,7 @@ import '../../data/auth/munaxa_sign_in.dart';
 import '../../l10n/strings.dart';
 import '../settings/locale_controller.dart';
 import 'auth_controller.dart';
+import 'forgot_password_screen.dart';
 import 'staff_sign_in_controller.dart';
 
 /// The first screen: the Munaxa School logo on the School colour, and the sign-in form on a card.
@@ -191,16 +191,25 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
     }
   }
 
-  Future<void> _forgot() async {
-    final identity = AppConfig.instance.identityUrl;
-    if (identity == null) return;
-    final lang = ref.read(localeProvider).languageCode;
-    await launchUrl(
-      Uri.parse(
-        '$identity/api/auth/password/forgot',
-      ).replace(queryParameters: {'lang': lang, 'product': 'school'}),
-      mode: LaunchMode.externalApplication,
-    );
+  /// "Forgot your password?" on the app's own screens (Identity ADR-0014), never the browser.
+  Future<void> _forgot() => Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => ForgotPasswordScreen(email: _email.text.trim())));
+
+  /// Microsoft or Google: the email typed here goes with it, so the browser opens at the
+  /// organisation's own page and only the password is typed there (Identity ADR-0014).
+  Future<void> _company() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _local = ref.read(stringsProvider).t('auth.form.emailFirst'));
+      return;
+    }
+    setState(() => _local = null);
+    FocusScope.of(context).unfocus();
+    _password.clear();
+    await ref
+        .read(staffSignInProvider.notifier)
+        .continueInBrowser(email: email, language: ref.read(localeProvider).languageCode);
   }
 
   @override
@@ -296,7 +305,7 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
           const SizedBox(height: 12),
           OutlinedButton.icon(
             key: const ValueKey('staff-company'),
-            onPressed: state.busy ? null : controller.continueInBrowser,
+            onPressed: state.busy ? null : _company,
             style: _bigButton,
             icon: const Icon(Icons.open_in_new, size: 18),
             label: Text(s.t(state.inBrowser ? 'auth.form.waitingForBrowser' : 'auth.form.company')),

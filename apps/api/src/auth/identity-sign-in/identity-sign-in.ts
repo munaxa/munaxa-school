@@ -219,7 +219,15 @@ export function beginSignIn(
   issuer: string,
   redirectUri: string,
   client: IdentityClient,
-  options: { readonly mfa?: boolean } = {},
+  options: {
+    readonly mfa?: boolean;
+    /**
+     * The work email a staff app's person typed before choosing Microsoft or Google (Identity
+     * ADR-0014): Identity sends the browser straight to that company's page.
+     */
+    readonly loginHint?: string;
+    readonly language?: 'en' | 'ar';
+  } = {},
 ): { url: string; pending: PendingSignIn } {
   const pending: PendingSignIn = {
     state: token(),
@@ -240,12 +248,20 @@ export function beginSignIn(
     code_challenge_method: 'S256',
     // Identity then sets up or asks for the second factor before it answers (munaxa-identity#41).
     ...(options.mfa === true ? { acr_values: 'mfa' } : {}),
+    ...(options.loginHint === undefined
+      ? {}
+      : { login_hint: options.loginHint, sign_in: 'company' }),
+    ...(options.language === undefined ? {} : { lang: options.language }),
   }).toString();
   // The deployment's client serves many schools: name this school's organisation (Identity refuses
   // one this client does not serve).
   if (client.namesOrganisation === true) url.searchParams.set('organization', client.organisation);
   return { url: url.toString(), pending };
 }
+
+/** A work email as a staff app sends it for company sign-in; anything else is not passed on. */
+export const isLoginHint = (value: unknown): value is string =>
+  typeof value === 'string' && /^[^\s@<>"&#]{1,200}@[^\s@<>"&#]{1,200}$/.test(value);
 
 export const tokenEndpoint = (issuer: string): string =>
   `${issuer.replace(/\/+$/, '')}/api/auth/oidc/token`;

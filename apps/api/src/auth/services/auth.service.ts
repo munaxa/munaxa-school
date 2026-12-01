@@ -27,25 +27,15 @@ import type {
 } from '../dto/auth.dto';
 
 /**
- * Roles that can administer the school (or, with every platform role, the platform). Signing in
- * as one of them through Identity needs Identity's two-step verification (`acr: "mfa"`), both the
- * first time (when the account is linked by its checked address) and every time after.
+ * Munaxa's own staff (every platform role) need Identity's two-step verification (`acr: "mfa"`)
+ * to sign in through Identity, both the first time (when the account is linked by its checked
+ * address) and every time after. For the school's own people, administrators included, two-step
+ * is their choice (Identity ADR-0014, owner decision of 1 Dec 2026): Identity asks for it at every
+ * sign-in once they turn it on, and School does not ask for it on top.
  */
-const PRIVILEGED_SCHOOL_ROLES = new Set<string>([
-  'SchoolAdmin',
-  'Principal',
-  'VicePrincipal',
-  'FinanceOfficer',
-  'Accountant',
-  'HR',
-]);
+const needsSecondFactor = (roles: readonly string[]): boolean => roles.some(isPlatformRole);
 
-/** Roles that keep signing in with a School password (the parent and student apps). */
-
-const isPrivileged = (roles: readonly string[]): boolean =>
-  roles.some((r) => isPlatformRole(r) || PRIVILEGED_SCHOOL_ROLES.has(r));
-
-/** A privileged School user signed in through Identity without two-step verification. */
+/** A Munaxa staff account signed in through Identity without two-step verification. */
 export class IdentityMfaRequiredException extends UnauthorizedException {
   constructor() {
     super('Turn on two-step verification in your Munaxa account to sign in to School');
@@ -293,11 +283,10 @@ export class AuthService {
           await this.audit(tx, tenant.id, match.id, 'auth.identity.subject_mismatch', {}, meta);
           return { kind: 'invalid' as const };
         }
-        // The address is one Identity checked (email_verified, required by verifyIdToken). An
-        // account that can administer the school or the platform also needs two-step
-        // verification before it is linked, below.
+        // The address is one Identity checked (email_verified, required by verifyIdToken). A
+        // Munaxa staff account also needs two-step verification before it is linked, below.
         const { roles } = await this.rbac.loadUserAuthz(tx, match.id);
-        if (isPrivileged(roles) && !identity.mfa) {
+        if (needsSecondFactor(roles) && !identity.mfa) {
           await this.audit(tx, tenant.id, match.id, 'auth.identity.mfa_required', {}, meta);
           return { kind: 'mfa_required' as const };
         }
@@ -344,7 +333,7 @@ export class AuthService {
       }
       const principal = await this.buildPrincipal(tx, user);
       // Every sign-in, not only the first: roles change after linking (review R-2).
-      if (isPrivileged(principal.roles) && !identity.mfa) {
+      if (needsSecondFactor(principal.roles) && !identity.mfa) {
         await this.audit(tx, user.tenantId, user.id, 'auth.identity.mfa_required', {}, meta);
         return { kind: 'mfa_required' as const };
       }

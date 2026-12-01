@@ -79,7 +79,7 @@ class AuthController extends Notifier<AuthStatus> {
   /// two-step up, or the staff apps of a build with no sign-in screen of their own. [school] may be
   /// empty where School needs no school code. Throws [MunaxaSignInException] with School's outcome
   /// when it does not end in a session.
-  Future<void> signInWithMunaxa({String school = ''}) async {
+  Future<void> signInWithMunaxa({String school = '', String? loginHint, String? language}) async {
     final returnTo = AppConfig.instance.munaxaSignInReturn;
     if (returnTo == null) throw const MunaxaSignInException('unavailable');
     final signIn = MunaxaSignIn(
@@ -90,7 +90,12 @@ class AuthController extends Notifier<AuthStatus> {
     final String returned;
     try {
       returned = await ref.read(browserSignInProvider)(
-        signIn.startAddress(school: school, verifier: verifier),
+        signIn.startAddress(
+          school: school,
+          verifier: verifier,
+          loginHint: loginHint,
+          language: language,
+        ),
         signIn.returnAddress,
       );
     } catch (_) {
