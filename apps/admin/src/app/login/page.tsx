@@ -38,6 +38,7 @@ const IDENTITY_OUTCOMES: Record<string, string> = {
   unavailable: 'auth.identityUnavailable',
   failed: 'auth.identityFailed',
   'no-account': 'auth.identityNoAccount',
+  'no-school': 'auth.identityNoSchool',
   blocked: 'auth.identityBlocked',
   'mfa-required': 'auth.identityMfaRequired',
   'unverified-email': 'auth.identityUnverifiedEmail',

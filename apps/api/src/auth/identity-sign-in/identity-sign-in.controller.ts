@@ -145,7 +145,7 @@ export class IdentitySignInController {
           : completed.reason === 'MFA_UNAVAILABLE'
             ? 'mfa-required'
             : completed.reason === 'NO_SCHOOL'
-              ? 'no-account'
+              ? 'no-school'
               : 'failed',
       );
       return;

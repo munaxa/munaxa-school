@@ -139,6 +139,7 @@
     "identityUnavailable": "Your school does not use Munaxa sign-in. Sign in with your password.",
     "identityFailed": "Munaxa sign-in did not complete. Please try again.",
     "identityNoAccount": "There is no School account for this person. Ask your school administrator.",
+    "identityNoSchool": "We could not find your school from your Munaxa account. If your school gave you a school code, choose \"Have a school code?\", or ask your school administrator.",
     "identityBlocked": "This account cannot sign in. Ask your school administrator.",
     "identityMfaRequired": "Two-step verification could not be completed for your Munaxa account. Sign in again with the code from your authenticator app, or ask your school administrator for help.",
     "identityUnverifiedEmail": "Your Munaxa email address is not confirmed yet. Open the invitation email from Munaxa to set your password, or ask your school administrator to send it again.",
