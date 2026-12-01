@@ -99,6 +99,9 @@ export class IdentitySignInService {
     this.appRedirectUris = this.enabled ? appRedirectUris(appRedirect) : [];
     this.appHandoffKey =
       this.appRedirectUris.length > 0 && sealingSecret ? handoffKey(sealingSecret) : null;
+    if (this.appRedirectUris.length > 0 && config.get('IDENTITY_APP_TEST_SCHEMES') === 'allowed') {
+      this.logger.warn('IDENTITY_APP_TEST_SCHEMES=allowed: app scheme returns on (Testing only)');
+    }
     // The environment was validated at boot (config/env.validation.ts); parsing again is cheap.
     const parsed = this.enabled
       ? parseIdentityClients(

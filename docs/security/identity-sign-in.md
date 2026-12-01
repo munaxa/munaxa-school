@@ -109,6 +109,7 @@ Munaxa on a development build only.
 | `IDENTITY_SIGN_IN_CLIENT_SECRETS` | `client-id=<secret>`, `,` between. A secret: from the secret store only |
 | `IDENTITY_PUBLIC_KEYS` | Identity's public signing keys, the same JSON Work reads |
 | `IDENTITY_APP_REDIRECT_URI` | Optional: where the staff apps' sign-ins return (teacher, driver; comma-separated, above). Needs `JWT_REFRESH_SECRET` |
+| `IDENTITY_APP_TEST_SCHEMES` | Testing only: `allowed` accepts app schemes (`com.munaxa.driver://signed-in`) although `NODE_ENV=production`, for test builds signed with a throwaway key. Any app could claim the scheme (PKCE keeps a caught hand-off useless, but a look-alike app could run its own sign-in), so never where real people sign in. Logged at start-up |
 | `STAFF_PASSWORD_SIGN_IN` | `disabled`, `emergency` or `enabled`; unset: `disabled` in production, `enabled` elsewhere |
 
 The API refuses to start when the switch is on and any of these is missing or malformed, when a

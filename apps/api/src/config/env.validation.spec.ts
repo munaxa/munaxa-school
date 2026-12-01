@@ -204,6 +204,26 @@ describe('validateEnv', () => {
       ).toThrow(/JWT_REFRESH_SECRET: required with IDENTITY_APP_REDIRECT_URI/);
     });
 
+    it('takes app schemes in production only when Testing allows them', () => {
+      const prod = {
+        ...enabled,
+        NODE_ENV: 'production',
+        JWT_ACCESS_SECRET: 'access-secret-at-least-16',
+        JWT_REFRESH_SECRET: 'r'.repeat(32),
+        LICENSING_MODE: 'CONTROL_PLANE',
+        CONTROL_PLANE_URL: 'https://control.munaxa.test',
+        CONTROL_PLANE_TOKEN: 'mxc_test-service-credential',
+        IDENTITY_APP_REDIRECT_URI: 'com.munaxa.driver://signed-in',
+      };
+      expect(() => validateEnv(prod)).toThrow(/IDENTITY_APP_REDIRECT_URI/);
+      expect(
+        validateEnv({ ...prod, IDENTITY_APP_TEST_SCHEMES: 'allowed' }).IDENTITY_APP_REDIRECT_URI,
+      ).toBe('com.munaxa.driver://signed-in');
+      expect(() => validateEnv({ ...prod, IDENTITY_APP_TEST_SCHEMES: 'yes' })).toThrow(
+        /IDENTITY_APP_TEST_SCHEMES/,
+      );
+    });
+
     it('takes several app addresses (teacher and driver apps) but no duplicates or too many', () => {
       const app = { ...enabled, JWT_REFRESH_SECRET: 'r'.repeat(32) };
       const both = 'com.munaxa.teacher://signed-in, com.munaxa.driver://signed-in';

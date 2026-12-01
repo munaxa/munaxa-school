@@ -93,9 +93,17 @@ export const envSchema = z
      * Where a School mobile app's "Sign in with Munaxa" returns: the app's verified link (https,
      * Android App Links / iOS universal links) or, outside production, its own scheme such as
      * `com.munaxa.teacher://signed-in`. Unset: the apps cannot sign in with Munaxa.
+     * One or more addresses (teacher app, driver app…), separated by commas or spaces; an app
+     * names its own with `return` (identity-sign-in.controller.ts).
      */
-    // One or more app return addresses (teacher app, driver app…), separated by commas or spaces.
     IDENTITY_APP_REDIRECT_URI: z.string().min(1).optional(),
+    /**
+     * Testing only: `allowed` lets IDENTITY_APP_REDIRECT_URI use app schemes although NODE_ENV is
+     * production, so test builds signed with a throwaway key can sign in before the store keys and
+     * verified links exist. Any app on a phone could claim such a scheme; PKCE keeps a caught
+     * hand-off useless, but never set this where real people sign in.
+     */
+    IDENTITY_APP_TEST_SCHEMES: z.enum(['allowed']).optional(),
     IDENTITY_SIGN_IN_CLIENTS: z.string().optional(),
     /**
      * The deployment's own Identity client (organisation `*` there), whose secret is in
@@ -269,7 +277,9 @@ export const envSchema = z
           return (
             app.hash === '' &&
             app.search === '' &&
-            (https || (custom && env.NODE_ENV !== 'production'))
+            (https ||
+              (custom &&
+                (env.NODE_ENV !== 'production' || env.IDENTITY_APP_TEST_SCHEMES === 'allowed')))
           );
         };
         if (
@@ -282,7 +292,7 @@ export const envSchema = z
             code: z.ZodIssueCode.custom,
             path: ['IDENTITY_APP_REDIRECT_URI'],
             message:
-              env.NODE_ENV === 'production'
+              env.NODE_ENV === 'production' && env.IDENTITY_APP_TEST_SCHEMES !== 'allowed'
                 ? 'must be an https link the app has verified, without query or fragment'
                 : 'https, or a reverse-domain app scheme (com.example.app://…), without query or fragment',
           });
