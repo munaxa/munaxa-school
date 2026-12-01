@@ -609,6 +609,7 @@ enum RoleKey {
   StoreKeeper
   FleetAdmin
   BusSupervisor
+  BusDriver
   Parent
   Student
 }
@@ -732,6 +733,8 @@ model Tenant {
   dunningEvents            DunningEvent[]
   presenceEvents           StudentPresenceEvent[]
   busAttendanceEvents      BusAttendanceEvent[]
+  busTrips                 BusTrip[]
+  busTripPoints            BusTripPoint[]
   attendanceSourceConfig   AttendanceSourceConfig?
   studentCards             StudentCard[]
   studentVaccines          StudentVaccine[]
@@ -1267,6 +1270,7 @@ model Employee {
   bankAccounts          EmployeeBankAccount[]
   driverProfile         DriverProfile?
   busesDriven           Bus[]                         @relation("BusDriver")
+  busTripsDriven        BusTrip[]                     @relation("BusTripDriver")
   leaveBalances         StaffLeaveBalance[]
   leaveRequests         StaffLeaveRequest[]
   attendance            StaffAttendance[]
@@ -3718,6 +3722,7 @@ model Bus {
   route            BusRoute?            @relation(fields: [routeId], references: [id], onDelete: SetNull)
   driver           Employee?            @relation("BusDriver", fields: [driverId], references: [id], onDelete: SetNull)
   attendanceEvents BusAttendanceEvent[]
+  trips            BusTrip[]
 
   @@unique([tenantId, plateNumber])
   @@index([tenantId])
@@ -3764,6 +3769,66 @@ model StudentBusAssignment {
   @@index([routeId])
   @@index([stopId])
   @@index([studentId])
+}
+
+// --- Live bus trips (the Munaxa Driver app) ----------------------------------
+// A trip is the only time a bus's location is shared: the assigned driver starts it, the phone
+// sends positions until it ends (driver, office, or automatically after 3 hours). Parents read the
+// live position of their own child's bus during a trip only. Points are deleted after 30 days.
+// Rules: docs/security/bus-tracking.md.
+
+enum BusTripEndReason {
+  DRIVER
+  OFFICE
+  TIMEOUT
+}
+
+model BusTrip {
+  id          String            @id @default(uuid()) @db.Uuid
+  tenantId    String            @db.Uuid
+  busId       String            @db.Uuid
+  driverId    String            @db.Uuid // the Employee who started the trip
+  routeId     String?           @db.Uuid // the bus's route when the trip started
+  tripRound   Int? // 1 (1st) or 2 (2nd) trip of the route
+  startedAt   DateTime          @default(now()) @db.Timestamptz(6)
+  endedAt     DateTime?         @db.Timestamptz(6)
+  endReason   BusTripEndReason?
+  lastLat     Float?
+  lastLng     Float?
+  lastHeading Float?
+  lastAt      DateTime?         @db.Timestamptz(6)
+  pointCount  Int               @default(0)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(6)
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bus    Bus            @relation(fields: [busId], references: [id], onDelete: Cascade)
+  driver Employee       @relation("BusTripDriver", fields: [driverId], references: [id], onDelete: Cascade)
+  points BusTripPoint[]
+
+  @@index([tenantId])
+  @@index([tenantId, startedAt])
+  @@index([busId, endedAt])
+  @@index([driverId])
+}
+
+model BusTripPoint {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  tripId     String   @db.Uuid
+  lat        Float
+  lng        Float
+  accuracy   Float? // metres
+  speed      Float? // metres per second
+  heading    Float? // degrees from north
+  recordedAt DateTime @db.Timestamptz(6) // when the phone took the position
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  trip   BusTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, recordedAt])
+  @@index([tripId, recordedAt])
 }
 
 // --- Library management ------------------------------------------------------

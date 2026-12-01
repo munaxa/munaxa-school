@@ -1,0 +1,25 @@
+# Live bus tracking: who sees a bus's location
+
+The Munaxa Driver app turns the driver's own phone into the bus tracker. A child's bus location is
+sensitive, so every rule below is enforced by the API, not by the screens.
+
+## Rules
+
+| Rule | Where it is enforced |
+| --- | --- |
+| A position is stored only during an open trip. Before Start and after End the API refuses it (409) and the phone stops sharing. | `BusTripRepository.addPoints` |
+| Only the driver assigned to the bus (`Bus.driverId` = the caller's `Employee`) can start a trip, send its positions, or end it. A driver taken off the bus mid-trip gets 409 on the next upload and the trip ends (`OFFICE`). | `startTrip`, `addPoints`, `endTrip` |
+| The driver app needs the `bus:drive` permission (the `BusDriver` role: self-service + `bus:drive` only). | `DriverController` |
+| One open trip per bus (partial unique index `BusTrip_one_open_per_bus`, plus a per-bus advisory lock). | migration `20261201140000_bus_trips` |
+| A trip nobody ends stops by itself after 3 hours (`TIMEOUT`). Expired trips are closed before any read, and their late points are refused. | `bus-trip.logic.ts` `MAX_TRIP_MS`, `closeExpired` |
+| Implausible points are dropped: outside the trip's time window, clock more than 60 s ahead, accuracy worse than 200 m, (0, 0), closer than 3 s to the previous point, or faster than 150 km/h from it. At most 120 points per upload. | `filterPoints`, `TripPointsDto` |
+| A parent sees a position only for their own child (`ParentStudent`), only for a bus on the child's route, and only during a trip of the round the child rides (1st, 2nd or both). The response carries no bus id, driver name or driver phone. | `BusTripService.parentView` / `familyView` |
+| A student sees only their own bus, under the same rules. | `StudentBusController` |
+| The office (`bus:read`) sees every bus live with its driver, and trip paths. `bus:manage` can end a trip a driver forgot. | `BusLiveController` |
+| Stored points are deleted after 30 days (when the school next starts a trip). The live position is overwritten with each upload. | `startTrip` retention |
+| Each school sees only its own trips and points (row-level security on `BusTrip` and `BusTripPoint`). | migration |
+| The whole feature is off unless the school turns on `bus_tracking`. | `FeatureFlagGuard` |
+| Trip start and end are written to the audit log. | `writeAudit` |
+
+Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) and
+`apps/api/test/bus-trips.e2e-spec.ts` (access rules against PostgreSQL with RLS).

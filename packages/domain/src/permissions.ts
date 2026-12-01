@@ -145,6 +145,8 @@ export const Permission = {
   // Assign students to routes/stops without being able to reconfigure routes or buses.
   BUS_ASSIGN: 'bus:assign',
   BUS_READ: 'bus:read',
+  // Share the live location of the bus you are assigned to drive (the Munaxa Driver app).
+  BUS_DRIVE: 'bus:drive',
   LIBRARY_MANAGE: 'library:manage',
   LIBRARY_READ: 'library:read',
   INVENTORY_MANAGE: 'inventory:manage',
@@ -327,6 +329,7 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [Permission.BUS_MANAGE]: 'Create and edit bus routes and vehicles.',
   [Permission.BUS_ASSIGN]: 'Assign students to bus routes and stops.',
   [Permission.BUS_READ]: 'View bus routes and assignments.',
+  [Permission.BUS_DRIVE]: 'Start and end trips and share the live location of the bus you drive.',
   [Permission.LIBRARY_MANAGE]: 'Manage the library catalog and loans.',
   [Permission.LIBRARY_READ]: 'View the library catalog and loan records.',
   [Permission.INVENTORY_MANAGE]: 'Manage inventory items and stock levels.',

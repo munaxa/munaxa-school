@@ -395,6 +395,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, Permission[] | '*'> = {
     Permission.PRESENCE_READ,
     Permission.DRIVER_READ,
   ],
+  // BusDriver: the Munaxa Driver app. Shares the location of the bus assigned to them, during a trip.
+  BusDriver: [...ESS_PERMISSIONS, Permission.BUS_DRIVE],
   Parent: [
     Permission.PRESENCE_READ,
     Permission.TRANSPORT_READ,
