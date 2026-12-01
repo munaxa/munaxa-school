@@ -1,4 +1,6 @@
 # Test-only placeholder, not a credential: an unsigned JWT-shaped string ({"alg":"ES256"}.{"sub":"x"})
 # from an earlier commit of the School app sign-in work (identity-sign-in.spec.ts). The spec now
-# builds it at runtime. Listed by fingerprint so this one historic line is the only exception.
+# builds it at runtime. Listed by fingerprint (both rules that can match a JWT-shaped string) so
+# this one historic line is the only exception.
 a7cbde8edb0f4ddf08b95c42bb67e6e937f8f8ad:apps/api/src/auth/identity-sign-in/identity-sign-in.spec.ts:jwt:516
+a7cbde8edb0f4ddf08b95c42bb67e6e937f8f8ad:apps/api/src/auth/identity-sign-in/identity-sign-in.spec.ts:generic-api-key:516
