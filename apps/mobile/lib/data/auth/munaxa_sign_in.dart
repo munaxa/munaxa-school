@@ -30,14 +30,16 @@ class MunaxaSignIn {
   static String challengeFor(String verifier) =>
       base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
 
-  /// The page the system browser opens.
-  Uri startAddress({required String school, required String verifier}) {
+  /// The page the system browser opens. [school] may be empty.
+  Uri startAddress({String school = '', required String verifier}) {
     final base = Uri.parse(apiBaseUrl.endsWith('/') ? apiBaseUrl : '$apiBaseUrl/');
     return base
         .resolve('auth/identity/start')
         .replace(
           queryParameters: {
-            'school': school.trim().toLowerCase(),
+            // No code: Identity signs the person in to their own organisation, and School finds
+            // its school (where the deployment needs no school code).
+            if (school.trim().isNotEmpty) 'school': school.trim().toLowerCase(),
             'app': challengeFor(verifier),
             // Which app this is (teacher, driver…): School returns only to an address it lists.
             'return': returnAddress.toString(),

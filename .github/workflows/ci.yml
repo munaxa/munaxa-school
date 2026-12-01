@@ -160,19 +160,26 @@ jobs:
       - name: Build Teacher app (Android, debug)
         working-directory: apps/mobile
         run: flutter build apk --debug --flavor teacher -t lib/main_teacher.dart
-      # Android test files for the owner's phones: Munaxa Driver and Munaxa Parent (with the Bus
-      # tab), pointed at the Testing School. Profile builds run like the store app but are signed
-      # with the debug key, so they install from a file and can never go to Google Play.
-      - name: Build test apps for Testing (Android, Driver and Parent)
+      # Android test files for the owner's phones: Munaxa Teacher, Munaxa Driver, Munaxa Parent
+      # (with the Bus tab) and Munaxa Student, pointed at the Testing School. The staff apps sign in
+      # on their own screen with Testing's Munaxa Identity (IDENTITY_URL). Profile builds run like
+      # the store app but are signed with the debug key, so they install from a file and can never
+      # go to Google Play.
+      - name: Build test apps for Testing (Android, all four)
         working-directory: apps/mobile
         env:
           API_URL: https://school.test.munaxa.com/api/v1
+          IDENTITY_URL: https://id.test.munaxa.com
         run: |
-          flutter build apk --profile --flavor driver -t lib/main_driver.dart --dart-define=API_URL="$API_URL"
+          flutter build apk --profile --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL="$API_URL" --dart-define=IDENTITY_URL="$IDENTITY_URL"
+          flutter build apk --profile --flavor driver -t lib/main_driver.dart --dart-define=API_URL="$API_URL" --dart-define=IDENTITY_URL="$IDENTITY_URL"
           flutter build apk --profile --flavor parent -t lib/main_parent.dart --dart-define=API_URL="$API_URL"
+          flutter build apk --profile --flavor student -t lib/main_student.dart --dart-define=API_URL="$API_URL"
           mkdir -p ../../test-apps
+          cp build/app/outputs/flutter-apk/app-teacher-profile.apk ../../test-apps/munaxa-teacher-testing.apk
           cp build/app/outputs/flutter-apk/app-driver-profile.apk ../../test-apps/munaxa-driver-testing.apk
           cp build/app/outputs/flutter-apk/app-parent-profile.apk ../../test-apps/munaxa-parent-testing.apk
+          cp build/app/outputs/flutter-apk/app-student-profile.apk ../../test-apps/munaxa-student-testing.apk
       - name: Keep the test apps
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
