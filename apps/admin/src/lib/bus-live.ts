@@ -40,7 +40,7 @@ export interface LiveBus {
   trip: LiveTrip | null;
 }
 
-export type TripEndReason = 'DRIVER' | 'OFFICE' | 'TIMEOUT';
+export type TripEndReason = 'DRIVER' | 'OFFICE' | 'TIMEOUT' | 'IDLE';
 
 /** `GET /bus/trips`: trips that started in a time range (at most 31 days, kept 30 days). */
 export interface TripSummary {

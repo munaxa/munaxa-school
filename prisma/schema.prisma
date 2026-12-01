@@ -3781,6 +3781,7 @@ enum BusTripEndReason {
   DRIVER
   OFFICE
   TIMEOUT
+  IDLE // the bus stood still (or sent nothing) for 20 minutes: a forgotten End trip
 }
 
 model BusTrip {
@@ -3797,6 +3798,10 @@ model BusTrip {
   lastLng     Float?
   lastHeading Float?
   lastAt      DateTime?         @db.Timestamptz(6)
+  // Where and when the bus last moved more than 250 m: 20 minutes without moving ends the trip.
+  anchorLat   Float?
+  anchorLng   Float?
+  movedAt     DateTime?         @db.Timestamptz(6)
   pointCount  Int               @default(0)
   createdAt   DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime          @updatedAt @db.Timestamptz(6)

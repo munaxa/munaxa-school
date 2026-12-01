@@ -6,7 +6,7 @@
 ALTER TYPE "RoleKey" ADD VALUE IF NOT EXISTS 'BusDriver';
 
 -- CreateEnum
-CREATE TYPE "BusTripEndReason" AS ENUM ('DRIVER', 'OFFICE', 'TIMEOUT');
+CREATE TYPE "BusTripEndReason" AS ENUM ('DRIVER', 'OFFICE', 'TIMEOUT', 'IDLE');
 
 -- CreateTable
 CREATE TABLE "BusTrip" (
@@ -23,6 +23,9 @@ CREATE TABLE "BusTrip" (
     "lastLng" DOUBLE PRECISION,
     "lastHeading" DOUBLE PRECISION,
     "lastAt" TIMESTAMPTZ(6),
+    "anchorLat" DOUBLE PRECISION,
+    "anchorLng" DOUBLE PRECISION,
+    "movedAt" TIMESTAMPTZ(6),
     "pointCount" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMPTZ(6) NOT NULL,

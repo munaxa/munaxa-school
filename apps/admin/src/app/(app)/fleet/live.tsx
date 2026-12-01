@@ -249,7 +249,9 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
         ? t('transport.live.endedByOffice')
         : trip.endReason === 'TIMEOUT'
           ? t('transport.live.endedAuto')
-          : t('transport.live.endedByDriver');
+          : trip.endReason === 'IDLE'
+            ? t('transport.live.endedIdle')
+            : t('transport.live.endedByDriver');
 
   return (
     <div className="space-y-6">

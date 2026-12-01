@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:munaxa_mobile/core/security/app_lock.dart';
+import 'package:munaxa_mobile/data/auth/token_storage.dart';
+import 'package:munaxa_mobile/features/auth/auth_controller.dart';
+import 'package:munaxa_mobile/features/auth/auth_providers.dart';
 import 'package:munaxa_mobile/core/config/flavor.dart';
 import 'package:munaxa_mobile/data/bus/bus_api.dart';
 import 'package:munaxa_mobile/features/bus/family_bus_tab.dart';
@@ -109,6 +113,34 @@ void main() {
       expect(state.onTrip, isFalse);
       expect(state.notice, DriverNotice.endedByServer);
       expect(location.stopped, isTrue);
+    });
+
+    test('signing out ends the trip on the server and stops sharing', () async {
+      final c = ProviderContainer(
+        overrides: [
+          ...busOverrides(fake, location: location),
+          tokenStorageProvider.overrideWithValue(_NoTokens()),
+          deviceLockProvider.overrideWithValue(_NoLock()),
+          lockPreferenceProvider.overrideWithValue(_NoLockPreference()),
+        ],
+      );
+      addTearDown(c.dispose);
+      await c.read(driverTripProvider.notifier).start('bus-7');
+      location.emit(_p(0));
+      await _settle();
+      await c.read(authControllerProvider.notifier).logout();
+      await _settle();
+      expect(fake.requests.where((r) => r.path == '/driver/trips/t1/end'), hasLength(1));
+      expect(location.stopped, isTrue);
+      expect(c.read(driverTripProvider).onTrip, isFalse);
+    });
+
+    test('a lost session stops sharing at once', () async {
+      await container.read(driverTripProvider.notifier).start('bus-7');
+      container.read(authControllerProvider.notifier).forceUnauthenticated();
+      await _settle();
+      expect(location.stopped, isTrue);
+      expect(container.read(driverTripProvider).onTrip, isFalse);
     });
 
     test('drops a batch the server refuses as malformed, keeps sharing', () async {
@@ -252,4 +284,29 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   });
+}
+
+class _NoTokens implements TokenStorage {
+  @override
+  Future<String?> readAccess() async => null;
+  @override
+  Future<String?> readRefresh() async => null;
+  @override
+  Future<void> save({required String access, required String refresh}) async {}
+  @override
+  Future<void> clear() async {}
+}
+
+class _NoLock implements DeviceLock {
+  @override
+  Future<bool> available() async => false;
+  @override
+  Future<bool> unlock(String reason) async => false;
+}
+
+class _NoLockPreference implements LockPreference {
+  @override
+  Future<bool> read() async => false;
+  @override
+  Future<void> write(bool on) async {}
 }

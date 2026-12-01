@@ -8,6 +8,7 @@ import '../../core/security/app_lock.dart';
 import '../../data/auth/auth_api.dart';
 import '../../data/auth/munaxa_sign_in.dart';
 import '../communication/notifications_providers.dart';
+import '../driver/driver_trip_controller.dart';
 import 'auth_providers.dart';
 
 /// Authentication status for the app.
@@ -119,10 +120,30 @@ class AuthController extends Notifier<AuthStatus> {
 
   /// Force the app back to the sign-in screen (e.g. when refresh fails). No network call.
   void forceUnauthenticated() {
+    // The session is gone: the driver's phone stops sharing at once (it can no longer upload, and
+    // must never upload with the next person's session). The server ends the trip after 20 idle
+    // minutes.
+    unawaited(_stopDriverTrip(endOnServer: false));
     state = const AuthUnauthenticated();
   }
 
+  /// A bus trip never outlives the session that started it (security review M-1): end it on the
+  /// server while the session still works, then stop GPS, the timer and the notification.
+  Future<void> _stopDriverTrip({required bool endOnServer}) async {
+    if (!ref.exists(driverTripProvider)) return;
+    if (endOnServer && ref.read(driverTripProvider).onTrip) {
+      try {
+        await ref.read(driverTripProvider.notifier).end().timeout(const Duration(seconds: 8));
+      } catch (_) {
+        // No signal: the server ends it by itself after 20 minutes without positions.
+      }
+    }
+    ref.invalidate(driverTripProvider); // its onDispose stops sharing and drops waiting positions
+    ref.invalidate(driverHomeProvider);
+  }
+
   Future<void> logout() async {
+    await _stopDriverTrip(endOnServer: true);
     final storage = ref.read(tokenStorageProvider);
     final refresh = await storage.readRefresh();
     if (refresh != null) {

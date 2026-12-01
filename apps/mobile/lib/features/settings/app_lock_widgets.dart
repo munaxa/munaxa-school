@@ -46,6 +46,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(appLockProvider.select((l) => l.enabled), (_, on) => SecureScreen.set(on));
     final lock = ref.watch(appLockProvider);
     final signedIn = ref.watch(authControllerProvider) is AuthAuthenticated;
     final covered = signedIn && (!lock.ready || lock.locked);

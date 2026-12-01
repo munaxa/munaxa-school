@@ -1,6 +1,9 @@
 import {
   filterPoints,
+  idleAnchor,
+  IDLE_END_MS,
   isExpired,
+  isIdle,
   MAX_TRIP_MS,
   servesRound,
   type IncomingPoint,
@@ -66,6 +69,20 @@ describe('bus trip rules', () => {
   it('expires a trip after three hours', () => {
     expect(isExpired(start, new Date(start.getTime() + MAX_TRIP_MS - 1))).toBe(false);
     expect(isExpired(start, new Date(start.getTime() + MAX_TRIP_MS))).toBe(true);
+  });
+
+  it('ends a trip whose bus stood still for 20 minutes, not one that keeps driving', () => {
+    // Parked at school: points within 250 m never move the anchor.
+    const parked = idleAnchor(null, [p(60), p(600, 31.9505), p(1300, 31.951)], start);
+    expect(parked?.at).toEqual(start);
+    expect(isIdle(parked?.at ?? null, start, at(1200))).toBe(true);
+    // Driving: every point is more than 250 m from the last anchor.
+    const driving = idleAnchor(null, [p(0), p(600, 31.96), p(1200, 31.97)], start);
+    expect(driving?.at).toEqual(at(1200));
+    expect(isIdle(driving?.at ?? null, start, at(1300))).toBe(false);
+    // A phone that never reported counts from the start.
+    expect(isIdle(null, start, new Date(start.getTime() + IDLE_END_MS))).toBe(true);
+    expect(isIdle(null, start, new Date(start.getTime() + IDLE_END_MS - 1))).toBe(false);
   });
 
   it('matches trip rounds', () => {

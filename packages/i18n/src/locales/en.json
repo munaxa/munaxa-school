@@ -1416,6 +1416,7 @@
       "endedByDriver": "Ended by driver",
       "endedByOffice": "Ended by the office",
       "endedAuto": "Ended automatically after 3 hours",
+      "endedIdle": "Ended automatically: the bus did not move for 20 minutes",
       "showPath": "Show path",
       "hidePath": "Hide path",
       "noPath": "This trip has no positions."

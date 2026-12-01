@@ -396,6 +396,35 @@ describe('Live bus trips (e2e)', () => {
     expect(parent.body.buses[0].trip).toBeNull();
   });
 
+  it('ends a forgotten trip after 20 minutes without moving, and forgets the live position', async () => {
+    const res = await http()
+      .post('/api/v1/driver/trips')
+      .set(auth('d2'))
+      .send({ busId: otherBusId })
+      .expect(201);
+    // Started 25 minutes ago and parked since: the next upload is refused and the trip ends.
+    await withPlatform(prisma, (tx) =>
+      tx.busTrip.update({
+        where: { id: res.body.id },
+        data: { startedAt: new Date(now() - 25 * 60_000) },
+      }),
+    );
+    await http()
+      .post(`/api/v1/driver/trips/${res.body.id}/points`)
+      .set(auth('d2'))
+      .send({ points: [point(1)] })
+      .expect(409);
+    const trip = await withPlatform(prisma, (tx) =>
+      tx.busTrip.findUniqueOrThrow({ where: { id: res.body.id } }),
+    );
+    expect(trip.endReason).toBe('IDLE');
+    expect([trip.lastLat, trip.lastLng]).toEqual([null, null]);
+    const bus = await withPlatform(prisma, (tx) =>
+      tx.bus.findUniqueOrThrow({ where: { id: otherBusId } }),
+    );
+    expect([bus.lastLat, bus.lastSeenAt]).toEqual([null, null]);
+  });
+
   it('ends a trip automatically after three hours', async () => {
     const res = await http()
       .post('/api/v1/driver/trips')

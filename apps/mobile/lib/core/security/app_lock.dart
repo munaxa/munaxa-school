@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
@@ -53,7 +54,9 @@ class SecureLockPreference implements LockPreference {
     try {
       return await _storage.read(key: _key) == 'on';
     } on Object {
-      return false;
+      // Fail closed (security review L-2): if the switch cannot be read, ask. The worst case is
+      // one extra sign-in, never an open app.
+      return true;
     }
   }
 
@@ -164,3 +167,17 @@ class AppLockController extends Notifier<AppLockState> {
 }
 
 final appLockProvider = NotifierProvider<AppLockController, AppLockState>(AppLockController.new);
+
+/// Keeps the app's screens out of screenshots and the recent-apps preview while the lock is on
+/// (Android FLAG_SECURE, MainActivity.kt; security review L-3). No-op where unsupported.
+class SecureScreen {
+  static const _channel = MethodChannel('munaxa/secure_screen');
+
+  static Future<void> set(bool on) async {
+    try {
+      await _channel.invokeMethod<void>('secure', on);
+    } on Object {
+      // iOS and tests: nothing to do.
+    }
+  }
+}

@@ -18,6 +18,37 @@ export const MAX_ACCURACY_M = 200;
 /** A phone clock may run this far ahead of the server before its points are dropped. */
 export const CLOCK_SKEW_MS = 60_000;
 /** Parents see a live position only if it is fresher than this; older shows as "waiting". */
+/** A trip whose bus has not moved this far... */
+export const IDLE_RADIUS_M = 250;
+/** ...for this long (or sent nothing for this long) ends by itself: a forgotten End trip. */
+export const IDLE_END_MS = 20 * 60 * 1000;
+
+/**
+ * The idle anchor after `points` (oldest first): the anchor, and its time, move when a point is
+ * more than IDLE_RADIUS_M from it. The trip's first position counts as held since `startedAt`,
+ * so a phone that starts reporting late cannot reset the clock by itself.
+ */
+export function idleAnchor(
+  anchor: { lat: number; lng: number; at: Date } | null,
+  points: readonly { lat: number; lng: number; recordedAt: Date }[],
+  startedAt: Date,
+): { lat: number; lng: number; at: Date } | null {
+  let current = anchor;
+  for (const p of points) {
+    if (!current) {
+      current = { lat: p.lat, lng: p.lng, at: startedAt };
+    } else if (distanceMetres(current.lat, current.lng, p.lat, p.lng) > IDLE_RADIUS_M) {
+      current = { lat: p.lat, lng: p.lng, at: p.recordedAt };
+    }
+  }
+  return current;
+}
+
+/** Idle too long at `now`: counted from the last move, or from the start when it never moved. */
+export function isIdle(movedAt: Date | null, startedAt: Date, now: Date): boolean {
+  return now.getTime() - (movedAt ?? startedAt).getTime() >= IDLE_END_MS;
+}
+
 export const LIVE_FRESH_MS = 2 * 60 * 1000;
 
 export interface IncomingPoint {

@@ -5,7 +5,10 @@ import type { TxClient } from '../../prisma/tenant.helpers';
 import { TenantContextStore } from '../../prisma/tenant-context';
 import {
   filterPoints,
+  idleAnchor,
+  IDLE_END_MS,
   isExpired,
+  isIdle,
   MAX_TRIP_MS,
   POINT_RETENTION_DAYS,
   type IncomingPoint,
@@ -163,6 +166,13 @@ export class BusTripRepository extends TenantRepository {
           : null;
       const kept = filterPoints(points, { startedAt: trip.startedAt, last }, now);
       const newest = kept[kept.length - 1];
+      const anchor = idleAnchor(
+        trip.anchorLat !== null && trip.anchorLng !== null && trip.movedAt
+          ? { lat: trip.anchorLat, lng: trip.anchorLng, at: trip.movedAt }
+          : null,
+        kept,
+        trip.startedAt,
+      );
       if (newest) {
         await tx.busTripPoint.createMany({
           data: kept.map((p) => ({
@@ -183,6 +193,9 @@ export class BusTripRepository extends TenantRepository {
             lastLng: newest.lng,
             lastHeading: newest.heading ?? null,
             lastAt: newest.recordedAt,
+            anchorLat: anchor?.lat ?? null,
+            anchorLng: anchor?.lng ?? null,
+            movedAt: anchor?.at ?? null,
             pointCount: { increment: kept.length },
           },
         });
@@ -190,6 +203,12 @@ export class BusTripRepository extends TenantRepository {
           where: { id: trip.busId },
           data: { lastLat: newest.lat, lastLng: newest.lng, lastSeenAt: newest.recordedAt },
         });
+      }
+      // A forgotten End trip: the bus has stood still for IDLE_END_MS. End it, so the driver's own
+      // movements after school are never shared (security review M-2); the phone stops on 409.
+      if (isIdle(anchor?.at ?? null, trip.startedAt, now)) {
+        await this.end(tx, trip, 'IDLE');
+        return { kind: 'ended' };
       }
       return { kind: 'stored', accepted: kept.length, dropped: points.length - kept.length };
     });
@@ -308,27 +327,49 @@ export class BusTripRepository extends TenantRepository {
     });
   }
 
-  /** Close this school's open trips that ran past the automatic stop (all buses, or one). */
+  /**
+   * Close this school's open trips (all buses, or one) that ran past the automatic stop, or whose
+   * bus has not moved (or sent anything) for IDLE_END_MS: a phone that died or was forgotten.
+   */
   private async closeExpired(tx: TxClient, busId?: string): Promise<void> {
-    const cutoff = new Date(Date.now() - MAX_TRIP_MS);
+    const now = Date.now();
+    const cutoff = new Date(now - MAX_TRIP_MS);
+    const idleCutoff = new Date(now - IDLE_END_MS);
     const stale = await tx.busTrip.findMany({
-      where: { ...OPEN, startedAt: { lte: cutoff }, ...(busId ? { busId } : {}) },
-      select: { id: true, startedAt: true },
+      where: {
+        ...OPEN,
+        ...(busId ? { busId } : {}),
+        OR: [
+          { startedAt: { lte: cutoff } },
+          { movedAt: { lte: idleCutoff } },
+          { movedAt: null, startedAt: { lte: idleCutoff } },
+        ],
+      },
     });
     for (const trip of stale) {
-      await tx.busTrip.updateMany({
-        where: { id: trip.id, ...OPEN },
-        data: { endedAt: new Date(trip.startedAt.getTime() + MAX_TRIP_MS), endReason: 'TIMEOUT' },
-      });
+      await this.end(tx, trip, isExpired(trip.startedAt, new Date(now)) ? 'TIMEOUT' : 'IDLE');
     }
   }
 
   private async end(tx: TxClient, trip: BusTrip, reason: BusTripEndReason): Promise<BusTrip> {
     const now = new Date();
     const endedAt = reason === 'TIMEOUT' ? new Date(trip.startedAt.getTime() + MAX_TRIP_MS) : now;
+    // The live position goes with the trip (review L-5): only the 30-day path stays, office only.
     const ended = await tx.busTrip.update({
       where: { id: trip.id },
-      data: { endedAt, endReason: reason },
+      data: {
+        endedAt,
+        endReason: reason,
+        lastLat: null,
+        lastLng: null,
+        lastHeading: null,
+        anchorLat: null,
+        anchorLng: null,
+      },
+    });
+    await tx.bus.updateMany({
+      where: { id: trip.busId },
+      data: { lastLat: null, lastLng: null, lastSeenAt: null },
     });
     await this.writeAudit(tx, trip.tenantId, {
       action: 'bus.trip.end',
