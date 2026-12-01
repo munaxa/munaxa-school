@@ -150,6 +150,12 @@ for (const [path, content] of outputs) {
   if (same) continue;
   if (CHECK) {
     console.error(`out of date: ${path}`);
+    if (!path.endsWith('.png') && existsSync(target)) {
+      const have = readFileSync(target, 'utf8').split('\n');
+      const want = content.toString('utf8').split('\n');
+      const at = want.findIndex((line, i) => line !== have[i]);
+      console.error(`  first difference at line ${at + 1}:\n  - ${have[at]}\n  + ${want[at]}`);
+    }
     stale += 1;
   } else {
     mkdirSync(dirname(target), { recursive: true });
