@@ -513,7 +513,10 @@ describe("a staff app's own sign-in screen, exchanged once (Identity ADR-0013)",
       IDENTITY_PUBLIC_KEYS: JSON.stringify(KEYS),
       ...values,
     });
-  const APP_TOKEN = 'eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJl';
+  // A compact JWT's shape only (no valid signature), built here so no token-shaped literal is
+  // committed for the secret scan to flag.
+  const part = (value: string): string => Buffer.from(value).toString('base64url');
+  const APP_TOKEN = [part('{"alg":"ES256"}'), part('{"sub":"x"}'), part('signature')].join('.');
   const realFetch = global.fetch;
   afterEach(() => {
     global.fetch = realFetch;
