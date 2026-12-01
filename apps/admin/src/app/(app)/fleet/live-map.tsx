@@ -5,14 +5,21 @@ import type { GeoJSONSource, LngLatBounds, Map as MapLibreMap, Marker } from 'ma
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 /**
- * The map style. Until School's own map file is on AWS, the open OpenFreeMap styles (the same
- * OpenStreetMap data, no key, no fee per view). NEXT_PUBLIC_MAP_STYLE_LIGHT / _DARK switch it at
- * build time; next.config.mjs allows their origins in the page's connect-src.
+ * Munaxa's own map (munaxa-platform infra/maps): one OpenStreetMap file in the PMTiles format with
+ * its styles, fonts and icons, served from maps.munaxa.com. Nothing is fetched from an outside map
+ * service. NEXT_PUBLIC_MAP_BASE_URL changes the host at build time; next.config.mjs allows its
+ * origin in the page's connect-src.
  */
-const STYLE_LIGHT =
-  process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT || 'https://tiles.openfreemap.org/styles/positron';
-const STYLE_DARK =
-  process.env.NEXT_PUBLIC_MAP_STYLE_DARK || 'https://tiles.openfreemap.org/styles/dark';
+const MAP_BASE_URL = (process.env.NEXT_PUBLIC_MAP_BASE_URL || 'https://maps.munaxa.com').replace(
+  /\/+$/,
+  '',
+);
+
+/** The style for the page's theme and language (Arabic labels in Arabic, English otherwise). */
+export function mapStyleUrl(dark: boolean, language: string): string {
+  const lang = language === 'ar' ? 'ar' : 'en';
+  return `${MAP_BASE_URL}/styles/${dark ? 'dark' : 'light'}-${lang}.json`;
+}
 
 /** MapLibre's worker, served by this site (same origin, so worker-src 'self' covers it). */
 const WORKER_URL = '/maplibre/maplibre-gl-worker.mjs';
@@ -96,6 +103,7 @@ export function LiveMap({
   onSelectBus,
   ariaLabel,
   unavailableText,
+  language,
 }: {
   buses: MapBus[];
   stops: MapStop[];
@@ -108,6 +116,8 @@ export function LiveMap({
   onSelectBus: (id: string) => void;
   ariaLabel: string;
   unavailableText: string;
+  /** The page's language: the map's labels follow it. */
+  language: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -116,8 +126,8 @@ export function LiveMap({
   const [failed, setFailed] = useState(false);
   const fitted = useRef(false);
   // Latest values for the map's own event handlers, which are attached once.
-  const latest = useRef({ placing, onPick, onSelectBus, stops, path });
-  latest.current = { placing, onPick, onSelectBus, stops, path };
+  const latest = useRef({ placing, onPick, onSelectBus, stops, path, language });
+  latest.current = { placing, onPick, onSelectBus, stops, path, language };
 
   // Create the map once (the library is only loaded in the browser).
   useEffect(() => {
@@ -126,13 +136,18 @@ export function LiveMap({
     const markerMap = markers.current;
     void (async () => {
       try {
-        const maplibregl = await import('maplibre-gl');
+        const [maplibregl, { Protocol }] = await Promise.all([
+          import('maplibre-gl'),
+          import('pmtiles'),
+        ]);
         // MapLibre 6 runs a module worker; scripts/copy-map-worker.mjs puts it in public/.
         maplibregl.setWorkerUrl(WORKER_URL);
+        // The map file is one PMTiles archive read by byte ranges (no tile server).
+        registerPmtiles(maplibregl.addProtocol, Protocol);
         if (cancelled || !container.current) return;
         const map = new maplibregl.Map({
           container: container.current,
-          style: isDark() ? STYLE_DARK : STYLE_LIGHT,
+          style: mapStyleUrl(isDark(), latest.current.language),
           center: DEFAULT_CENTER,
           zoom: 11,
           attributionControl: { compact: true },
@@ -193,7 +208,7 @@ export function LiveMap({
         observer = new MutationObserver(() => {
           if (isDark() === dark) return;
           dark = isDark();
-          map.setStyle(dark ? STYLE_DARK : STYLE_LIGHT);
+          map.setStyle(mapStyleUrl(dark, latest.current.language));
         });
         observer.observe(document.documentElement, {
           attributes: true,
@@ -283,6 +298,15 @@ export function LiveMap({
     map.flyTo({ center: [focus.lng, focus.lat], zoom: Math.max(map.getZoom(), 15) });
   }, [focus, ready]);
 
+  // Labels follow the page's language.
+  const shownLanguage = useRef(language);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || shownLanguage.current === language) return;
+    shownLanguage.current = language;
+    map.setStyle(mapStyleUrl(isDark(), language));
+  }, [language, ready]);
+
   useEffect(() => {
     const canvas = mapRef.current?.getCanvas();
     if (canvas) canvas.style.cursor = placing ? 'crosshair' : '';
@@ -298,6 +322,18 @@ export function LiveMap({
       ) : null}
     </div>
   );
+}
+
+let pmtilesRegistered = false;
+
+/** Registers the pmtiles:// protocol once per page (the map may be created more than once). */
+function registerPmtiles(
+  addProtocol: typeof import('maplibre-gl').addProtocol,
+  Protocol: typeof import('pmtiles').Protocol,
+): void {
+  if (pmtilesRegistered) return;
+  pmtilesRegistered = true;
+  addProtocol('pmtiles', new Protocol().tile);
 }
 
 function fitTo(map: MapLibreMap, Bounds: typeof LngLatBounds, points: [number, number][]): void {

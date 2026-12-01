@@ -281,6 +281,7 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
             }}
             ariaLabel={t('transport.live.mapLabel')}
             unavailableText={t('transport.live.mapUnavailable')}
+            language={locale}
           />
           <p className="text-xs text-muted-foreground">
             {checkedAt

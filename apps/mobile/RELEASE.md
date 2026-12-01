@@ -27,8 +27,9 @@ flutter build ios --no-codesign --flavor teacher -t lib/main_teacher.dart   # on
 CI builds the Teacher debug APK on every pull request that changes `apps/mobile`, and keeps two
 installable Android test files pointed at the Testing School (`munaxa-android-test-apps`, 14 days):
 Munaxa Driver and Munaxa Parent, profile builds signed with the debug key, so they install from a
-file but can never be uploaded to Google Play. The map style can be changed with
-`--dart-define=MAP_STYLE_LIGHT=…` and `MAP_STYLE_DARK=…` (default: OpenFreeMap).
+file but can never be uploaded to Google Play. The map is Munaxa's own
+(`https://maps.munaxa.com`, munaxa-platform `infra/maps`); `--dart-define=MAP_BASE_URL=…` changes
+the host.
 
 ## Android release (owner step)
 
