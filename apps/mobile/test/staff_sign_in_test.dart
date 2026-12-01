@@ -357,6 +357,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('تسجيل الدخول عبر Microsoft أو Google'), findsOneWidget);
     // "Munaxa" stays in Latin letters in Arabic.
-    expect(find.textContaining('مناخة'), findsNothing);
+    expect(find.textContaining('Munaxa'), findsWidgets);
   });
 }
