@@ -55,6 +55,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [identityEnabled, setIdentityEnabled] = useState(false);
   const [passwordMode, setPasswordMode] = useState<PasswordMode>('enabled');
+  /** Munaxa sign-in works without the school code here: Identity knows the person's school. */
+  const [schoolCodeOptional, setSchoolCodeOptional] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
   const [guard, setGuard] = useState<GuardStatus>({
     locked: false,
@@ -82,11 +84,18 @@ export default function LoginPage() {
     // Whether this deployment offers Munaxa sign-in at all; off (or unreachable) hides the button.
     fetch('/api/v1/auth/identity/enabled', { credentials: 'same-origin' })
       .then((res) =>
-        res.ok ? (res.json() as Promise<{ enabled?: unknown; staffPasswords?: unknown }>) : null,
+        res.ok
+          ? (res.json() as Promise<{
+              enabled?: unknown;
+              staffPasswords?: unknown;
+              schoolCode?: unknown;
+            }>)
+          : null,
       )
       .then((body) => {
         const enabled = body?.enabled === true;
         setIdentityEnabled(enabled);
+        setSchoolCodeOptional(enabled && body?.schoolCode === 'optional');
         const mode = body?.staffPasswords;
         // Staff passwords are only hidden when there is a Munaxa sign-in to offer instead.
         setPasswordMode(
@@ -103,6 +112,12 @@ export default function LoginPage() {
     setError(null);
     const code = sanitizeSchoolCode(schoolCode);
     setSchoolCode(code);
+    if (!code && schoolCodeOptional) {
+      // No code needed: Identity signs the person in and School finds their school from it.
+      setFieldErrors({});
+      window.location.assign('/api/v1/auth/identity/start');
+      return;
+    }
     if (!code) {
       setFieldErrors({ schoolCode: 'auth.identityNeedsSchoolCode' });
       return;
@@ -235,6 +250,7 @@ export default function LoginPage() {
             onSubmit={(e) => void onSubmit(e)}
             onIdentitySignIn={identityEnabled ? onIdentitySignIn : null}
             passwordMode={passwordMode}
+            schoolCodeOptional={schoolCodeOptional}
           />
         </div>
 
@@ -275,10 +291,42 @@ interface CardProps {
   onIdentitySignIn: (() => void) | null;
   /** `disabled`: staff sign in with Munaxa only. `emergency`: the password form is tucked away. */
   passwordMode: PasswordMode;
+  /** Munaxa sign-in needs no school code: the field is only offered on request. */
+  schoolCodeOptional: boolean;
 }
 
 function SignInCard(p: CardProps) {
   const { t } = p;
+  const [codeWanted, setCodeWanted] = useState(false);
+  // The school code is asked for when the password form is the way in, or when this deployment
+  // cannot tell the school from the Munaxa account. Otherwise it is one click away, for a school
+  // that still signs in with its own code.
+  const munaxaOnly = p.passwordMode !== 'enabled' && p.onIdentitySignIn !== null;
+  const codeHidden = munaxaOnly && p.schoolCodeOptional && !codeWanted && !p.fieldErrors.schoolCode;
+  const schoolCodeField = (
+    <Field
+      label={t('auth.schoolCode')}
+      error={p.fieldErrors.schoolCode ? t(p.fieldErrors.schoolCode) : undefined}
+    >
+      {({ id, invalid, describedBy }) => (
+        <InputWithIcon icon={<BuildingIcon />} invalid={invalid}>
+          <input
+            id={id}
+            type="text"
+            inputMode="text"
+            maxLength={64}
+            value={p.schoolCode}
+            onChange={(e) => p.setSchoolCode(sanitizeSchoolCode(e.target.value))}
+            autoComplete="organization"
+            placeholder={t('auth.schoolCodePlaceholder')}
+            aria-invalid={invalid}
+            aria-describedby={describedBy}
+            className="login-input-field"
+          />
+        </InputWithIcon>
+      )}
+    </Field>
+  );
   return (
     <div className="mx-auto w-full max-w-[520px]">
       <div className="rounded-3xl border border-border bg-card/70 p-7 shadow-card backdrop-blur-xl sm:p-9 lg:p-10">
@@ -286,28 +334,7 @@ function SignInCard(p: CardProps) {
         <p className="mt-1.5 text-sm text-muted-foreground">{t('auth.signInContinue')}</p>
 
         <form onSubmit={p.onSubmit} noValidate className="mt-6 space-y-4">
-          <Field
-            label={t('auth.schoolCode')}
-            error={p.fieldErrors.schoolCode ? t(p.fieldErrors.schoolCode) : undefined}
-          >
-            {({ id, invalid, describedBy }) => (
-              <InputWithIcon icon={<BuildingIcon />} invalid={invalid}>
-                <input
-                  id={id}
-                  type="text"
-                  inputMode="text"
-                  maxLength={64}
-                  value={p.schoolCode}
-                  onChange={(e) => p.setSchoolCode(sanitizeSchoolCode(e.target.value))}
-                  autoComplete="organization"
-                  placeholder={t('auth.schoolCodePlaceholder')}
-                  aria-invalid={invalid}
-                  aria-describedby={describedBy}
-                  className="login-input-field"
-                />
-              </InputWithIcon>
-            )}
-          </Field>
+          {codeHidden ? null : schoolCodeField}
 
           {p.passwordMode !== 'enabled' && p.onIdentitySignIn ? (
             <div className="space-y-2">
@@ -323,6 +350,17 @@ function SignInCard(p: CardProps) {
               <p className="text-center text-xs text-muted-foreground">
                 {t('auth.signInWithMunaxaHint')}
               </p>
+              {codeHidden ? (
+                <p className="text-center text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setCodeWanted(true)}
+                    className="font-medium text-primary-strong hover:underline"
+                  >
+                    {t('auth.useSchoolCode')}
+                  </button>
+                </p>
+              ) : null}
               {p.passwordMode === 'disabled' && p.error ? (
                 <p className="text-sm text-destructive" role="alert">
                   {p.error}
@@ -337,6 +375,7 @@ function SignInCard(p: CardProps) {
                 {t('auth.emergencySignIn')}
               </summary>
               <div className="mt-4 space-y-4">
+                {codeHidden ? schoolCodeField : null}
                 <Field
                   label={t('auth.usernameOrEmail')}
                   error={p.fieldErrors.identifier ? t(p.fieldErrors.identifier) : undefined}

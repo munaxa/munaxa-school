@@ -35,18 +35,24 @@ export class IdentitySignInController {
   ) {}
 
   /**
-   * Whether the sign-in page shows "Sign in with Munaxa", and whether it also shows the staff
-   * password form. Deployment-wide on purpose: a per-school answer would tell anyone which school
-   * codes exist.
+   * Whether the sign-in page shows "Sign in with Munaxa", whether it also shows the staff password
+   * form, and whether "Sign in with Munaxa" needs the school code first (`schoolCode`). All
+   * deployment-wide on purpose: a per-school answer would tell anyone which school codes exist.
    */
   @Public()
   @Get('enabled')
-  enabled(): { enabled: boolean; staffPasswords: string } {
-    return { enabled: this.identity.enabled, staffPasswords: this.identity.staffPasswords };
+  enabled(): { enabled: boolean; staffPasswords: string; schoolCode: 'optional' | 'required' } {
+    return {
+      enabled: this.identity.enabled,
+      staffPasswords: this.identity.staffPasswords,
+      schoolCode: this.identity.schoolCodeOptional ? 'optional' : 'required',
+    };
   }
 
   /**
    * `GET /api/v1/auth/identity/start?school=<school code>`: off to Identity, or back to sign-in.
+   * Without `school` (or empty) where `schoolCode` is optional, Identity signs the person in to
+   * their own organisation and the school is the one it belongs to (identity-sign-in.ts).
    * A School mobile app adds `&app=<its PKCE challenge, S256>` (identity-app-handoff.ts).
    */
   @Public()
@@ -65,8 +71,8 @@ export class IdentitySignInController {
       return;
     }
     const started =
-      typeof school === 'string'
-        ? await this.identity.start(school, fromApp ? app : undefined)
+      typeof school === 'string' || school === undefined
+        ? await this.identity.start(school ?? '', fromApp ? app : undefined)
         : null;
     if (started === null) {
       if (!fromApp || !this.backToApp(res, { error: 'unavailable' })) {
@@ -138,7 +144,9 @@ export class IdentitySignInController {
           ? 'unverified-email'
           : completed.reason === 'MFA_UNAVAILABLE'
             ? 'mfa-required'
-            : 'failed',
+            : completed.reason === 'NO_SCHOOL'
+              ? 'no-account'
+              : 'failed',
       );
       return;
     }

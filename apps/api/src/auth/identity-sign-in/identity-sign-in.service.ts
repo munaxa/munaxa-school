@@ -5,6 +5,7 @@ import { withPlatform } from '../../prisma/tenant.helpers';
 import { staffPasswordSignIn, type StaffPasswordSignIn } from '../services/staff-password-sign-in';
 import { handoffKey } from './identity-app-handoff';
 import {
+  ANY_ORGANISATION,
   accountsEndpoint,
   organisationsEndpoint,
   beginSignIn,
@@ -123,18 +124,31 @@ export class IdentitySignInService {
     return this.enabled && this.deployment !== null;
   }
 
+  /**
+   * Whether people may sign in with Munaxa without typing a school code: the deployment's client
+   * serves the schools (Identity signs them in to their own organisation), or this deployment has
+   * exactly one school's own client. Deployment-wide, like `enabled`: it says nothing about which
+   * school codes exist.
+   */
+  get schoolCodeOptional(): boolean {
+    return this.enabled && (this.deployment !== null || this.clients.length === 1);
+  }
+
   /** Whether a mobile app may start a sign-in here. */
   get appsEnabled(): boolean {
     return this.appRedirectUri !== null && this.appHandoffKey !== null;
   }
 
-  /** `app`: a mobile app's PKCE challenge, already checked by the caller. */
+  /**
+   * `school`: the school code, or empty for a sign-in without one (`schoolCodeOptional`).
+   * `app`: a mobile app's PKCE challenge, already checked by the caller.
+   */
   async start(
     school: string,
     app?: string,
     options: { readonly mfa?: boolean } = {},
   ): Promise<{ url: string; pending: PendingSignIn } | null> {
-    const client = await this.resolve(school);
+    const client = school.trim() === '' ? this.withoutCode() : await this.resolve(school);
     if (client === undefined) return null;
     if (app !== undefined && !this.appsEnabled) return null;
     const started = beginSignIn(this.issuer, this.redirectUri, client, options);
@@ -159,12 +173,20 @@ export class IdentitySignInService {
       if (query.error === 'access_denied' && query.error_description === 'mfa_required') {
         return { ok: false, reason: 'MFA_UNAVAILABLE' };
       }
+      // Started without a school code and refused: the person belongs to no school Identity signs
+      // in for this deployment. Say so, rather than "try again".
+      if (query.error === 'access_denied' && pending.school === '') {
+        return { ok: false, reason: 'NO_SCHOOL' };
+      }
       return { ok: false, reason: 'PROVIDER_ERROR' };
     }
     if (typeof query.code !== 'string' || query.code === '' || query.code.length > 512) {
       return { ok: false, reason: 'NO_CODE' };
     }
-    const client = await this.resolve(pending.school);
+    // An empty school is a sign-in started without a code through the deployment's client; a
+    // single school's own client records its school, so it resolves as any other.
+    const client =
+      pending.school === '' ? this.anySchoolClient() : await this.resolve(pending.school);
     if (client === undefined) return { ok: false, reason: 'NOT_OFFERED' };
 
     let idToken: unknown;
@@ -209,6 +231,15 @@ export class IdentitySignInService {
     if (!checked.ok) {
       this.logger.warn(`Identity id token refused: ${checked.reason}`);
       return { ok: false, reason: checked.reason };
+    }
+    if (client.organisation === ANY_ORGANISATION) {
+      const school =
+        checked.organisation === undefined ? undefined : await this.schoolOf(checked.organisation);
+      if (school === undefined) {
+        this.logger.warn('Identity signed in to an organisation that is no active school here');
+        return { ok: false, reason: 'NO_SCHOOL' };
+      }
+      return { ok: true, claims: checked.claims, school };
     }
     return { ok: true, claims: checked.claims, school: client.school };
   }
@@ -316,6 +347,55 @@ export class IdentitySignInService {
       this.logger.warn(`Identity organisations endpoint unreachable: ${(error as Error).name}`);
       return 'unavailable';
     }
+  }
+
+  /** The client for a sign-in with no school code, or undefined when a code is needed. */
+  private withoutCode(): IdentityClient | undefined {
+    if (!this.enabled) return undefined;
+    if (this.deployment !== null) return this.anySchoolClient();
+    return this.clients.length === 1 ? this.clients[0] : undefined;
+  }
+
+  /**
+   * The deployment's client for whichever school Identity signs the person in to: no organisation
+   * on the request (Identity uses the person's own) and any served one accepted in the id token,
+   * which `schoolOf` then has to find.
+   */
+  private anySchoolClient(): IdentityClient | undefined {
+    if (!this.enabled || this.deployment === null) return undefined;
+    return {
+      school: '',
+      clientId: this.deployment.clientId,
+      organisation: ANY_ORGANISATION,
+      secret: this.deployment.secret,
+    };
+  }
+
+  /**
+   * The active school this deployment's client serves for an Identity organisation, or undefined.
+   * A school with its own configured client is not served by the deployment's client (and Identity
+   * would not have signed anybody in to it through that client either), so it is refused here too.
+   */
+  private async schoolOf(organisation: string): Promise<string | undefined> {
+    if (this.prisma === undefined || this.deployment === null) return undefined;
+    const prisma = this.prisma;
+    // Before anybody is signed in: the one row, in the platform context (as the sign-in itself).
+    const tenant = await withPlatform(prisma, (tx) =>
+      tx.tenant.findUnique({
+        where: { identityOrganisation: organisation },
+        select: { slug: true, status: true, identityOrganisation: true },
+      }),
+    );
+    if (tenant === null || tenant.status !== 'ACTIVE') return undefined;
+    const client = this.clientFor(tenant.slug, tenant.identityOrganisation);
+    if (
+      client === undefined ||
+      client.clientId !== this.deployment.clientId ||
+      client.organisation !== organisation
+    ) {
+      return undefined;
+    }
+    return tenant.slug;
   }
 
   /** The client for a school whose organisation the caller has already read (or none). */

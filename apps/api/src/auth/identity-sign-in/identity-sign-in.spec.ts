@@ -252,6 +252,26 @@ describe('IdentitySignInService', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('needs no school code when the deployment has only one school', async () => {
+    const service = new IdentitySignInService(config({}));
+    expect(service.schoolCodeOptional).toBe(true);
+    const started = (await service.start(''))!;
+    expect(new URL(started.url).searchParams.get('client_id')).toBe('school-al-noor');
+    expect(started.pending.school).toBe('al-noor');
+
+    const two = new IdentitySignInService(
+      config({
+        IDENTITY_SIGN_IN_CLIENTS: 'al-noor|school-al-noor|al-noor;al-amal|school-al-amal|al-amal',
+        IDENTITY_SIGN_IN_CLIENT_SECRETS: `school-al-noor=${SECRET},school-al-amal=${SECRET}`,
+      }),
+    );
+    expect(two.schoolCodeOptional).toBe(false);
+    expect(await two.start('')).toBeNull();
+    expect(
+      new IdentitySignInService(config({ IDENTITY_SIGN_IN: 'disabled' })).schoolCodeOptional,
+    ).toBe(false);
+  });
+
   it('fails closed when Identity refuses or cannot be reached', async () => {
     const service = new IdentitySignInService(config({}));
     const { pending } = (await service.start('al-noor'))!;
@@ -294,8 +314,17 @@ describe('one Identity client for the whole deployment (walkthrough H-1)', () =>
         fn({
           $executeRaw: () => Promise.resolve(1),
           tenant: {
-            findUnique: ({ where }: { where: { slug: string } }) =>
-              Promise.resolve(tenants[where.slug] ?? null),
+            findUnique: ({
+              where,
+            }: {
+              where: { slug?: string; identityOrganisation?: string };
+            }) => {
+              if (where.slug !== undefined) return Promise.resolve(tenants[where.slug] ?? null);
+              const found = Object.entries(tenants).find(
+                ([, tenant]) => tenant.identityOrganisation === where.identityOrganisation,
+              );
+              return Promise.resolve(found === undefined ? null : { slug: found[0], ...found[1] });
+            },
           },
         }),
     }) as never;
@@ -368,6 +397,57 @@ describe('one Identity client for the whole deployment (walkthrough H-1)', () =>
       ok: true,
       school: 'al-amal',
     });
+  });
+
+  it("signs in without a school code: Identity picks the person's organisation, School its school", async () => {
+    const tenants: Record<string, { status: string; identityOrganisation: string | null }> = {
+      'al-amal': { status: 'ACTIVE', identityOrganisation: 'al-amal' },
+      closed: { status: 'SUSPENDED', identityOrganisation: 'closed' },
+      // A school with its own client is never reached through the deployment's client.
+      'al-noor': { status: 'ACTIVE', identityOrganisation: 'al-noor' },
+    };
+    const service = new IdentitySignInService(config(), prismaWith(tenants));
+    expect(service.schoolCodeOptional).toBe(true);
+    const started = (await service.start(''))!;
+    const url = new URL(started.url);
+    expect(url.searchParams.get('client_id')).toBe('school-nonprod');
+    expect(url.searchParams.has('organization')).toBe(false);
+    expect(started.pending.school).toBe('');
+    const { pending } = started;
+
+    const answer = (claims: Record<string, unknown>) =>
+      jest.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            id_token: idToken({ nonce: pending.nonce, aud: 'school-nonprod', ...claims }),
+          }),
+      });
+    global.fetch = answer({ org: 'al-amal' });
+    expect(await service.complete(pending, { code: 'c', state: pending.state })).toEqual({
+      ok: true,
+      school: 'al-amal',
+      claims: { subject: 'identity-user-1', email: 'teacher@alnoor.example', mfa: false },
+    });
+    const [, init] = (global.fetch as jest.Mock).mock.calls[0] as [string, RequestInit];
+    expect(new URLSearchParams(init.body as string).get('client_id')).toBe('school-nonprod');
+
+    for (const org of ['closed', 'al-noor', 'unknown-school']) {
+      global.fetch = answer({ org });
+      expect(await service.complete(pending, { code: 'c', state: pending.state })).toEqual({
+        ok: false,
+        reason: 'NO_SCHOOL',
+      });
+    }
+    for (const claims of [{ org: undefined }, { org: 'Not A Key' }, { aud: 'school-al-noor' }]) {
+      global.fetch = answer(claims);
+      const result = await service.complete(pending, { code: 'c', state: pending.state });
+      expect(result.ok).toBe(false);
+    }
+    // Identity found no school organisation for this person.
+    expect(
+      await service.complete(pending, { error: 'access_denied', state: pending.state }),
+    ).toEqual({ ok: false, reason: 'NO_SCHOOL' });
   });
 
   it('invites into the named organisation and creates a new school organisation', async () => {
