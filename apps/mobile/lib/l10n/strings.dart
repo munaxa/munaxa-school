@@ -37,6 +37,48 @@ const Map<String, Map<String, String>> _catalog = {
   'common.english': {'en': 'English', 'ar': 'الإنجليزية'},
   'common.arabic': {'en': 'Arabic', 'ar': 'العربية'},
   'common.syncNow': {'en': 'Sync now', 'ar': 'مزامنة الآن'},
+  'account.menu': {'en': 'Account', 'ar': 'الحساب'},
+
+  // Fingerprint or face lock (same words as the Munaxa Work app)
+  'lock.setting': {
+    'en': 'Sign in with my fingerprint or face',
+    'ar': 'تسجيل الدخول ببصمتي أو وجهي',
+  },
+  'lock.settingHelp': {
+    'en': 'Open the app with your fingerprint or face instead of signing in each time.',
+    'ar': 'افتح التطبيق ببصمتك أو وجهك بدل تسجيل الدخول في كل مرة.',
+  },
+  'lock.enableReason': {
+    'en': 'Confirm it is you to turn this on',
+    'ar': 'أكّد هويتك لتفعيل هذه الميزة',
+  },
+  'lock.reason': {'en': 'Open Munaxa', 'ar': 'افتح Munaxa'},
+  'lock.title': {'en': 'Welcome back', 'ar': 'أهلًا بعودتك'},
+  'lock.body': {
+    'en': 'Use your fingerprint or face to open the app.',
+    'ar': 'استخدم بصمتك أو وجهك لفتح التطبيق.',
+  },
+  'lock.use': {'en': 'Use fingerprint or face', 'ar': 'استخدم البصمة أو الوجه'},
+  'lock.failed': {
+    'en': 'That did not work. Try again, or sign in with your password.',
+    'ar': 'لم ينجح ذلك. حاول مجددًا، أو سجّل الدخول بكلمة المرور.',
+  },
+  'lock.signInInstead': {
+    'en': 'Sign in with my password instead',
+    'ar': 'تسجيل الدخول بكلمة المرور بدلًا من ذلك',
+  },
+  'lock.turnedOn': {
+    'en': 'Fingerprint or face sign-in is on.',
+    'ar': 'تم تفعيل تسجيل الدخول بالبصمة أو الوجه.',
+  },
+  'lock.turnedOff': {
+    'en': 'Fingerprint or face sign-in is off.',
+    'ar': 'تم إيقاف تسجيل الدخول بالبصمة أو الوجه.',
+  },
+  'lock.notTurnedOn': {
+    'en': 'Not turned on. Set up a fingerprint or face in your phone settings, then try again.',
+    'ar': 'لم يتم التفعيل. أضف بصمة أو وجهًا من إعدادات هاتفك ثم حاول مجددًا.',
+  },
 
   // Auth — login
   'auth.brand': {'en': 'Munaxa', 'ar': 'Munaxa'},

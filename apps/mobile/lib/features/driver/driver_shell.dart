@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/bus/bus_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
-import '../auth/auth_controller.dart';
+import '../settings/app_lock_widgets.dart';
 import '../bus/bus_map.dart';
 import '../settings/locale_toggle.dart';
 import 'driver_trip_controller.dart';
@@ -26,12 +26,7 @@ class DriverShell extends ConsumerWidget {
         title: const Text('Munaxa Driver'),
         actions: [
           const LocaleToggleButton(),
-          if (!trip.onTrip)
-            IconButton(
-              icon: const Icon(Icons.logout),
-              tooltip: s.t('common.signOut'),
-              onPressed: () => ref.read(authControllerProvider.notifier).logout(),
-            ),
+          AccountMenuButton(allowSignOut: !trip.onTrip),
         ],
       ),
       body: home.when(

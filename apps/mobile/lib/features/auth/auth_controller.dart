@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/flavor.dart';
 import '../../core/push/push_service.dart';
+import '../../core/security/app_lock.dart';
 import '../../data/auth/auth_api.dart';
 import '../../data/auth/munaxa_sign_in.dart';
 import '../communication/notifications_providers.dart';
@@ -42,6 +43,8 @@ class AuthController extends Notifier<AuthStatus> {
     final access = await storage.readAccess();
     if (access == null) {
       state = const AuthUnauthenticated();
+      // No session on this phone: a fingerprint or face lock from an earlier one goes too.
+      unawaited(ref.read(appLockProvider.notifier).clear());
       return;
     }
     try {
@@ -51,6 +54,7 @@ class AuthController extends Notifier<AuthStatus> {
     } catch (_) {
       await storage.clear();
       state = const AuthUnauthenticated();
+      unawaited(ref.read(appLockProvider.notifier).clear());
     }
   }
 
@@ -130,6 +134,8 @@ class AuthController extends Notifier<AuthStatus> {
     }
     await storage.clear();
     state = const AuthUnauthenticated();
+    // The next person to sign in on this phone starts without the lock (they turn it on themselves).
+    unawaited(ref.read(appLockProvider.notifier).clear());
   }
 }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/strings.dart';
 import '../auth/auth_controller.dart';
+import '../settings/app_lock_widgets.dart';
 import 'teacher_providers.dart';
 
 /// Teacher account tab: the teacher's name, roles, and sign-out.
@@ -38,6 +39,8 @@ class TeacherAccountTab extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        const Card(child: AppLockTile()),
         const SizedBox(height: 24),
         FilledButton.icon(
           onPressed: () => ref.read(authControllerProvider.notifier).logout(),

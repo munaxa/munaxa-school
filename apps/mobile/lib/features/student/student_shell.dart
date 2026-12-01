@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/strings.dart';
-import '../auth/auth_controller.dart';
+import '../settings/app_lock_widgets.dart';
 import '../settings/locale_toggle.dart';
 import 'student_grades_screen.dart';
 import 'student_home_screen.dart';
@@ -38,14 +38,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
     return Scaffold(
       appBar: AppBar(
         title: Text(s.t(_titleKeys[_index])),
-        actions: [
-          const LocaleToggleButton(),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: s.t('common.signOut'),
-            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
-          ),
-        ],
+        actions: [const LocaleToggleButton(), const AccountMenuButton()],
       ),
       body: IndexedStack(
         index: _index,

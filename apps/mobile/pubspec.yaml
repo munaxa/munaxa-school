@@ -47,6 +47,9 @@ dependencies:
   flutter_web_auth_2: ^4.1.0
   crypto: ^3.0.6
 
+  # Fingerprint or face lock (core/security/app_lock.dart), the same package as Munaxa Work.
+  local_auth: ^3.0.2
+
   # Document vault upload (pick a file from device)
   file_picker: ^8.1.6
 
