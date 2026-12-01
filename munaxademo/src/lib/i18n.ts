@@ -57,7 +57,7 @@ const en = {
 
 const ar: typeof en = {
   common: {
-    appName: 'مُناقسة',
+    appName: 'Munaxa',
     loading: 'جارٍ التحميل…',
     save: 'حفظ',
     cancel: 'إلغاء',

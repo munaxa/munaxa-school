@@ -194,6 +194,9 @@ jobs:
         run: |
           node --test scripts/deploy-gate.test.mjs
           node scripts/deploy-gate.mjs lint
+      # Owner rule (1 Dec 2026): "Munaxa" stays in Latin letters in every language.
+      - name: Brand name · never translated
+        run: node --test scripts/brand-name.test.mjs
       # actionlint, built from its tagged module (Go verifies it against the checksum database).
       # Workflow syntax, expressions and contexts; the embedded shell is not linted here.
       - name: Workflow lint (actionlint)
@@ -279,7 +282,7 @@ jobs:
       # The permanent gate is unchanged and runs first (verify-permanent-gate.py proves it). Only when
       # it fails does scan-image-testing.sh check the TEMPORARY Testing-only D-SSL exception (owner
       # decision 22 Nov 2026, extended to School on 26 Nov 2026, expires 2026-12-08T00:00:00Z): every
-      # HIGH/CRITICAL finding must be one of the listed OpenSSL 3.5.9-r1 findings, or the job fails.
+      # HIGH/CRITICAL finding must be one of the listed OpenSSL 3.5.9-r2 findings, or the job fails.
       # docs/security/dssl-temporary-exception.md
       - name: Verify the permanent vulnerability gate and test the D-SSL exception
         run: |
