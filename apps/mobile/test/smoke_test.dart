@@ -78,7 +78,7 @@ void main() {
       const AppConfig(
         flavor: Flavor.teacher,
         appName: 'Munaxa Teacher',
-        apiBaseUrl: 'http://localhost:4000/api/v1',
+        apiBaseUrl: 'https://school.test.munaxa.com/api/v1',
         munaxaSignInReturn: 'com.munaxa.teacher://signed-in',
         identityUrl: 'https://id.test.munaxa.com',
       ),

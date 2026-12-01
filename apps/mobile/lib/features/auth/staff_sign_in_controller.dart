@@ -12,7 +12,7 @@ import 'auth_providers.dart';
 final identityFormProvider = Provider<IdentityForm?>((ref) {
   final config = AppConfig.instance;
   final url = config.identityUrl;
-  if (url == null) return null;
+  if (url == null || !config.signsInOnOwnScreen) return null;
   return IdentityForm(identityUrl: url, clientId: config.identityClientId);
 });
 
@@ -153,8 +153,9 @@ class StaffSignInController extends Notifier<StaffSignInState> {
   /// Identity signed the person in: School turns it into its own session, at once.
   Future<void> _exchange(IdentityForm form, IdentityTokens tokens) async {
     final api = ref.read(authApiProvider);
+    TokenPair? pair;
     try {
-      final pair = await api.appSignIn(identityAccessToken: tokens.accessToken);
+      pair = await api.appSignIn(identityAccessToken: tokens.accessToken);
       await ref.read(authControllerProvider.notifier).acceptSession(pair);
       state = const StaffSignInState();
     } on AppSignInRefused catch (e) {
@@ -162,7 +163,16 @@ class StaffSignInController extends Notifier<StaffSignInState> {
       await form.revoke(tokens);
       state = StaffSignInState(error: e.code);
     } on Object {
-      // School's pair may already be stored when reading the person failed: forget it too.
+      // School's pair may already be stored when reading the person failed: end it at School too,
+      // not only on the phone, so it does not stay valid until it expires.
+      final issued = pair;
+      if (issued != null) {
+        try {
+          await api.logout(issued.refreshToken);
+        } on Object {
+          // Offline: School's session ends when its refresh token expires.
+        }
+      }
       await ref.read(tokenStorageProvider).clear();
       await form.revoke(tokens);
       state = const StaffSignInState(error: 'failed');

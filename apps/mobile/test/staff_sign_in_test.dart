@@ -117,7 +117,12 @@ class _FakeIdentity extends Interceptor {
 class _FakeSchool extends AuthApi {
   _FakeSchool() : super(Dio());
   final exchanged = <String>[];
+  final loggedOut = <String>[];
   String? refuseWith;
+  bool meFails = false;
+
+  @override
+  Future<void> logout(String refreshToken) async => loggedOut.add(refreshToken);
 
   @override
   Future<TokenPair> appSignIn({required String identityAccessToken}) async {
@@ -132,14 +137,19 @@ class _FakeSchool extends AuthApi {
   }
 
   @override
-  Future<Principal> me() async => const Principal(
-    userId: 'u1',
-    tenantId: 't1',
-    isPlatform: false,
-    roles: ['Teacher'],
-    permissions: [],
-  );
+  Future<Principal> me() async {
+    if (meFails) throw DioException(requestOptions: RequestOptions(path: '/auth/me'));
+    return _principal;
+  }
 }
+
+const _principal = Principal(
+  userId: 'u1',
+  tenantId: 't1',
+  isPlatform: false,
+  roles: ['Teacher'],
+  permissions: [],
+);
 
 void main() {
   late _FakeIdentity identity;
@@ -260,6 +270,32 @@ void main() {
       'refresh_token': 'identity-refresh-token',
     });
     expect(container.read(authControllerProvider), isNot(isA<AuthAuthenticated>()));
+  });
+
+  test('when reading the person fails after School signed in, ends School’s session too', () async {
+    school.meFails = true;
+    await controller().signIn('teacher@school.example', _password);
+    expect(state().error, 'failed');
+    expect(school.loggedOut, ['school-refresh']);
+    expect(storage.access, isNull);
+    expect(storage.refresh, isNull);
+    expect(identity.requests.last.path, '/api/auth/native/revoke');
+  });
+
+  test('uses the browser instead when School’s API is not https', () {
+    AppConfig.init(
+      const AppConfig(
+        flavor: Flavor.teacher,
+        appName: 'Munaxa Teacher',
+        apiBaseUrl: 'http://school.test.munaxa.com/api/v1',
+        munaxaSignInReturn: 'com.munaxa.teacher://signed-in',
+        identityUrl: _identity,
+      ),
+    );
+    expect(AppConfig.instance.signsInOnOwnScreen, isFalse);
+    final plain = ProviderContainer();
+    addTearDown(plain.dispose);
+    expect(plain.read(identityFormProvider), isNull);
   });
 
   test('sends School administrators without two-step to the browser to set it up', () async {

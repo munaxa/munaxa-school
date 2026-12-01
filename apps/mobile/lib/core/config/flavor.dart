@@ -32,8 +32,11 @@ class AppConfig {
   /// Whether this app's people sign in with Munaxa (the staff apps: teacher, driver).
   bool get signsInWithMunaxa => munaxaSignInReturn != null;
 
-  /// Whether the email, password and two-step code are typed on the app's own screen.
-  bool get signsInOnOwnScreen => signsInWithMunaxa && identityUrl != null;
+  /// Whether the email, password and two-step code are typed on the app's own screen. Only when
+  /// School's API is https too: the app hands it Identity's access token, which must not travel in
+  /// the clear. Otherwise the browser sign-in is used.
+  bool get signsInOnOwnScreen =>
+      signsInWithMunaxa && identityUrl != null && Uri.tryParse(apiBaseUrl)?.scheme == 'https';
 
   /// The `--dart-define=IDENTITY_URL=…` value, checked: empty is "none", and anything but an https
   /// address is refused at start, because the sign-in screen sends the password there.

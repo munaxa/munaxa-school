@@ -119,7 +119,12 @@ password change:
 4. School signs the person in as after the callback (`AuthService.signInWithIdentity`: the school
    of the organisation, the linked or checked account, two-step for administrators) and answers the
    ordinary mobile token pair. Refusals carry `code`: `failed`, `unavailable`, `no-school`,
-   `unverified-email`, `mfa-required`, `blocked` or `no-account`.
+   `unverified-email`, `mfa-required`, `blocked` or `no-account`. A failure of School itself after
+   the exchange (the database, a bug) is logged and answers `unavailable`, never `no-account`.
+5. The app keeps School's pair only. If it cannot finish (reading the person fails), it ends that
+   School session with `POST /auth/logout` as well as forgetting it, and revokes Identity's tokens
+   if School refused them. The app signs in on its own screen only when both `IDENTITY_URL` and
+   School's `API_URL` are https; otherwise it uses the browser sign-in.
 
 It works where Sign in with Munaxa needs no school code (`schoolCodeOptional`: the deployment's
 client, or a deployment with one school); `GET /auth/identity/enabled` says so as `appSignIn`.

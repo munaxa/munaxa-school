@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  Logger,
   Post,
   Query,
   Req,
@@ -30,6 +31,8 @@ const LOGIN = '/login';
 @ApiExcludeController()
 @Controller({ path: 'auth/identity', version: '1' })
 export class IdentitySignInController {
+  private readonly logger = new Logger(IdentitySignInController.name);
+
   constructor(
     private readonly identity: IdentitySignInService,
     private readonly auth: AuthService,
@@ -142,7 +145,7 @@ export class IdentitySignInController {
    * School exchanges it once (Identity ADR-0013) and answers a School token pair, exactly as the
    * browser callback signs the person in: the same school, account link and two-step rules.
    * Errors carry `code`: `failed`, `unavailable`, `no-school`, `unverified-email`, `mfa-required`
-   * (two-step must be set up in the browser first), `blocked` or `no-account`.
+   * (two-step must be set up in the browser first), `blocked` or `no-account`; `unavailable` also when School itself fails after the exchange.
    */
   @Public()
   @Post('app-sign-in')
@@ -181,10 +184,16 @@ export class IdentitySignInController {
       if (error instanceof IdentityMfaRequiredException) {
         throw appError(HttpStatus.FORBIDDEN, 'mfa-required');
       }
-      throw appError(
-        HttpStatus.FORBIDDEN,
-        error instanceof ForbiddenException ? 'blocked' : 'no-account',
+      if (error instanceof ForbiddenException) throw appError(HttpStatus.FORBIDDEN, 'blocked');
+      if (error instanceof UnauthorizedException) {
+        throw appError(HttpStatus.FORBIDDEN, 'no-account');
+      }
+      // Anything else is School failing (the database, a bug), not the person: say so and log it,
+      // rather than tell someone with an account that they have none.
+      this.logger.error(
+        `Staff app sign-in failed after Identity's exchange: ${error instanceof Error ? error.name : 'unknown'}`,
       );
+      throw appError(HttpStatus.SERVICE_UNAVAILABLE, 'unavailable');
     }
   }
 
