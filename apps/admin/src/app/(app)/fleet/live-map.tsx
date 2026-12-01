@@ -300,11 +300,7 @@ export function LiveMap({
   );
 }
 
-function fitTo(
-  map: MapLibreMap,
-  Bounds: typeof LngLatBounds,
-  points: [number, number][],
-): void {
+function fitTo(map: MapLibreMap, Bounds: typeof LngLatBounds, points: [number, number][]): void {
   const first = points[0];
   if (!first) return;
   if (points.length === 1) {
