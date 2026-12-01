@@ -8,3 +8,4 @@ pnpm-lock.yaml
 apps/mobile
 *.md
 storybook-static/
+apps/api/src/branding/school-palette.generated.ts

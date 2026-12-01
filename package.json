@@ -22,7 +22,8 @@
     "prisma:migrate": "pnpm --filter @school/api prisma:migrate",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
-    "prepare": "husky"
+    "prepare": "husky",
+    "brand:sync": "node scripts/sync-brand.mjs"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"

@@ -1,38 +1,56 @@
 import 'package:flutter/material.dart';
 
-/// Munaxa design-system colors (mirrors packages/config-tailwind preset).
-abstract class MunaxaColors {
-  static const violet = Color(0xFF7A3FFF);
-  static const violetLight = Color(0xFFB97BFF);
-  static const coral = Color(0xFFFF8E6E);
-  static const aqua = Color(0xFF4DF4E1);
-  static const ink900 = Color(0xFF0B0518);
-  static const ink800 = Color(0xFF140A2E);
-}
+import 'school_palette.g.dart';
 
+/// The Munaxa School colour schemes.
+///
+/// Every colour comes from the shared platform palette (`@munaxa/platform/palettes/school.json`),
+/// generated into `school_palette.g.dart` by `scripts/sync-brand.mjs`; none is written here.
 abstract class AppTheme {
   static ThemeData get dark {
     final scheme = ColorScheme.fromSeed(
-      seedColor: MunaxaColors.violet,
+      seedColor: SchoolBrand.brand,
       brightness: Brightness.dark,
     ).copyWith(
-      primary: MunaxaColors.violetLight,
-      secondary: MunaxaColors.coral,
-      tertiary: MunaxaColors.aqua,
-      surface: MunaxaColors.ink800,
+      primary: SchoolDark.primary,
+      onPrimary: SchoolDark.primaryForeground,
+      secondary: SchoolDark.primaryStrong,
+      onSecondary: SchoolDark.primaryForeground,
+      surface: SchoolDark.card,
+      onSurface: SchoolDark.cardForeground,
+      onSurfaceVariant: SchoolDark.mutedForeground,
+      error: SchoolDark.destructiveStrong,
+      outline: SchoolDark.mutedForeground,
     );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: MunaxaColors.ink900,
+      scaffoldBackgroundColor: SchoolDark.background,
     );
   }
 
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
-      seedColor: MunaxaColors.violet,
+      seedColor: SchoolBrand.brand,
       brightness: Brightness.light,
+    ).copyWith(
+      primary: SchoolLight.primary,
+      onPrimary: SchoolLight.primaryForeground,
+      secondary: SchoolBrand.shade600,
+      onSecondary: SchoolLight.primaryForeground,
+      primaryContainer: SchoolLight.accent,
+      onPrimaryContainer: SchoolLight.accentForeground,
+      surface: SchoolLight.card,
+      onSurface: SchoolLight.cardForeground,
+      onSurfaceVariant: SchoolLight.mutedForeground,
+      error: SchoolLight.destructiveStrong,
+      outline: SchoolLight.mutedForeground,
+      outlineVariant: SchoolLight.border,
     );
-    return ThemeData(useMaterial3: true, colorScheme: scheme);
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: SchoolLight.background,
+    );
   }
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { schoolPalette } from '../../branding/school-palette.generated';
 
 export interface RenderedTemplate {
   titleEn: string;
@@ -147,11 +148,11 @@ export class TemplateRenderer {
     const dir = params.language === 'ar' ? 'rtl' : 'ltr';
     const align = params.language === 'ar' ? 'right' : 'left';
     const html = [
-      `<div dir="${dir}" style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#1a1a1a;text-align:${align}">`,
-      `<h2 style="color:#7A3FFF;margin-bottom:4px">${escapeHtml(params.title)}</h2>`,
+      `<div dir="${dir}" style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:${schoolPalette.light.foreground};text-align:${align}">`,
+      `<h2 style="color:${schoolPalette.light.primaryStrong};margin-bottom:4px">${escapeHtml(params.title)}</h2>`,
       `<p style="font-size:15px;line-height:1.6">${escapeHtml(params.body).replace(/\n/g, '<br/>')}</p>`,
-      `<hr style="border:none;border-top:1px solid #eee;margin:20px 0"/>`,
-      `<p style="color:#888;font-size:12px">${escapeHtml(params.schoolName ?? 'Munaxa')} · Munaxa School OS</p>`,
+      `<hr style="border:none;border-top:1px solid ${schoolPalette.light.border};margin:20px 0"/>`,
+      `<p style="color:${schoolPalette.light.mutedForeground};font-size:12px">${escapeHtml(params.schoolName ?? 'Munaxa')} · Munaxa School OS</p>`,
       `</div>`,
     ].join('');
     const text = `${params.title}\n\n${params.body}\n\n${params.schoolName ?? 'Munaxa'} · Munaxa School OS`;

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BrandingContext, DocumentLayout, LayoutBlock, TableColumn } from './document-layout';
 import { baseDirection, containsArabic, layoutRuns } from './arabic-text';
+import { schoolPalette } from '../../branding/school-palette.generated';
 
 /**
  * Bundled Arabic font (Noto Naskh Arabic, OFL; see fonts/LICENSE.txt), copied next to the compiled
@@ -23,23 +24,19 @@ export interface RenderedPdf {
 }
 
 /**
- * Visual tokens mirrored from the Munaxa theme in the shared design system
- * (`/platform/themes/school/brand.ts` for colour, `/platform/tokens` for the scales).
- * No colours, sizes or spacing are invented here; each maps to a design-system token so the PDF
- * reads as a natural extension of the web app.
- *
- * They are mirrored as literals rather than imported because this renderer runs in the NestJS
- * (CommonJS) API, which does not depend on the React design-system package, and a PDF cannot read
- * CSS custom properties. Keep them in sync with the theme by hand.
+ * Visual tokens from the Munaxa School palette in the shared design system
+ * (`@munaxa/platform/palettes/school.json`, generated into `branding/school-palette.generated.ts`
+ * by `scripts/sync-brand.mjs`), plus the scales in `/platform/tokens`. No colour is written here,
+ * so the PDF follows the platform the next time the brand is retuned.
  */
 const A4 = { margin: 52 } as const; // ≈ DS space-16 outer margin
-const INK = '#090B0C'; // brand.neutral.ink — primary text
-const INK_SOFT = '#394447'; // ink at ~70% — secondary body text
-const MUTED = '#67787C'; // brand.neutral.mutedText — labels / captions
-const LINE = '#E3E7E8'; // brand.neutral.border — hairlines / separators
-const SURFACE = '#F1F3F3'; // brand.neutral.surface — panels / table-header fill
-const BRAND = '#007595'; // brand.color.DEFAULT — accent / section headings
-const BRAND_DARK = '#005066'; // brand.color.dark — emphasis (totals)
+const INK = schoolPalette.light.foreground; // primary text
+const INK_SOFT = schoolPalette.light.secondaryForeground; // secondary body text
+const MUTED = schoolPalette.light.mutedForeground; // labels / captions
+const LINE = schoolPalette.light.border; // hairlines / separators
+const SURFACE = schoolPalette.light.muted; // panels / table-header fill
+const BRAND = schoolPalette.light.primaryStrong; // accent / section headings
+const BRAND_DARK = schoolPalette.scale[950]; // emphasis (totals)
 
 /** Type ramp (pt) derived from the DS typography scale — keeps a consistent hierarchy. */
 const TYPE = {

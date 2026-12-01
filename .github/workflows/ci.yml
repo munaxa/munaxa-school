@@ -91,6 +91,11 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.PLATFORM_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
+      # Email/PDF colours and the Flutter apps' colours and logos are generated from the installed
+      # @munaxa/platform (the single source of truth for School's brand). Fail if they drifted.
+      - name: Brand files match the platform
+        run: node scripts/sync-brand.mjs --check
+
       - name: Prisma generate
         run: pnpm prisma:generate
 
