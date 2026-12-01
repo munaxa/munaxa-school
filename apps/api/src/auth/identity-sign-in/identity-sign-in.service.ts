@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { withPlatform } from '../../prisma/tenant.helpers';
 import { staffPasswordSignIn, type StaffPasswordSignIn } from '../services/staff-password-sign-in';
 import { handoffKey } from './identity-app-handoff';
+import { appRedirectUris } from '../../config/env.validation';
 import {
   ANY_ORGANISATION,
   accountsEndpoint,
@@ -77,8 +78,11 @@ export class IdentitySignInService {
   readonly enabled: boolean;
   /** STAFF_PASSWORD_SIGN_IN, resolved: whether the sign-in page shows the password form. */
   readonly staffPasswords: StaffPasswordSignIn;
-  /** IDENTITY_APP_REDIRECT_URI: where a mobile app's sign-in returns. Unset: apps cannot start one. */
-  readonly appRedirectUri: string | null;
+  /**
+   * IDENTITY_APP_REDIRECT_URI: where the mobile apps' sign-ins return (teacher app first, then the
+   * driver app…). Empty: apps cannot start one.
+   */
+  readonly appRedirectUris: readonly string[];
   /** Seals the hand-off to a mobile app (identity-app-handoff.ts). */
   readonly appHandoffKey: Buffer | null;
 
@@ -92,9 +96,12 @@ export class IdentitySignInService {
     this.redirectUri = config.get<string>('IDENTITY_SIGN_IN_REDIRECT_URI') ?? '';
     const appRedirect = config.get<string>('IDENTITY_APP_REDIRECT_URI');
     const sealingSecret = config.get<string>('JWT_REFRESH_SECRET');
-    this.appRedirectUri = this.enabled && appRedirect ? appRedirect : null;
+    this.appRedirectUris = this.enabled ? appRedirectUris(appRedirect) : [];
     this.appHandoffKey =
-      this.appRedirectUri !== null && sealingSecret ? handoffKey(sealingSecret) : null;
+      this.appRedirectUris.length > 0 && sealingSecret ? handoffKey(sealingSecret) : null;
+    if (this.appRedirectUris.length > 0 && config.get('IDENTITY_APP_TEST_SCHEMES') === 'allowed') {
+      this.logger.warn('IDENTITY_APP_TEST_SCHEMES=allowed: app scheme returns on (Testing only)');
+    }
     // The environment was validated at boot (config/env.validation.ts); parsing again is cheap.
     const parsed = this.enabled
       ? parseIdentityClients(
@@ -136,23 +143,43 @@ export class IdentitySignInService {
 
   /** Whether a mobile app may start a sign-in here. */
   get appsEnabled(): boolean {
-    return this.appRedirectUri !== null && this.appHandoffKey !== null;
+    return this.appRedirectUris.length > 0 && this.appHandoffKey !== null;
   }
 
   /**
    * `school`: the school code, or empty for a sign-in without one (`schoolCodeOptional`).
    * `app`: a mobile app's PKCE challenge, already checked by the caller.
+   * `options.appReturn`: which of the app return addresses (index into `appRedirectUris`) the
+   * sign-in goes back to; 0 (the first) when not given.
    */
   async start(
     school: string,
     app?: string,
-    options: { readonly mfa?: boolean } = {},
+    options: { readonly mfa?: boolean; readonly appReturn?: number } = {},
   ): Promise<{ url: string; pending: PendingSignIn } | null> {
     const client = school.trim() === '' ? this.withoutCode() : await this.resolve(school);
     if (client === undefined) return null;
     if (app !== undefined && !this.appsEnabled) return null;
+    const appReturn = options.appReturn ?? 0;
+    if (app !== undefined && this.appRedirectUris[appReturn] === undefined) return null;
     const started = beginSignIn(this.issuer, this.redirectUri, client, options);
-    return app === undefined ? started : { ...started, pending: { ...started.pending, app } };
+    if (app === undefined) return started;
+    return {
+      ...started,
+      pending: { ...started.pending, app, ...(appReturn > 0 ? { appReturn } : {}) },
+    };
+  }
+
+  /** The index of `address` among the app return addresses, or null when it is not one of them. */
+  appReturnIndex(address: unknown): number | null {
+    if (typeof address !== 'string') return null;
+    const index = this.appRedirectUris.indexOf(address);
+    return index < 0 ? null : index;
+  }
+
+  /** The app return address at `index`, or null when there is none. */
+  appRedirectUri(index = 0): string | null {
+    return this.appRedirectUris[index] ?? null;
   }
 
   async complete(

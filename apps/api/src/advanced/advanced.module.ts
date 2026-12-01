@@ -14,6 +14,16 @@ import { InventoryRepository } from './inventory/inventory.repository';
 import { ClinicController } from './clinic/clinic.controller';
 import { ClinicService } from './clinic/clinic.service';
 import { ClinicRepository } from './clinic/clinic.repository';
+import {
+  BusLiveController,
+  DriverController,
+  ParentBusController,
+  StudentBusController,
+} from './bus-trips/bus-trip.controller';
+import { BusTripService } from './bus-trips/bus-trip.service';
+import { BusTripRepository } from './bus-trips/bus-trip.repository';
+import { ParentScopeService } from '../parent-portal/common/parent-scope.service';
+import { StudentScopeService } from '../student-portal/common/student-scope.service';
 
 /**
  * Advanced modules (Phase 14): Bus Tracking, Library, Inventory, and School Clinic. Each
@@ -28,6 +38,10 @@ import { ClinicRepository } from './clinic/clinic.repository';
     LibraryController,
     InventoryController,
     ClinicController,
+    DriverController,
+    ParentBusController,
+    StudentBusController,
+    BusLiveController,
   ],
   providers: [
     BusService,
@@ -40,6 +54,10 @@ import { ClinicRepository } from './clinic/clinic.repository';
     InventoryRepository,
     ClinicService,
     ClinicRepository,
+    BusTripService,
+    BusTripRepository,
+    ParentScopeService,
+    StudentScopeService,
   ],
 })
 export class AdvancedModule {}

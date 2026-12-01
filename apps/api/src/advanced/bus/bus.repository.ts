@@ -78,6 +78,15 @@ export class BusRepository extends TenantRepository {
     return this.run((tx, tenantId) => tx.busStop.create({ data: { ...data, tenantId } }));
   }
 
+  /** Puts a stop on the map. Null when the stop is not in this tenant. */
+  setStopLocation(id: string, lat: number, lng: number): Promise<BusStop | null> {
+    return this.run(async (tx) => {
+      const stop = await tx.busStop.findFirst({ where: { id }, select: { id: true } });
+      if (!stop) return null;
+      return tx.busStop.update({ where: { id }, data: { lat, lng } });
+    });
+  }
+
   listStops(routeId: string): Promise<BusStop[]> {
     return this.run((tx) =>
       tx.busStop.findMany({ where: { routeId }, orderBy: { sequence: 'asc' } }),

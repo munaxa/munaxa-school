@@ -6,6 +6,7 @@ import 'core/push/push_service.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_controller.dart';
+import 'features/settings/app_lock_widgets.dart';
 import 'features/settings/locale_controller.dart';
 
 /// Root widget shared by all flavors. Supports Arabic (RTL) and English (LTR).
@@ -42,6 +43,8 @@ class _MunaxaAppState extends ConsumerState<MunaxaApp> {
       themeMode: ThemeMode.dark,
       locale: ref.watch(localeProvider),
       routerConfig: router,
+      // The fingerprint or face lock covers every screen while it is closed.
+      builder: (context, child) => AppLockGate(child: child ?? const SizedBox.shrink()),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

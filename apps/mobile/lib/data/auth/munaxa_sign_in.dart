@@ -3,10 +3,10 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
-/// "Sign in with Munaxa" for the teacher app (RFC 8252: the system browser, never a web view).
+/// "Sign in with Munaxa" for the staff apps (teacher, driver) (RFC 8252: the system browser, never a web view).
 ///
 /// The app makes a PKCE verifier, opens School's
-/// `/auth/identity/start?school=<code>&app=<challenge>` in the system browser, and Munaxa Identity
+/// `/auth/identity/start?school=<code>&app=<challenge>&return=<its address>` in the system browser, and Munaxa Identity
 /// signs the person in there. School then sends the browser back to the app's return address with
 /// a sealed hand-off, which only this app can redeem, because only it holds the verifier
 /// (`POST /auth/identity/app-session`). The person never types a School password.
@@ -36,7 +36,12 @@ class MunaxaSignIn {
     return base
         .resolve('auth/identity/start')
         .replace(
-          queryParameters: {'school': school.trim().toLowerCase(), 'app': challengeFor(verifier)},
+          queryParameters: {
+            'school': school.trim().toLowerCase(),
+            'app': challengeFor(verifier),
+            // Which app this is (teacher, driver…): School returns only to an address it lists.
+            'return': returnAddress.toString(),
+          },
         );
   }
 

@@ -32,6 +32,7 @@ export const SchoolRole = {
   StoreKeeper: 'StoreKeeper',
   FleetAdmin: 'FleetAdmin',
   BusSupervisor: 'BusSupervisor',
+  BusDriver: 'BusDriver',
   Parent: 'Parent',
   Student: 'Student',
 } as const;

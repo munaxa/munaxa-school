@@ -123,6 +123,14 @@ describe('beginSignIn', () => {
   it('round-trips the pending sign-in through the cookie value and refuses junk', () => {
     const { pending } = beginSignIn(ISSUER, REDIRECT, CLIENT);
     expect(decodePending(encodePending(pending))).toEqual(pending);
+    const app = 'a'.repeat(43);
+    const driver = { ...pending, app, appReturn: 1 };
+    expect(decodePending(encodePending(driver))).toEqual(driver);
+    for (const appReturn of [0, 8, 1.5, '1']) {
+      expect(decodePending(encodePending({ ...pending, app, appReturn } as never))).toBeNull();
+    }
+    // An app return address without an app sign-in is not something School writes.
+    expect(decodePending(encodePending({ ...pending, appReturn: 1 }))).toBeNull();
     expect(decodePending('not-json')).toBeNull();
     expect(decodePending(undefined)).toBeNull();
   });

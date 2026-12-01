@@ -53,7 +53,8 @@ export class IdentitySignInController {
    * `GET /api/v1/auth/identity/start?school=<school code>`: off to Identity, or back to sign-in.
    * Without `school` (or empty) where `schoolCode` is optional, Identity signs the person in to
    * their own organisation and the school is the one it belongs to (identity-sign-in.ts).
-   * A School mobile app adds `&app=<its PKCE challenge, S256>` (identity-app-handoff.ts).
+   * A School mobile app adds `&app=<its PKCE challenge, S256>` (identity-app-handoff.ts), and an
+   * app other than the first configured one adds `&return=<its own return address>`.
    */
   @Public()
   @Get('start')
@@ -61,21 +62,31 @@ export class IdentitySignInController {
   async start(
     @Query('school') school: unknown,
     @Query('app') app: unknown,
+    @Query('return') returnTo: unknown,
     @Res() res: Response,
   ): Promise<void> {
     const fromApp = app !== undefined;
+    // Which app return address: an app other than the first one names its own (it must be one of
+    // IDENTITY_APP_REDIRECT_URI exactly). Anything else never leaves School's sign-in page.
+    const appIndex = returnTo === undefined ? 0 : this.identity.appReturnIndex(returnTo);
+    if (appIndex === null || (returnTo !== undefined && !fromApp)) {
+      seeOther(res, `${LOGIN}?identity=unavailable`);
+      return;
+    }
     if (fromApp && (!isAppChallenge(app) || !this.identity.appsEnabled)) {
-      if (!this.backToApp(res, { error: 'unavailable' })) {
+      if (!this.backToApp(res, { error: 'unavailable' }, appIndex)) {
         seeOther(res, `${LOGIN}?identity=unavailable`);
       }
       return;
     }
     const started =
       typeof school === 'string' || school === undefined
-        ? await this.identity.start(school ?? '', fromApp ? app : undefined)
+        ? await this.identity.start(school ?? '', fromApp ? app : undefined, {
+            appReturn: appIndex,
+          })
         : null;
     if (started === null) {
-      if (!fromApp || !this.backToApp(res, { error: 'unavailable' })) {
+      if (!fromApp || !this.backToApp(res, { error: 'unavailable' }, appIndex)) {
         seeOther(res, `${LOGIN}?identity=unavailable`);
       }
       return;
@@ -130,8 +141,9 @@ export class IdentitySignInController {
     res.clearCookie(BINDING_COOKIE(), identityCookieOptions());
 
     const app = pending?.app;
+    const appIndex = pending?.appReturn ?? 0;
     const fail = (outcome: string): void => {
-      if (app === undefined || !this.backToApp(res, { error: outcome })) {
+      if (app === undefined || !this.backToApp(res, { error: outcome }, appIndex)) {
         seeOther(res, `${LOGIN}?identity=${outcome}`);
       }
     };
@@ -166,7 +178,7 @@ export class IdentitySignInController {
           },
           Date.now(),
         );
-        this.backToApp(res, { handoff });
+        this.backToApp(res, { handoff }, appIndex);
         return;
       }
       setAuthCookies(res, result.tokens, {
@@ -184,7 +196,7 @@ export class IdentitySignInController {
         // sets the factor up (first time) or asks for the code, then comes back here.
         const again =
           pending !== null && pending.mfa !== true
-            ? await this.identity.start(completed.school, app, { mfa: true })
+            ? await this.identity.start(completed.school, app, { mfa: true, appReturn: appIndex })
             : null;
         if (again === null) {
           fail('mfa-required');
@@ -201,9 +213,9 @@ export class IdentitySignInController {
     }
   }
 
-  /** Back to the mobile app's registered address. False when no app address is configured. */
-  private backToApp(res: Response, params: Record<string, string>): boolean {
-    const redirect = this.identity.appRedirectUri;
+  /** Back to the mobile app's registered address. False when that address is not configured. */
+  private backToApp(res: Response, params: Record<string, string>, index: number): boolean {
+    const redirect = this.identity.appRedirectUri(index);
     if (redirect === null) return false;
     seeOther(res, appReturn(redirect, params));
     return true;

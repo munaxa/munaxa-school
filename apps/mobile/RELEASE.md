@@ -1,6 +1,6 @@
-# Store builds (Parent, Student, Teacher)
+# Store builds (Parent, Student, Teacher, Driver)
 
-The `android/` and `ios/` folders are in the repository and set up for three apps from one
+The `android/` and `ios/` folders are in the repository and set up for four apps from one
 codebase. Nothing here holds a signing key: store builds need the owner's keys, added on the
 machine or CI secret store that builds releases, never in git.
 
@@ -9,6 +9,12 @@ machine or CI secret store that builds releases, never in git.
 | Munaxa Parent | `parent` | `lib/main_parent.dart` | `com.munaxa.parent` | `com.munaxa.parent` | `com.munaxa.parent` |
 | Munaxa Student | `student` | `lib/main_student.dart` | `com.munaxa.student` | `com.munaxa.student` | `com.munaxa.student` |
 | Munaxa Teacher | `teacher` | `lib/main_teacher.dart` | `com.munaxa.teacher` | `com.munaxa.teacher` | `com.munaxa.teacher` |
+| Munaxa Driver | `driver` | `lib/main_driver.dart` | `com.munaxa.driver` | not set up yet | `com.munaxa.driver` |
+
+Munaxa Driver shares the bus location only during a trip the driver starts (see
+`docs/security/bus-tracking.md`). Only its Android flavor asks for location
+(`android/app/src/driver/AndroidManifest.xml`). Its iOS scheme (`Debug-driver`, `Release-driver`,
+`Profile-driver`, location usage text and the `location` background mode) is the next iOS step.
 
 ## Development builds (no keys needed)
 
@@ -18,7 +24,11 @@ flutter build apk --debug --flavor teacher -t lib/main_teacher.dart
 flutter build ios --no-codesign --flavor teacher -t lib/main_teacher.dart   # on a Mac
 ```
 
-CI builds the Teacher debug APK on every pull request that changes `apps/mobile`.
+CI builds the Teacher debug APK on every pull request that changes `apps/mobile`, and keeps two
+installable Android test files pointed at the Testing School (`munaxa-android-test-apps`, 14 days):
+Munaxa Driver and Munaxa Parent, profile builds signed with the debug key, so they install from a
+file but can never be uploaded to Google Play. The map style can be changed with
+`--dart-define=MAP_STYLE_LIGHT=…` and `MAP_STYLE_DARK=…` (default: OpenFreeMap).
 
 ## Android release (owner step)
 
@@ -48,8 +58,10 @@ sign-in return scheme (`MUNAXA_SIGN_IN_SCHEME`).
 Production School accepts only a verified https return address (see
 `docs/security/identity-sign-in.md`, "The teacher app"). Once the signing keys exist:
 
-1. Choose the return link, for example `https://<school host>/app/signed-in`, and set School's
-   `IDENTITY_APP_REDIRECT_URI` and the app's `--dart-define=MUNAXA_SIGN_IN_RETURN` to it.
+1. Choose a return link per staff app, for example `https://<school host>/app/signed-in` (teacher)
+   and `https://<school host>/driver/signed-in` (Munaxa Driver), list both in School's
+   `IDENTITY_APP_REDIRECT_URI` (comma-separated) and set each app's
+   `--dart-define=MUNAXA_SIGN_IN_RETURN` to its own.
 2. Android App Links: publish `/.well-known/assetlinks.json` on the School host with
    `com.munaxa.teacher` and the SHA-256 fingerprint of the Play app signing key, and add an
    `android:autoVerify="true"` https intent filter for that host to the callback activity in

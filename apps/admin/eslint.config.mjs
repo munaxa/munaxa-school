@@ -8,6 +8,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
  * identically (no reliance on the legacy `next lint` config patching).
  */
 export default [
+  // Plain Node build helpers (no TypeScript project): see scripts/copy-map-worker.mjs.
+  { ignores: ['scripts/**'] },
   ...next,
   {
     plugins: {

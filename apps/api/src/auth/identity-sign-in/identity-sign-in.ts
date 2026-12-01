@@ -202,6 +202,11 @@ export interface PendingSignIn {
    */
   readonly app?: string;
   /**
+   * Which of the configured app return addresses (`IDENTITY_APP_REDIRECT_URI`) the app asked for,
+   * when it is not the first one. Only an index into the configured list, never an address.
+   */
+  readonly appReturn?: number;
+  /**
    * Set when this sign-in asked Identity for two-step verification (`acr_values=mfa`): a School
    * role that needs it signed in without it, so School asked once more. Never asked twice.
    */
@@ -257,6 +262,10 @@ export const organisationsEndpoint = (issuer: string): string =>
 export const isAppChallenge = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 
+/** A non-first app return address: 1 to 7 (`MAX_APP_REDIRECT_URIS` is 8). */
+export const isAppReturnIndex = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 7;
+
 export function encodePending(pending: PendingSignIn): string {
   return Buffer.from(JSON.stringify(pending), 'utf8').toString('base64url');
 }
@@ -268,13 +277,15 @@ export function decodePending(raw: string | undefined): PendingSignIn | null {
       string,
       unknown
     >;
-    const { state, nonce, verifier, school, app, mfa } = value;
+    const { state, nonce, verifier, school, app, appReturn, mfa } = value;
     if (
       typeof state !== 'string' ||
       typeof nonce !== 'string' ||
       typeof verifier !== 'string' ||
       typeof school !== 'string' ||
       (app !== undefined && !isAppChallenge(app)) ||
+      (appReturn !== undefined && !isAppReturnIndex(appReturn)) ||
+      (appReturn !== undefined && app === undefined) ||
       (mfa !== undefined && mfa !== true)
     ) {
       return null;
@@ -285,6 +296,7 @@ export function decodePending(raw: string | undefined): PendingSignIn | null {
       verifier,
       school,
       ...(app === undefined ? {} : { app }),
+      ...(appReturn === undefined ? {} : { appReturn }),
       ...(mfa === true ? { mfa: true as const } : {}),
     };
   } catch {

@@ -33,7 +33,8 @@ Object.assign(process.env, {
   STAFF_PASSWORD_SIGN_IN: 'disabled',
   IDENTITY_ISSUER: ISSUER,
   IDENTITY_SIGN_IN_REDIRECT_URI: 'https://school.test.munaxa.com/api/v1/auth/identity/callback',
-  IDENTITY_APP_REDIRECT_URI: 'com.munaxa.teacher://signed-in',
+  // The teacher app first (it sends no `return`), then the driver app.
+  IDENTITY_APP_REDIRECT_URI: 'com.munaxa.teacher://signed-in,com.munaxa.driver://signed-in',
   JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET ?? 'e2e-refresh-secret-0123456789',
   IDENTITY_SIGN_IN_CLIENTS: `${SLUG}|${CLIENT_ID}|${SLUG}`,
   IDENTITY_SIGN_IN_CLIENT_SECRETS: `${CLIENT_ID}=${SECRET}`,
@@ -143,10 +144,20 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
     await app.close();
   });
 
-  async function signIn(subject: string, email = EMAIL, mfa = false, appChallenge?: string) {
+  async function signIn(
+    subject: string,
+    email = EMAIL,
+    mfa = false,
+    appChallenge?: string,
+    appReturn?: string,
+  ) {
     const start = await request(app.getHttpServer())
       .get('/api/v1/auth/identity/start')
-      .query({ school: SLUG, ...(appChallenge ? { app: appChallenge } : {}) });
+      .query({
+        school: SLUG,
+        ...(appChallenge ? { app: appChallenge } : {}),
+        ...(appReturn ? { return: appReturn } : {}),
+      });
     expect(start.status).toBe(303);
     const authorize = new URL(start.headers.location as string);
     expect(authorize.origin + authorize.pathname).toBe(`${ISSUER}/api/auth/oidc/authorize`);
@@ -386,6 +397,36 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
           'error',
         ),
       ).toBe('mfa-required');
+    });
+
+    it('returns the driver app to its own address, including after the second-factor round', async () => {
+      const driver = 'com.munaxa.driver://signed-in';
+      const toDriver = (location: string): URLSearchParams => {
+        const url = new URL(location);
+        expect(`${url.protocol}//${url.host}${url.pathname}`).toBe(driver);
+        return new URLSearchParams(url.hash.slice(1));
+      };
+      const callback = await signIn('identity-subject-1', EMAIL, false, challenge, driver);
+      expect(callback.status).toBe(303);
+      expect(toDriver(callback.headers.location as string).get('handoff')).toBeTruthy();
+
+      const first = await signIn('admin-subject', ADMIN_EMAIL, false, challenge, driver);
+      const refused = await stepUp(first, 'admin-subject', ADMIN_EMAIL, false);
+      expect(toDriver(refused.headers.location as string).get('error')).toBe('mfa-required');
+    });
+
+    it('never returns to an app address that is not configured', async () => {
+      for (const query of [
+        { school: SLUG, app: challenge, return: 'com.evil.app://signed-in' },
+        { school: SLUG, return: 'com.munaxa.driver://signed-in' },
+      ]) {
+        const start = await request(app.getHttpServer())
+          .get('/api/v1/auth/identity/start')
+          .query(query);
+        expect(start.status).toBe(303);
+        expect(start.headers.location).toBe('/login?identity=unavailable');
+        expect(start.headers['set-cookie']).toBeUndefined();
+      }
     });
 
     it('refuses a start whose challenge is not an S256 challenge', async () => {

@@ -79,6 +79,7 @@ void main() {
     );
     expect(start.queryParameters['school'], 'al-noor');
     expect(start.queryParameters['app'], 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+    expect(start.queryParameters['return'], 'com.munaxa.teacher://signed-in');
     expect(start.toString(), isNot(contains(verifier)));
   });
 
