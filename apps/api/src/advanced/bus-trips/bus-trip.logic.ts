@@ -17,7 +17,6 @@ export const MAX_PLAUSIBLE_SPEED_KMH = 150;
 export const MAX_ACCURACY_M = 200;
 /** A phone clock may run this far ahead of the server before its points are dropped. */
 export const CLOCK_SKEW_MS = 60_000;
-/** Parents see a live position only if it is fresher than this; older shows as "waiting". */
 /** A trip whose bus has not moved this far... */
 export const IDLE_RADIUS_M = 250;
 /** ...for this long (or sent nothing for this long) ends by itself: a forgotten End trip. */
@@ -49,6 +48,7 @@ export function isIdle(movedAt: Date | null, startedAt: Date, now: Date): boolea
   return now.getTime() - (movedAt ?? startedAt).getTime() >= IDLE_END_MS;
 }
 
+/** Parents see a live position only if it is fresher than this; older shows as "waiting". */
 export const LIVE_FRESH_MS = 2 * 60 * 1000;
 
 export interface IncomingPoint {
