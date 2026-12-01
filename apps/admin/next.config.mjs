@@ -11,6 +11,27 @@ const apiOrigin = (() => {
   }
 })();
 
+// The live bus map (fleet/live-map.tsx) loads its style, tiles, fonts and icons from the map
+// host by fetch, and runs the map library's worker from a blob: URL.
+const MAP_STYLE_DEFAULTS = [
+  'https://tiles.openfreemap.org/styles/positron',
+  'https://tiles.openfreemap.org/styles/dark',
+];
+const mapOrigins = [
+  ...new Set(
+    [process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT, process.env.NEXT_PUBLIC_MAP_STYLE_DARK]
+      .map((value, i) => value || MAP_STYLE_DEFAULTS[i])
+      .flatMap((value) => {
+        try {
+          const url = new URL(value);
+          return url.protocol === 'https:' ? [url.origin] : [];
+        } catch {
+          return [];
+        }
+      }),
+  ),
+].join(' ');
+
 // Pragmatic CSP for a client-rendered Next app without nonce plumbing: blocks external
 // script injection, framing, and form exfiltration. 'unsafe-inline' for script/style is
 // required by Next's hydration bootstrap; tightening to nonces is a future refinement.
@@ -20,7 +41,10 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin} https://*.ingest.sentry.io`.replace(/\s+/g, ' ').trim(),
+  `connect-src 'self' ${apiOrigin} ${mapOrigins} https://*.ingest.sentry.io`
+    .replace(/\s+/g, ' ')
+    .trim(),
+  "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -50,10 +74,11 @@ const nextConfig = {
         return '';
       }
     })();
-    const apiTarget = (process.env.API_PROXY_TARGET || fromPublic || 'http://localhost:4000').replace(
-      /\/+$/,
-      '',
-    );
+    const apiTarget = (
+      process.env.API_PROXY_TARGET ||
+      fromPublic ||
+      'http://localhost:4000'
+    ).replace(/\/+$/, '');
     return [{ source: '/api/v1/:path*', destination: `${apiTarget}/api/v1/:path*` }];
   },
   // Security headers (OWASP A05). CSP is production-only: dev needs eval for fast refresh.
@@ -92,6 +117,4 @@ const sentryOptions = {
   project: process.env.SENTRY_PROJECT,
 };
 
-export default process.env.SENTRY_DSN
-  ? withSentryConfig(nextConfig, sentryOptions)
-  : nextConfig;
+export default process.env.SENTRY_DSN ? withSentryConfig(nextConfig, sentryOptions) : nextConfig;

@@ -120,6 +120,13 @@ export class BusService {
     });
   }
 
+  /** The office places a stop on the map (parents then see their stop and how far the bus is). */
+  async setStopLocation(id: string, dto: UpdateBusLocationDto): Promise<BusStop> {
+    const stop = await this.repo.setStopLocation(id, dto.lat, dto.lng);
+    if (!stop) throw new NotFoundException('Stop not found');
+    return stop;
+  }
+
   listStops(routeId: string): Promise<BusStop[]> {
     return this.repo.listStops(routeId);
   }

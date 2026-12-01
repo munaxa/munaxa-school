@@ -16,6 +16,8 @@ sensitive, so every rule below is enforced by the API, not by the screens.
 | A parent sees a position only for their own child (`ParentStudent`), only for a bus on the child's route, and only during a trip of the round the child rides (1st, 2nd or both). The response carries no bus id, driver name or driver phone. | `BusTripService.parentView` / `familyView` |
 | A student sees only their own bus, under the same rules. | `StudentBusController` |
 | The office (`bus:read`) sees every bus live with its driver, and trip paths. `bus:manage` can end a trip a driver forgot. | `BusLiveController` |
+| Only `bus:manage` can place a stop on the map (`PATCH /bus/routes/stops/:id/location`, valid latitude and longitude only). | `BusController.setStopLocation` |
+| The office's Live buses page (School website, Transport) asks for positions every 10 seconds only while it is open and visible. Its map loads only the map host named at build time (the page's `connect-src`), and its worker from `blob:` (`worker-src`). | `apps/admin` `fleet/live.tsx`, `next.config.mjs` |
 | Stored points are deleted after 30 days (when the school next starts a trip). The live position is overwritten with each upload. | `startTrip` retention |
 | Each school sees only its own trips and points (row-level security on `BusTrip` and `BusTripPoint`). | migration |
 | The whole feature is off unless the school turns on `bus_tracking`. | `FeatureFlagGuard` |

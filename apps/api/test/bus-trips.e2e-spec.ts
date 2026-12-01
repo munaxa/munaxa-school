@@ -28,6 +28,7 @@ describe('Live bus trips (e2e)', () => {
   let childRound2: string; // parent1's child: same route, round 2
   let strangerChild: string; // parent2's child: no bus
   let tripId: string;
+  let stopId: string; // the route's stop (Gate 3)
 
   const auth = (who: string) => ({ Authorization: `Bearer ${tokens[who]}` });
   const http = () => request(app.getHttpServer());
@@ -129,6 +130,7 @@ describe('Live bus trips (e2e)', () => {
       const stop = await tx.busStop.create({
         data: { tenantId: TENANT, routeId: route.id, name: 'Gate 3', lat: 31.96, lng: 35.92 },
       });
+      stopId = stop.id;
       busId = (
         await tx.bus.create({
           data: {
@@ -334,6 +336,32 @@ describe('Live bus trips (e2e)', () => {
     expect(path.body).toHaveLength(2);
     await http().get('/api/v1/bus/live').set(auth('teacher')).expect(403);
     await http().get(`/api/v1/bus/trips/${tripId}/points`).set(auth('p1')).expect(403);
+  });
+
+  it('lets only the office place a stop on the map', async () => {
+    const res = await http()
+      .patch(`/api/v1/bus/routes/stops/${stopId}/location`)
+      .set(auth('admin'))
+      .send({ lat: 31.961, lng: 35.921 })
+      .expect(200);
+    expect([res.body.lat, res.body.lng]).toEqual([31.961, 35.921]);
+    for (const who of ['d1', 'teacher', 'p1']) {
+      await http()
+        .patch(`/api/v1/bus/routes/stops/${stopId}/location`)
+        .set(auth(who))
+        .send({ lat: 0, lng: 0 })
+        .expect(403);
+    }
+    await http()
+      .patch(`/api/v1/bus/routes/stops/${stopId}/location`)
+      .set(auth('admin'))
+      .send({ lat: 91, lng: 0 })
+      .expect(400);
+    await http()
+      .patch('/api/v1/bus/routes/stops/00000000-0000-4000-8000-000000000000/location')
+      .set(auth('admin'))
+      .send({ lat: 1, lng: 1 })
+      .expect(404);
   });
 
   it('keeps one open trip per bus', async () => {

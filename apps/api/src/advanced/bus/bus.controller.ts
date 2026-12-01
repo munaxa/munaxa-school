@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -63,6 +64,13 @@ export class BusController {
   @ApiOperation({ summary: 'Add a stop to a route' })
   createStop(@Body() dto: CreateBusStopDto) {
     return this.service.createStop(dto);
+  }
+
+  @Patch('routes/stops/:id/location')
+  @RequirePermissions(Permission.BUS_MANAGE)
+  @ApiOperation({ summary: "Place a stop on the map (the office's Live buses page)" })
+  setStopLocation(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBusLocationDto) {
+    return this.service.setStopLocation(id, dto);
   }
 
   @Get('routes/:routeId/stops')

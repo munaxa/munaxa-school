@@ -22,6 +22,7 @@ import { UnassignedStudents } from './unassigned';
 import { RouteStudentsDrawer } from './route-students';
 import { BulkImport } from './bulk-import';
 import { Setup } from './setup';
+import { LiveBuses } from './live';
 import { useTransport, type RouteVM } from './lib';
 
 export default function FleetPage() {
@@ -93,6 +94,7 @@ function Transport() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="dashboard">{t('transport.tabs.dashboard')}</TabsTrigger>
+          <TabsTrigger value="live">{t('transport.tabs.live')}</TabsTrigger>
           <TabsTrigger value="areas">{t('transport.tabs.areas')}</TabsTrigger>
           <TabsTrigger value="unassigned">{t('transport.tabs.unassigned')}</TabsTrigger>
           <TabsTrigger value="import">{t('transport.tabs.import')}</TabsTrigger>
@@ -105,6 +107,16 @@ function Transport() {
           ) : (
             <RouteDashboard data={data} onManage={setActiveRoute} />
           )}
+        </TabsContent>
+        <TabsContent value="live" className="pt-4">
+          {/* Mounted only while open: it asks for positions every 10 seconds. */}
+          {tab === 'live' ? (
+            data.loading ? (
+              <CardSkeleton />
+            ) : (
+              <LiveBuses data={data} canManage={canManage} />
+            )
+          ) : null}
         </TabsContent>
         <TabsContent value="areas" className="pt-4">
           {data.loading ? <CardSkeleton /> : <AreaPlanning data={data} onManage={setActiveRoute} />}
