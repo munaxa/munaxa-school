@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl';
+import type { GeoJSONSource, LngLatBounds, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 /**
@@ -302,7 +302,7 @@ export function LiveMap({
 
 function fitTo(
   map: MapLibreMap,
-  Bounds: typeof import('maplibre-gl').LngLatBounds,
+  Bounds: typeof LngLatBounds,
   points: [number, number][],
 ): void {
   const first = points[0];
