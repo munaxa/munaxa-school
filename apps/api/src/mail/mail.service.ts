@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.validation';
+import { schoolPalette } from '../branding/school-palette.generated';
 
 export interface SendMailInput {
   to: string | string[];
@@ -109,17 +110,17 @@ export class MailService {
     ].join('\n');
 
     const html = [
-      `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;color:#1a1a1a">`,
-      `<h2 style="color:#7A3FFF;margin-bottom:4px">Munaxa Temporary Password</h2>`,
+      `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;color:${schoolPalette.light.foreground}">`,
+      `<h2 style="color:${schoolPalette.light.primaryStrong};margin-bottom:4px">Munaxa Temporary Password</h2>`,
       `<p>Hello ${escapeHtml(userName)}</p>`,
       `<p>A temporary password has been generated for your account.</p>`,
       `<p style="margin-bottom:4px">Temporary Password:</p>`,
-      `<p style="font-size:20px;font-family:monospace;background:#f4f0ff;padding:12px 16px;` +
+      `<p style="font-size:20px;font-family:monospace;background:${schoolPalette.light.accent};color:${schoolPalette.light.accentForeground};padding:12px 16px;` +
         `border-radius:8px;letter-spacing:1px;margin-top:0">${escapeHtml(params.temporaryPassword)}</p>`,
       `<p><strong>This password expires in 24 hours.</strong></p>`,
       `<p>For security reasons, you will be required to create a new password immediately after logging in.</p>`,
-      `<p style="color:#888;font-size:12px">If you did not request this reset, contact your school administrator.</p>`,
-      `<p style="color:#888;font-size:12px">Munaxa School OS</p>`,
+      `<p style="color:${schoolPalette.light.mutedForeground};font-size:12px">If you did not request this reset, contact your school administrator.</p>`,
+      `<p style="color:${schoolPalette.light.mutedForeground};font-size:12px">Munaxa School OS</p>`,
       `</div>`,
     ].join('');
 

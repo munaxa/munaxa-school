@@ -14,7 +14,7 @@
     "test": "echo \"no tests yet\" && exit 0"
   },
   "dependencies": {
-    "@munaxa/platform": "^1.5.2",
+    "@munaxa/platform": "^1.8.0",
     "@munaxa/theme": "^1.1.1",
     "@munaxa/tokens": "^1.1.1",
     "@munaxa/ui": "^1.1.1",
