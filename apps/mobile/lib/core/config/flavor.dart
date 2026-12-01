@@ -1,5 +1,5 @@
-/// Build flavor for the Munaxa mobile apps. One codebase, three audiences.
-enum Flavor { parent, student, teacher }
+/// Build flavor for the Munaxa mobile apps. One codebase, four audiences.
+enum Flavor { parent, student, teacher, driver }
 
 class AppConfig {
   const AppConfig({

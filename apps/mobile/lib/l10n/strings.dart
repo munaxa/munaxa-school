@@ -15,6 +15,13 @@ class AppStrings {
     if (entry == null) return key;
     return entry[lang] ?? entry['en'] ?? key;
   }
+
+  /// [t] with `{name}` placeholders filled in, e.g. `s.f('bus.km', {'n': '2.3'})`.
+  String f(String key, Map<String, String> values) {
+    var text = t(key);
+    values.forEach((name, value) => text = text.replaceAll('{$name}', value));
+    return text;
+  }
 }
 
 /// Active strings for the current locale. `final s = ref.watch(stringsProvider); s.t('auth.signIn')`.
@@ -38,7 +45,7 @@ const Map<String, Map<String, String>> _catalog = {
   'auth.password': {'en': 'Password', 'ar': 'كلمة المرور'},
   'auth.identifierRequired': {
     'en': 'Enter your email or username',
-    'ar': 'أدخل بريدك الإلكتروني أو اسم المستخدم'
+    'ar': 'أدخل بريدك الإلكتروني أو اسم المستخدم',
   },
   'auth.passwordRequired': {'en': 'Enter your password', 'ar': 'أدخل كلمة المرور'},
   'auth.signIn': {'en': 'Sign in', 'ar': 'تسجيل الدخول'},
@@ -49,32 +56,36 @@ const Map<String, Map<String, String>> _catalog = {
   'auth.usePassword': {'en': 'Sign in with a password', 'ar': 'تسجيل الدخول بكلمة مرور'},
   'auth.munaxa.failed': {
     'en': 'Sign in with Munaxa did not finish. Try again.',
-    'ar': 'لم يكتمل تسجيل الدخول عبر Munaxa. حاول مرة أخرى.'
+    'ar': 'لم يكتمل تسجيل الدخول عبر Munaxa. حاول مرة أخرى.',
   },
   'auth.munaxa.cancelled': {'en': 'Sign in was cancelled.', 'ar': 'أُلغي تسجيل الدخول.'},
   'auth.munaxa.unavailable': {
     'en': 'This school does not sign in with Munaxa yet.',
-    'ar': 'هذه المدرسة لا تستخدم تسجيل الدخول عبر Munaxa بعد.'
+    'ar': 'هذه المدرسة لا تستخدم تسجيل الدخول عبر Munaxa بعد.',
   },
   'auth.munaxa.no-account': {
     'en': 'No account at this school uses that Munaxa sign-in. Ask your school administrator.',
-    'ar': 'لا يوجد حساب في هذه المدرسة مرتبط بحساب Munaxa هذا. راجع مسؤول المدرسة.'
+    'ar': 'لا يوجد حساب في هذه المدرسة مرتبط بحساب Munaxa هذا. راجع مسؤول المدرسة.',
   },
   'auth.munaxa.blocked': {
     'en': 'This account cannot sign in right now. Ask your school administrator.',
-    'ar': 'لا يمكن لهذا الحساب تسجيل الدخول حاليًا. راجع مسؤول المدرسة.'
+    'ar': 'لا يمكن لهذا الحساب تسجيل الدخول حاليًا. راجع مسؤول المدرسة.',
   },
   'auth.munaxa.mfa-required': {
-    'en': 'Two-step verification could not be completed. Sign in again with the code from your authenticator app, or ask your school administrator.',
-    'ar': 'تعذّر إكمال التحقق بخطوتين. سجّل الدخول مجددًا بالرمز من تطبيق المصادقة، أو راجع مسؤول المدرسة.'
+    'en':
+        'Two-step verification could not be completed. Sign in again with the code from your authenticator app, or ask your school administrator.',
+    'ar':
+        'تعذّر إكمال التحقق بخطوتين. سجّل الدخول مجددًا بالرمز من تطبيق المصادقة، أو راجع مسؤول المدرسة.',
   },
   'auth.munaxa.unverified-email': {
-    'en': 'Your Munaxa email address is not confirmed yet. Open the invitation email from Munaxa, or ask your school administrator to send it again.',
-    'ar': 'لم يتم تأكيد بريدك الإلكتروني في Munaxa بعد. افتح رسالة الدعوة من Munaxa، أو اطلب من مسؤول المدرسة إرسالها مجددًا.'
+    'en':
+        'Your Munaxa email address is not confirmed yet. Open the invitation email from Munaxa, or ask your school administrator to send it again.',
+    'ar':
+        'لم يتم تأكيد بريدك الإلكتروني في Munaxa بعد. افتح رسالة الدعوة من Munaxa، أو اطلب من مسؤول المدرسة إرسالها مجددًا.',
   },
   'auth.signInFailed': {
     'en': 'Sign in failed. Check your credentials.',
-    'ar': 'فشل تسجيل الدخول. تحقّق من بياناتك.'
+    'ar': 'فشل تسجيل الدخول. تحقّق من بياناتك.',
   },
 
   // Auth — change password
@@ -82,26 +93,26 @@ const Map<String, Map<String, String>> _catalog = {
   'auth.chooseNewPassword': {'en': 'Choose a new password', 'ar': 'اختر كلمة مرور جديدة'},
   'auth.tempPasswordHint': {
     'en': 'Your account uses a temporary password. Set your own to continue.',
-    'ar': 'يستخدم حسابك كلمة مرور مؤقتة. عيّن كلمتك للمتابعة.'
+    'ar': 'يستخدم حسابك كلمة مرور مؤقتة. عيّن كلمتك للمتابعة.',
   },
   'auth.currentPassword': {
     'en': 'Current (temporary) password',
-    'ar': 'كلمة المرور الحالية (المؤقتة)'
+    'ar': 'كلمة المرور الحالية (المؤقتة)',
   },
   'auth.newPassword': {'en': 'New password', 'ar': 'كلمة المرور الجديدة'},
   'auth.currentPasswordRequired': {
     'en': 'Enter the current password',
-    'ar': 'أدخل كلمة المرور الحالية'
+    'ar': 'أدخل كلمة المرور الحالية',
   },
   'auth.passwordRule': {
     'en': 'At least 10 characters, with upper, lower and a digit',
-    'ar': '10 أحرف على الأقل، مع حرف كبير وصغير ورقم'
+    'ar': '10 أحرف على الأقل، مع حرف كبير وصغير ورقم',
   },
   'auth.savePassword': {'en': 'Save password', 'ar': 'حفظ كلمة المرور'},
   'auth.saving': {'en': 'Saving…', 'ar': 'جارٍ الحفظ…'},
   'auth.changePasswordFailed': {
     'en': 'Could not change the password. Check the current one and try again.',
-    'ar': 'تعذّر تغيير كلمة المرور. تحقّق من الحالية وحاول مجددًا.'
+    'ar': 'تعذّر تغيير كلمة المرور. تحقّق من الحالية وحاول مجددًا.',
   },
 
   // Parent tabs
@@ -141,7 +152,7 @@ const Map<String, Map<String, String>> _catalog = {
   'teacher.now': {'en': 'Now', 'ar': 'الآن'},
   'teacher.noClasses': {
     'en': 'No classes are assigned to you yet. Ask your school administrator.',
-    'ar': 'لم تُسند إليك صفوف بعد. تواصل مع إدارة المدرسة.'
+    'ar': 'لم تُسند إليك صفوف بعد. تواصل مع إدارة المدرسة.',
   },
   'teacher.students': {'en': 'students', 'ar': 'طالب'},
   'teacher.classTeacher': {'en': 'Class teacher', 'ar': 'مربّي الصف'},
@@ -149,7 +160,10 @@ const Map<String, Map<String, String>> _catalog = {
   'teacher.homework': {'en': 'Homework', 'ar': 'الواجبات'},
   'teacher.grades': {'en': 'Grades', 'ar': 'الدرجات'},
   'teacher.setHomework': {'en': 'Set homework', 'ar': 'إضافة واجب'},
-  'teacher.noHomework': {'en': 'No homework for this class yet.', 'ar': 'لا توجد واجبات لهذا الصف بعد.'},
+  'teacher.noHomework': {
+    'en': 'No homework for this class yet.',
+    'ar': 'لا توجد واجبات لهذا الصف بعد.',
+  },
   'teacher.due': {'en': 'Due', 'ar': 'الموعد'},
   'teacher.remove': {'en': 'Remove', 'ar': 'حذف'},
   'teacher.subject': {'en': 'Subject', 'ar': 'المادة'},
@@ -166,11 +180,11 @@ const Map<String, Map<String, String>> _catalog = {
   'teacher.gradesSaved': {'en': 'Grades saved', 'ar': 'تم حفظ الدرجات'},
   'teacher.fillAssessment': {
     'en': 'Add the subject, the assessment name and the maximum score.',
-    'ar': 'أضف المادة واسم التقييم والعلامة القصوى.'
+    'ar': 'أضف المادة واسم التقييم والعلامة القصوى.',
   },
   'teacher.scoreRange': {
     'en': 'Each score must be between 0 and the maximum.',
-    'ar': 'يجب أن تكون كل علامة بين 0 والعلامة القصوى.'
+    'ar': 'يجب أن تكون كل علامة بين 0 والعلامة القصوى.',
   },
   'teacher.enterAScore': {'en': 'Enter at least one score.', 'ar': 'أدخل علامة واحدة على الأقل.'},
   'teacher.messageClass': {'en': 'Message the class', 'ar': 'مراسلة الصف'},
@@ -181,7 +195,7 @@ const Map<String, Map<String, String>> _catalog = {
   'teacher.toClass': {'en': 'To class', 'ar': 'إلى الصف'},
   'teacher.messageAudience': {
     'en': 'Students in this class and their parents will get this message.',
-    'ar': 'سيصل هذا الإشعار إلى طلاب الصف وأولياء أمورهم.'
+    'ar': 'سيصل هذا الإشعار إلى طلاب الصف وأولياء أمورهم.',
   },
   'teacher.messageTitle': {'en': 'Subject line', 'ar': 'العنوان'},
   'teacher.messageBody': {'en': 'Message', 'ar': 'الرسالة'},
@@ -191,7 +205,7 @@ const Map<String, Map<String, String>> _catalog = {
   'teacher.sendFailed': {'en': 'Could not send. Try again.', 'ar': 'تعذّر الإرسال. حاول مجددًا.'},
   'teacher.fillMessage': {
     'en': 'Choose a class and write a subject line and a message.',
-    'ar': 'اختر الصف واكتب العنوان والرسالة.'
+    'ar': 'اختر الصف واكتب العنوان والرسالة.',
   },
   'account.name': {'en': 'Name', 'ar': 'الاسم'},
 
@@ -212,7 +226,7 @@ const Map<String, Map<String, String>> _catalog = {
   // Empty states
   'empty.noChildren': {
     'en': 'No children are linked to your account yet.',
-    'ar': 'لا يوجد أبناء مرتبطون بحسابك بعد.'
+    'ar': 'لا يوجد أبناء مرتبطون بحسابك بعد.',
   },
   'empty.noTimetable': {'en': 'No timetable yet.', 'ar': 'لا يوجد جدول بعد.'},
   'empty.noHomework': {'en': 'No homework. Enjoy! 🎉', 'ar': 'لا توجد واجبات. استمتع! 🎉'},
@@ -220,15 +234,18 @@ const Map<String, Map<String, String>> _catalog = {
   'empty.noNotifications': {'en': 'No notifications.', 'ar': 'لا توجد إشعارات.'},
   'empty.noRequests': {
     'en': 'No leave or absence requests yet.',
-    'ar': 'لا توجد طلبات إجازة أو غياب بعد.'
+    'ar': 'لا توجد طلبات إجازة أو غياب بعد.',
   },
   'empty.noBookings': {'en': 'No bookings yet.', 'ar': 'لا توجد حجوزات بعد.'},
   'empty.noOpenSlots': {'en': 'No open slots right now.', 'ar': 'لا توجد مواعيد متاحة حاليًا.'},
   'empty.noDocuments': {
     'en': 'No documents for this child yet.',
-    'ar': 'لا توجد مستندات لهذا الطفل بعد.'
+    'ar': 'لا توجد مستندات لهذا الطفل بعد.',
   },
-  'empty.noSections': {'en': 'No classrooms found for this school.', 'ar': 'لا توجد شُعب لهذه المدرسة.'},
+  'empty.noSections': {
+    'en': 'No classrooms found for this school.',
+    'ar': 'لا توجد شُعب لهذه المدرسة.',
+  },
   'empty.noStudents': {'en': 'No students in this section.', 'ar': 'لا يوجد طلاب في هذه الشعبة.'},
 
   // Requests
@@ -243,11 +260,11 @@ const Map<String, Map<String, String>> _catalog = {
   'requests.selectChildFirst': {'en': 'Select a child first.', 'ar': 'اختر طفلًا أولًا.'},
   'requests.pickDatesReason': {
     'en': 'Pick dates and add a reason.',
-    'ar': 'اختر التواريخ وأضف سببًا.'
+    'ar': 'اختر التواريخ وأضف سببًا.',
   },
   'requests.submitFailed': {
     'en': 'Could not submit the request. Try again.',
-    'ar': 'تعذّر إرسال الطلب. حاول مجددًا.'
+    'ar': 'تعذّر إرسال الطلب. حاول مجددًا.',
   },
   'common.cancel': {'en': 'Cancel', 'ar': 'إلغاء'},
 
@@ -278,11 +295,121 @@ const Map<String, Map<String, String>> _catalog = {
   'class.saved': {'en': 'Attendance saved', 'ar': 'تم حفظ الحضور'},
   'class.queued': {
     'en': 'Saved locally — will sync when online.',
-    'ar': 'تم الحفظ محليًا — ستتم المزامنة عند الاتصال.'
+    'ar': 'تم الحفظ محليًا — ستتم المزامنة عند الاتصال.',
   },
   'class.pendingSync': {'en': 'mark(s) waiting to sync', 'ar': 'علامة بانتظار المزامنة'},
 
   // Account
   'account.roles': {'en': 'Roles', 'ar': 'الأدوار'},
   'account.school': {'en': 'School', 'ar': 'المدرسة'},
+
+  // Live bus (parents and students)
+  'bus.tab': {'en': 'Bus', 'ar': 'الحافلة'},
+  'bus.onTheWay': {'en': 'On the way', 'ar': 'في الطريق'},
+  'bus.waitingSignal': {'en': 'Waiting for signal', 'ar': 'بانتظار الإشارة'},
+  'bus.notOnTrip': {'en': 'Not on a trip now', 'ar': 'ليست في رحلة الآن'},
+  'bus.notOnTripHint': {
+    'en': 'You will see the bus here as soon as the driver starts the trip.',
+    'ar': 'ستظهر الحافلة هنا فور بدء السائق للرحلة.',
+  },
+  'bus.updatedSecs': {'en': 'Updated {n} s ago', 'ar': 'آخر تحديث قبل {n} ث'},
+  'bus.updatedMins': {'en': 'Updated {n} min ago', 'ar': 'آخر تحديث قبل {n} د'},
+  'bus.fromStop': {'en': 'About {d} from your stop', 'ar': 'على بعد {d} تقريبًا من محطتك'},
+  'bus.km': {'en': '{n} km', 'ar': '{n} كم'},
+  'bus.m': {'en': '{n} m', 'ar': '{n} م'},
+  'bus.yourStop': {'en': 'Your stop', 'ar': 'محطتك'},
+  'bus.pickupAt': {'en': 'Pickup {t}', 'ar': 'الصعود {t}'},
+  'bus.route': {'en': 'Route', 'ar': 'المسار'},
+  'bus.round1': {'en': '1st trip', 'ar': 'الرحلة الأولى'},
+  'bus.round2': {'en': '2nd trip', 'ar': 'الرحلة الثانية'},
+  'bus.roundBoth': {'en': 'Both trips', 'ar': 'الرحلتان'},
+  'bus.notAssigned': {'en': 'Not on a school bus route', 'ar': 'غير مسجّل في مسار حافلة مدرسية'},
+  'bus.notAssignedHint': {
+    'en': 'If this is wrong, ask the school office to add the route.',
+    'ar': 'إذا كان هذا غير صحيح، اطلب من إدارة المدرسة إضافة المسار.',
+  },
+  'bus.unavailable': {
+    'en': 'Bus tracking is not turned on at your school.',
+    'ar': 'تتبّع الحافلات غير مفعّل في مدرستك.',
+  },
+  'bus.privacy': {
+    'en': 'The bus location is shared only during a trip.',
+    'ar': 'يُشارَك موقع الحافلة أثناء الرحلة فقط.',
+  },
+
+  // Munaxa Driver
+  'driver.hello': {'en': 'Hello, {name}', 'ar': 'مرحبًا، {name}'},
+  'driver.yourBus': {'en': 'Your bus', 'ar': 'حافلتك'},
+  'driver.chooseBus': {'en': 'Choose your bus', 'ar': 'اختر حافلتك'},
+  'driver.stops': {'en': '{n} stops', 'ar': '{n} محطات'},
+  'driver.whichTrip': {'en': 'Which trip?', 'ar': 'أي رحلة؟'},
+  'driver.start': {'en': 'Start trip', 'ar': 'ابدأ الرحلة'},
+  'driver.starting': {'en': 'Starting…', 'ar': 'جارٍ البدء…'},
+  'driver.end': {'en': 'End trip', 'ar': 'أنهِ الرحلة'},
+  'driver.ending': {'en': 'Ending…', 'ar': 'جارٍ الإنهاء…'},
+  'driver.endConfirmTitle': {'en': 'End this trip?', 'ar': 'إنهاء هذه الرحلة؟'},
+  'driver.endConfirmBody': {
+    'en': 'Families will stop seeing the bus.',
+    'ar': 'لن يرى الأهالي الحافلة بعد ذلك.',
+  },
+  'driver.cancel': {'en': 'Keep driving', 'ar': 'متابعة القيادة'},
+  'driver.sharing': {'en': 'Sharing location', 'ar': 'مشاركة الموقع'},
+  'driver.onTripFor': {'en': 'On trip for {t}', 'ar': 'في الرحلة منذ {t}'},
+  'driver.minutes': {'en': '{n} min', 'ar': '{n} د'},
+  'driver.hoursMinutes': {'en': '{h} h {m} min', 'ar': '{h} س {m} د'},
+  'driver.lastSent': {'en': 'Sent {n} s ago', 'ar': 'أُرسل قبل {n} ث'},
+  'driver.waitingGps': {'en': 'Finding your location…', 'ar': 'جارٍ تحديد موقعك…'},
+  'driver.offline': {
+    'en': 'No signal. {n} positions will be sent when signal returns.',
+    'ar': 'لا توجد إشارة. سيُرسل {n} موقعًا عند عودة الإشارة.',
+  },
+  'driver.privacy': {
+    'en': 'Families see the bus only between Start and End. It also stops by itself after 3 hours.',
+    'ar': 'يرى الأهالي الحافلة فقط بين البدء والإنهاء. وتتوقف المشاركة تلقائيًا بعد 3 ساعات.',
+  },
+  'driver.noBus': {'en': 'No bus is assigned to you yet', 'ar': 'لم تُخصَّص لك حافلة بعد'},
+  'driver.noBusHint': {
+    'en': 'Ask the school office to assign you to a bus.',
+    'ar': 'اطلب من إدارة المدرسة تخصيص حافلة لك.',
+  },
+  'driver.busy': {
+    'en': 'Another driver is on a trip with this bus.',
+    'ar': 'سائق آخر في رحلة بهذه الحافلة.',
+  },
+  'driver.openTrip': {
+    'en': 'Your trip is still open. Continue sharing?',
+    'ar': 'رحلتك ما زالت مفتوحة. متابعة المشاركة؟',
+  },
+  'driver.continue': {'en': 'Continue trip', 'ar': 'تابع الرحلة'},
+  'driver.endedByServer': {
+    'en': 'The trip was ended by the school office or after 3 hours. Sharing stopped.',
+    'ar': 'أنهت إدارة المدرسة الرحلة أو انتهت بعد 3 ساعات. توقفت المشاركة.',
+  },
+  'driver.startFailed': {
+    'en': 'Could not start the trip. Check your internet and try again.',
+    'ar': 'تعذّر بدء الرحلة. تحقّق من الإنترنت وحاول مرة أخرى.',
+  },
+  'driver.permissionTitle': {
+    'en': 'Allow location to share the bus',
+    'ar': 'اسمح بالموقع لمشاركة الحافلة',
+  },
+  'driver.permissionBody': {
+    'en':
+        'Munaxa Driver uses your location only during a trip, so families can see where the bus is.',
+    'ar': 'يستخدم Munaxa Driver موقعك أثناء الرحلة فقط، ليرى الأهالي مكان الحافلة.',
+  },
+  'driver.permissionDenied': {
+    'en': 'Location is turned off for Munaxa Driver. Turn it on in Settings.',
+    'ar': 'الموقع متوقف لتطبيق Munaxa Driver. فعّله من الإعدادات.',
+  },
+  'driver.locationOff': {
+    'en': 'Location is turned off on this phone. Turn it on to start.',
+    'ar': 'خدمة الموقع متوقفة في هذا الهاتف. فعّلها للبدء.',
+  },
+  'driver.openSettings': {'en': 'Open Settings', 'ar': 'افتح الإعدادات'},
+  'driver.notificationTitle': {'en': 'Munaxa Driver', 'ar': 'Munaxa Driver'},
+  'driver.notificationText': {
+    'en': 'Sharing the bus location with families',
+    'ar': 'تتم مشاركة موقع الحافلة مع الأهالي',
+  },
 };

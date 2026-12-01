@@ -64,15 +64,19 @@ suspended, or the school's subscription refuses sign-in), `mfa-required` (an adm
 without two-step verification). The exact reason is in the API log and
 the audit trail (`auth.identity.*`), never in the address bar.
 
-## The teacher app
+## The teacher app (and the Munaxa Driver app)
 
-The teacher app signs staff in the same way, in the **system browser** (iOS
+The teacher app, and the Munaxa Driver app the same way, signs staff in the same way, in the **system browser** (iOS
 `ASWebAuthenticationSession`, Android Custom Tabs; never a web view, RFC 8252):
 
 1. The app makes a PKCE verifier and opens
-   `GET /api/v1/auth/identity/start?school=<code>&app=<S256 challenge>`.
+   `GET /api/v1/auth/identity/start?school=<code>&app=<S256 challenge>&return=<its address>`.
+   `IDENTITY_APP_REDIRECT_URI` lists every app's return address (comma-separated, at most 8, no
+   duplicates). `return` must equal one of them exactly, or School stays on its own sign-in page
+   and sends nothing to any app; without `return`, the first address is used. Only the address's
+   position in that list is kept in the binding cookie, never the address itself.
 2. The ordinary flow above runs in the browser. At the callback School sets **no** web cookies: it
-   sends the browser to `IDENTITY_APP_REDIRECT_URI` with `#handoff=<sealed>` (or `#error=<outcome>`,
+   sends the browser to that app's return address with `#handoff=<sealed>` (or `#error=<outcome>`,
    the same outcomes as the web page), in the fragment, which never reaches a server.
 3. The app redeems it: `POST /api/v1/auth/identity/app-session {handoff, verifier}` returns the
    ordinary mobile token pair.
@@ -104,7 +108,7 @@ Munaxa on a development build only.
 | `SCHOOL_ONBOARDING` | `enabled`: carry out Control's **New school** requests (needs `LICENSING_MODE=CONTROL_PLANE` and the deployment client). Default `disabled` |
 | `IDENTITY_SIGN_IN_CLIENT_SECRETS` | `client-id=<secret>`, `,` between. A secret: from the secret store only |
 | `IDENTITY_PUBLIC_KEYS` | Identity's public signing keys, the same JSON Work reads |
-| `IDENTITY_APP_REDIRECT_URI` | Optional: where the teacher app's sign-in returns (above). Needs `JWT_REFRESH_SECRET` |
+| `IDENTITY_APP_REDIRECT_URI` | Optional: where the staff apps' sign-ins return (teacher, driver; comma-separated, above). Needs `JWT_REFRESH_SECRET` |
 | `STAFF_PASSWORD_SIGN_IN` | `disabled`, `emergency` or `enabled`; unset: `disabled` in production, `enabled` elsewhere |
 
 The API refuses to start when the switch is on and any of these is missing or malformed, when a

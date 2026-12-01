@@ -64,6 +64,14 @@ android {
             // Matches the app's default MUNAXA_SIGN_IN_RETURN (com.munaxa.teacher://signed-in).
             manifestPlaceholders["munaxaSignInScheme"] = "com.munaxa.teacher"
         }
+        // Munaxa Driver: shares the bus location during a trip. Its location permissions live in
+        // src/driver/AndroidManifest.xml, so the other apps never ask for location.
+        create("driver") {
+            dimension = "audience"
+            applicationId = "com.munaxa.driver"
+            manifestPlaceholders["munaxaAppName"] = "Munaxa Driver"
+            manifestPlaceholders["munaxaSignInScheme"] = "com.munaxa.driver"
+        }
     }
 
     signingConfigs {

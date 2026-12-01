@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { validateEnv } from './env.validation';
+import { appRedirectUris, validateEnv } from './env.validation';
 
 describe('validateEnv', () => {
   const base = {
@@ -202,6 +202,35 @@ describe('validateEnv', () => {
       expect(() =>
         validateEnv({ ...enabled, IDENTITY_APP_REDIRECT_URI: 'com.munaxa.teacher://signed-in' }),
       ).toThrow(/JWT_REFRESH_SECRET: required with IDENTITY_APP_REDIRECT_URI/);
+    });
+
+    it('takes several app addresses (teacher and driver apps) but no duplicates or too many', () => {
+      const app = { ...enabled, JWT_REFRESH_SECRET: 'r'.repeat(32) };
+      const both = 'com.munaxa.teacher://signed-in, com.munaxa.driver://signed-in';
+      expect(
+        appRedirectUris(
+          validateEnv({ ...app, IDENTITY_APP_REDIRECT_URI: both }).IDENTITY_APP_REDIRECT_URI,
+        ),
+      ).toEqual(['com.munaxa.teacher://signed-in', 'com.munaxa.driver://signed-in']);
+      expect(() =>
+        validateEnv({
+          ...app,
+          IDENTITY_APP_REDIRECT_URI: 'com.munaxa.driver://signed-in com.munaxa.driver://signed-in',
+        }),
+      ).toThrow(/IDENTITY_APP_REDIRECT_URI/);
+      expect(() =>
+        validateEnv({
+          ...app,
+          IDENTITY_APP_REDIRECT_URI: 'com.munaxa.driver://signed-in,myapp://signed-in',
+        }),
+      ).toThrow(/IDENTITY_APP_REDIRECT_URI/);
+      const nine = Array.from({ length: 9 }, (_, i) => `com.munaxa.app${i}://signed-in`).join(',');
+      expect(() => validateEnv({ ...app, IDENTITY_APP_REDIRECT_URI: nine })).toThrow(
+        /IDENTITY_APP_REDIRECT_URI/,
+      );
+      expect(() => validateEnv({ ...app, IDENTITY_APP_REDIRECT_URI: ' , ' })).toThrow(
+        /IDENTITY_APP_REDIRECT_URI/,
+      );
     });
 
     it('refuses a client secret that is also the JWT secret', () => {

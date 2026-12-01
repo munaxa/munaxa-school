@@ -10,6 +10,7 @@ import '../../features/auth/change_password_screen.dart';
 import '../../features/parent_portal/parent_shell.dart';
 import '../../features/student/student_shell.dart';
 import '../../features/teacher/teacher_shell.dart';
+import '../../features/driver/driver_shell.dart';
 
 /// The app's router, auth-guarded by [authControllerProvider]:
 ///   AuthUnknown          → /splash (session restore in flight)
@@ -65,6 +66,8 @@ class _FlavorHome extends StatelessWidget {
         return const StudentShell();
       case Flavor.teacher:
         return const TeacherShell();
+      case Flavor.driver:
+        return const DriverShell();
     }
   }
 }
@@ -78,11 +81,7 @@ class _SplashScreen extends StatelessWidget {
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            MunaxaLogo(height: 120),
-            SizedBox(height: 28),
-            CircularProgressIndicator(),
-          ],
+          children: [MunaxaLogo(height: 120), SizedBox(height: 28), CircularProgressIndicator()],
         ),
       ),
     );
