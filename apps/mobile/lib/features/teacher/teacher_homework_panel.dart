@@ -5,6 +5,7 @@ import '../../data/teacher/teacher_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
 import '../shell/dashboard_widgets.dart';
+import 'teacher_hand_ins_screen.dart';
 import 'teacher_providers.dart';
 
 /// Homework for one class: the list, and setting new homework in a subject the teacher teaches.
@@ -61,6 +62,11 @@ class TeacherHomeworkPanel extends ConsumerWidget {
               for (final h in items)
                 Card(
                   child: ListTile(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => TeacherHandInsScreen(homework: h),
+                      ),
+                    ),
                     title: Text(h.title),
                     subtitle: Text(
                       [

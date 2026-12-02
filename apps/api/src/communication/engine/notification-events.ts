@@ -27,6 +27,7 @@ export const NotificationEventType = {
   // Academics
   HomeworkAssigned: 'HomeworkAssigned',
   HomeworkDue: 'HomeworkDue',
+  HomeworkMissing: 'HomeworkMissing',
   GradePublished: 'GradePublished',
   ReportPublished: 'ReportPublished',
   DocumentUploaded: 'DocumentUploaded',
@@ -78,6 +79,7 @@ export const EVENT_DEFAULTS: Record<
   DriverUnavailable: { category: 'ATTENDANCE', priority: 'CRITICAL' },
   HomeworkAssigned: { category: 'ACADEMIC', priority: 'NORMAL' },
   HomeworkDue: { category: 'ACADEMIC', priority: 'NORMAL' },
+  HomeworkMissing: { category: 'ACADEMIC', priority: 'HIGH' },
   GradePublished: { category: 'ACADEMIC', priority: 'NORMAL' },
   ReportPublished: { category: 'ACADEMIC', priority: 'NORMAL' },
   DocumentUploaded: { category: 'ACADEMIC', priority: 'NORMAL' },

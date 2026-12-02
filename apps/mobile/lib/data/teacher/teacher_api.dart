@@ -197,6 +197,37 @@ class TeacherHomework {
   );
 }
 
+/// One student on a homework's hand-in list. [handIn] is null until the teacher marks them.
+class HandInRow {
+  const HandInRow({required this.student, required this.handIn, required this.parentNotified});
+
+  final RosterStudent student;
+  final String? handIn;
+  final bool parentNotified;
+
+  factory HandInRow.fromJson(Map<String, dynamic> json) => HandInRow(
+    student: RosterStudent.fromJson(json),
+    handIn: json['handIn'] as String?,
+    parentNotified: json['parentNotified'] as bool? ?? false,
+  );
+}
+
+class HandIns {
+  const HandIns({required this.canMarkMissing, required this.students});
+
+  /// False while the homework is not yet due: nobody can be marked missing before then.
+  final bool canMarkMissing;
+  final List<HandInRow> students;
+
+  factory HandIns.fromJson(Map<String, dynamic> json) => HandIns(
+    canMarkMissing: json['canMarkMissing'] as bool? ?? false,
+    students: (json['students'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>()
+        .map(HandInRow.fromJson)
+        .toList(),
+  );
+}
+
 class GradeItem {
   const GradeItem({
     required this.studentId,
@@ -337,6 +368,24 @@ class TeacherApi {
 
   Future<void> deleteHomework(String id) async {
     await _dio.delete<void>('/teacher/homework/$id');
+  }
+
+  Future<HandIns> handIns(String homeworkId) async {
+    final res = await _dio.get<Map<String, dynamic>>('/teacher/homework/$homeworkId/hand-ins');
+    return HandIns.fromJson(res.data!);
+  }
+
+  /// Saves the marks. Returns how many parents were told (students newly marked missing).
+  Future<int> saveHandIns(String homeworkId, Map<String, String> statusByStudentId) async {
+    final res = await _dio.put<Map<String, dynamic>>(
+      '/teacher/homework/$homeworkId/hand-ins',
+      data: {
+        'entries': [
+          for (final e in statusByStudentId.entries) {'studentId': e.key, 'status': e.value},
+        ],
+      },
+    );
+    return (res.data?['parentsNotified'] as num?)?.toInt() ?? 0;
   }
 
   Future<ClassGrades> grades(String sectionId, {String? subject}) async {

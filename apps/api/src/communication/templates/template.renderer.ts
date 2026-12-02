@@ -45,6 +45,14 @@ const DEFAULTS: Record<string, DefaultTemplate> = {
     bodyEn: 'New homework was assigned for {{ClassName}}.',
     bodyAr: 'تم تكليف واجب جديد لصف {{ClassName}}.',
   },
+  HomeworkMissing: {
+    titleEn: 'Homework not handed in',
+    titleAr: 'واجب لم يُسلَّم',
+    bodyEn:
+      '{{StudentName}} did not hand in the {{Subject}} homework "{{HomeworkTitle}}", due {{DueDate}}.',
+    bodyAr:
+      'لم يُسلَّم واجب {{Subject}} «{{HomeworkTitle}}» الخاص بـ {{StudentNameAr}}، وكان موعد تسليمه {{DueDate}}.',
+  },
   GradePublished: {
     titleEn: 'Grade published',
     titleAr: 'تم نشر الدرجة',
