@@ -367,6 +367,127 @@ describe('Teacher app (e2e)', () => {
     });
   });
 
+  describe('homework hand-ins', () => {
+    const missingNotices = () =>
+      withPlatform(prisma, (tx) =>
+        tx.notification.findMany({ where: { tenantId: TENANT, type: 'HomeworkMissing' } }),
+      );
+
+    it('tells the parents once when a student is marked missing', async () => {
+      const hw = await http()
+        .post('/api/v1/teacher/homework')
+        .set(auth(teacherAToken))
+        .send({
+          sectionId: sectionA,
+          subject: 'Mathematics',
+          title: 'Times tables',
+          dueDate: '2026-11-30',
+        })
+        .expect(201);
+
+      const view = await http()
+        .get(`/api/v1/teacher/homework/${hw.body.id}/hand-ins`)
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(view.body.canMarkMissing).toBe(true);
+      expect(view.body.students).toEqual([
+        expect.objectContaining({ id: studentA, handIn: null, parentNotified: false }),
+      ]);
+
+      const first = await http()
+        .put(`/api/v1/teacher/homework/${hw.body.id}/hand-ins`)
+        .set(auth(teacherAToken))
+        .send({ entries: [{ studentId: studentA, status: 'MISSING' }] })
+        .expect(200);
+      expect(first.body).toEqual({ saved: 1, parentsNotified: 1 });
+
+      const notices = await missingNotices();
+      expect(notices).toHaveLength(1);
+      expect(notices[0].titleEn).toBe('Homework not handed in');
+      expect(notices[0].bodyEn).toContain('Lina S');
+      expect(notices[0].bodyEn).toContain('Times tables');
+      expect(notices[0].bodyAr).toContain('Lina س');
+      expect(notices[0].data).toMatchObject({ studentId: studentA, homeworkId: hw.body.id });
+
+      // Saving again, or flipping to handed in and back, never messages the parents twice.
+      for (const status of ['MISSING', 'HANDED_IN', 'MISSING']) {
+        const again = await http()
+          .put(`/api/v1/teacher/homework/${hw.body.id}/hand-ins`)
+          .set(auth(teacherAToken))
+          .send({ entries: [{ studentId: studentA, status }] })
+          .expect(200);
+        expect(again.body.parentsNotified).toBe(0);
+      }
+      expect(await missingNotices()).toHaveLength(1);
+
+      const after = await http()
+        .get(`/api/v1/teacher/homework/${hw.body.id}/hand-ins`)
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(after.body.students[0]).toMatchObject({ handIn: 'MISSING', parentNotified: true });
+    });
+
+    it('marks only students of the class, only for the teacher of the subject', async () => {
+      const hw = await http()
+        .post('/api/v1/teacher/homework')
+        .set(auth(teacherAToken))
+        .send({
+          sectionId: sectionA,
+          subject: 'Mathematics',
+          title: 'Shapes',
+          dueDate: '2026-11-29',
+        })
+        .expect(201);
+      const url = `/api/v1/teacher/homework/${hw.body.id}/hand-ins`;
+      // A student of another class.
+      await http()
+        .put(url)
+        .set(auth(teacherAToken))
+        .send({ entries: [{ studentId: studentB, status: 'MISSING' }] })
+        .expect(400);
+      await http()
+        .put(url)
+        .set(auth(teacherAToken))
+        .send({ entries: [{ studentId: studentA, status: 'GONE' }] })
+        .expect(400);
+      // Another teacher, a parent and school-wide staff without a teacher profile.
+      await http().get(url).set(auth(teacherBToken)).expect(404);
+      await http()
+        .put(url)
+        .set(auth(teacherBToken))
+        .send({ entries: [{ studentId: studentA, status: 'MISSING' }] })
+        .expect(404);
+      await http().get(url).set(auth(parentToken)).expect(403);
+      await http().get(url).set(auth(adminToken)).expect(403);
+    });
+
+    it('cannot mark a student missing before the homework is due', async () => {
+      const hw = await http()
+        .post('/api/v1/teacher/homework')
+        .set(auth(teacherAToken))
+        .send({
+          sectionId: sectionA,
+          subject: 'Mathematics',
+          title: 'Later',
+          dueDate: '2035-06-01',
+        })
+        .expect(201);
+      const url = `/api/v1/teacher/homework/${hw.body.id}/hand-ins`;
+      const view = await http().get(url).set(auth(teacherAToken)).expect(200);
+      expect(view.body.canMarkMissing).toBe(false);
+      await http()
+        .put(url)
+        .set(auth(teacherAToken))
+        .send({ entries: [{ studentId: studentA, status: 'MISSING' }] })
+        .expect(400);
+      await http()
+        .put(url)
+        .set(auth(teacherAToken))
+        .send({ entries: [{ studentId: studentA, status: 'HANDED_IN' }] })
+        .expect(200);
+    });
+  });
+
   describe('grades', () => {
     it('enters an assessment for own students in own subject (all or nothing)', async () => {
       const saved = await http()

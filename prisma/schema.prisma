@@ -630,16 +630,16 @@ enum OrganizationSchoolType {
 // ----------------------------------------------------------------------------
 
 model Tenant {
-  id        String       @id @default(uuid()) @db.Uuid
-  type      TenantType   @default(SCHOOL)
-  name      String
-  slug      String       @unique
-  status    TenantStatus @default(PROVISIONING)
+  id                   String       @id @default(uuid()) @db.Uuid
+  type                 TenantType   @default(SCHOOL)
+  name                 String
+  slug                 String       @unique
+  status               TenantStatus @default(PROVISIONING)
   /// The school's own Munaxa Identity organisation, served by the deployment's Identity client.
   /// Set when Munaxa Control's "New school" is carried out (apps/api/src/onboarding).
-  identityOrganisation String? @unique
-  createdAt DateTime     @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime     @updatedAt @db.Timestamptz(6)
+  identityOrganisation String?      @unique
+  createdAt            DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime     @updatedAt @db.Timestamptz(6)
 
   schools                  School[]
   campuses                 Campus[]
@@ -674,6 +674,7 @@ model Tenant {
   teacherAttendance        TeacherAttendance[]
   homework                 Homework[]
   homeworkAttachments      HomeworkAttachment[]
+  homeworkHandIns          HomeworkHandIn[]
   behaviorLogs             BehaviorLog[]
   gradeRecords             GradeRecord[]
   payers                   Payer[]
@@ -1091,6 +1092,7 @@ model Student {
   parentLinks            ParentStudent[]
   attendance             StudentAttendance[]
   behaviorLogs           BehaviorLog[]
+  homeworkHandIns        HomeworkHandIn[]
   gradeRecords           GradeRecord[]
   financialAccount       StudentFinancialAccount?
   charges                Charge[]
@@ -2192,9 +2194,9 @@ model User {
   @@unique([tenantId, email])
   @@unique([tenantId, nationalId])
   @@unique([tenantId, username])
+  @@unique([tenantId, identitySubject])
   @@index([tenantId])
   @@index([tenantId, status])
-  @@unique([tenantId, identitySubject])
 }
 
 // Roles are tenant-scoped for the School plane; Platform-plane system roles use a
@@ -2686,6 +2688,7 @@ model Homework {
   tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   section     Section              @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   attachments HomeworkAttachment[]
+  handIns     HomeworkHandIn[]
 
   @@index([tenantId, sectionId])
   @@index([tenantId, dueDate])
@@ -2710,6 +2713,35 @@ model HomeworkAttachment {
 
   @@index([tenantId, homeworkId])
   @@index([homeworkId])
+}
+
+enum HomeworkHandInStatus {
+  HANDED_IN
+  LATE
+  MISSING
+  EXCUSED
+}
+
+// Whether one student handed in one homework, as the teacher marked it. When a student is first
+// marked MISSING, the student's parents get one bilingual notification (`parentNotifiedAt`).
+model HomeworkHandIn {
+  id               String               @id @default(uuid()) @db.Uuid
+  tenantId         String               @db.Uuid
+  homeworkId       String               @db.Uuid
+  studentId        String               @db.Uuid
+  status           HomeworkHandInStatus
+  markedById       String?              @db.Uuid // teacher/user; plain ref (no FK relation)
+  parentNotifiedAt DateTime?            @db.Timestamptz(6)
+  createdAt        DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime             @updatedAt @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  homework Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([homeworkId, studentId])
+  @@index([tenantId])
+  @@index([studentId])
 }
 
 model BehaviorLog {

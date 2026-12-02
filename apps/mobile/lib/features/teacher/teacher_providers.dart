@@ -54,3 +54,10 @@ List<String> subjectChoices(TeacherClass c, String lang) {
   final inLang = c.subjects.where((s) => arabic.hasMatch(s) == (lang == 'ar')).toList();
   return inLang.isNotEmpty ? inLang : c.subjects;
 }
+
+final homeworkHandInsProvider = FutureProvider.autoDispose.family<HandIns, String>((
+  ref,
+  homeworkId,
+) async {
+  return ref.watch(teacherApiProvider).handIns(homeworkId);
+});

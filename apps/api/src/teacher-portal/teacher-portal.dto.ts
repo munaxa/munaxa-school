@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsDateString,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -130,4 +131,26 @@ export class ClassMessageDto {
   @MinLength(1)
   @MaxLength(4000)
   body!: string;
+}
+
+export const HAND_IN_STATUSES = ['HANDED_IN', 'LATE', 'MISSING', 'EXCUSED'] as const;
+export type HandInStatus = (typeof HAND_IN_STATUSES)[number];
+
+export class HandInEntryDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  studentId!: string;
+
+  @ApiProperty({ enum: HAND_IN_STATUSES, example: 'MISSING' })
+  @IsIn(HAND_IN_STATUSES)
+  status!: HandInStatus;
+}
+
+export class SaveHandInsDto {
+  @ApiProperty({ type: [HandInEntryDto] })
+  @ValidateNested({ each: true })
+  @Type(() => HandInEntryDto)
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  entries!: HandInEntryDto[];
 }

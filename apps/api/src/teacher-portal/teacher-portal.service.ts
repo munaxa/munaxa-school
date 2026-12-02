@@ -22,7 +22,9 @@ import {
 } from './teacher-portal.repository';
 import type {
   ClassMessageDto,
+  HandInStatus,
   SaveClassGradesDto,
+  SaveHandInsDto,
   TeacherHomeworkDto,
   UpdateTeacherHomeworkDto,
 } from './teacher-portal.dto';
@@ -47,7 +49,28 @@ export interface TeacherHomework extends Homework {
   mine: boolean;
 }
 
+export interface HandInRow extends RosterStudent {
+  /** null until the teacher marks the student for this homework. */
+  handIn: HandInStatus | null;
+  parentNotified: boolean;
+}
+
+export interface HandInsView {
+  homework: Homework;
+  /** False while the homework is not yet due: students cannot be marked missing before then. */
+  canMarkMissing: boolean;
+  students: HandInRow[];
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The due date is a calendar day stored at 00:00 UTC. It has started somewhere once UTC passes
+ * 00:00 minus 14 hours, the earliest timezone; from then on a student may be marked missing.
+ */
+function isDue(dueDate: Date, now = new Date()): boolean {
+  return dueDate.getTime() <= now.getTime() + 14 * 60 * 60 * 1000;
+}
 
 /**
  * The teacher app: every read and write resolves the signed-in teacher (`Teacher.userId`) and is
@@ -190,6 +213,101 @@ export class TeacherPortalService {
   async deleteHomework(id: string): Promise<void> {
     await this.requireOwnHomework(id);
     await this.repo.deleteHomework(id);
+  }
+
+  // ----- Homework hand-ins --------------------------------------------------
+
+  /**
+   * Homework the teacher may mark: in a class they teach and a subject they teach there. Any
+   * teacher of that subject in the class may mark it, not only the one who set it.
+   */
+  private async requireMarkableHomework(id: string): Promise<Homework> {
+    const homework = await this.repo.findHomework(id);
+    if (!homework) throw new NotFoundException('Homework not found');
+    const { teacher, sectionIds } = await this.context();
+    if (!sectionIds.includes(homework.sectionId)) throw new NotFoundException('Homework not found');
+    await this.requireMySubject(teacher.id, homework.sectionId, homework.subject);
+    return homework;
+  }
+
+  async handIns(id: string): Promise<HandInsView> {
+    const homework = await this.requireMarkableHomework(id);
+    const [students, marks] = await Promise.all([
+      this.repo.roster(homework.sectionId),
+      this.repo.handIns(homework.id),
+    ]);
+    const byStudent = new Map(marks.map((m) => [m.studentId, m]));
+    return {
+      homework,
+      canMarkMissing: isDue(homework.dueDate),
+      students: students.map((st) => {
+        const mark = byStudent.get(st.id);
+        return {
+          ...st,
+          handIn: mark?.status ?? null,
+          parentNotified: Boolean(mark?.parentNotifiedAt),
+        };
+      }),
+    };
+  }
+
+  /**
+   * Save the class's hand-ins (all or nothing). Each student newly marked missing has their parents
+   * told once, in the parent app and by their usual channels, in English and Arabic.
+   */
+  async saveHandIns(
+    id: string,
+    dto: SaveHandInsDto,
+  ): Promise<{ saved: number; parentsNotified: number }> {
+    const homework = await this.requireMarkableHomework(id);
+    const ids = dto.entries.map((e) => e.studentId);
+    if (new Set(ids).size !== ids.length) {
+      throw new BadRequestException('Each student can appear only once');
+    }
+    // Only students currently in the homework's class (checked here, not only by scope, so even
+    // a teacher with school-wide rights cannot mark or message the family of another class).
+    const roster = await this.repo.roster(homework.sectionId);
+    const byId = new Map(roster.map((st) => [st.id, st]));
+    if (ids.some((sid) => !byId.has(sid))) {
+      throw new BadRequestException('A student is not in this class');
+    }
+    const missing = dto.entries.filter((e) => e.status === 'MISSING');
+    if (missing.length > 0 && !isDue(homework.dueDate)) {
+      throw new BadRequestException('Students can be marked missing only once the homework is due');
+    }
+
+    const saved = await this.repo.saveHandIns({
+      homeworkId: homework.id,
+      markedById: this.actorUserId(),
+      entries: dto.entries,
+    });
+
+    let parentsNotified = 0;
+    const dueDate = homework.dueDate.toISOString().slice(0, 10);
+    for (const entry of missing) {
+      if (!(await this.repo.claimParentNotice(homework.id, entry.studentId))) continue;
+      const student = byId.get(entry.studentId)!;
+      const parents = await this.repo.parentUserIds(entry.studentId);
+      const { recipients } =
+        parents.length === 0
+          ? { recipients: 0 }
+          : await this.bus.emit({
+              type: NotificationEventType.HomeworkMissing,
+              recipients: { userIds: parents },
+              context: {
+                StudentName: `${student.firstNameEn} ${student.lastNameEn}`.trim(),
+                StudentNameAr: `${student.firstNameAr} ${student.lastNameAr}`.trim(),
+                Subject: homework.subject,
+                HomeworkTitle: homework.title,
+                DueDate: dueDate,
+              },
+              data: { studentId: entry.studentId, homeworkId: homework.id },
+              idempotencyKey: `HomeworkMissing:${homework.id}:${entry.studentId}`,
+            });
+      if (recipients > 0) parentsNotified += recipients;
+      else await this.repo.releaseParentNotice(homework.id, entry.studentId);
+    }
+    return { saved, parentsNotified };
   }
 
   // ----- Grades --------------------------------------------------------------

@@ -21,6 +21,7 @@ import { TeacherPortalService } from './teacher-portal.service';
 import {
   ClassMessageDto,
   SaveClassGradesDto,
+  SaveHandInsDto,
   TeacherHomeworkDto,
   UpdateTeacherHomeworkDto,
 } from './teacher-portal.dto';
@@ -96,6 +97,23 @@ export class TeacherPortalController {
   @RequirePermissions(Permission.HOMEWORK_MANAGE)
   deleteHomework(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.deleteHomework(id);
+  }
+
+  @Get('homework/:id/hand-ins')
+  @RequirePermissions(Permission.HOMEWORK_MANAGE)
+  @ApiOperation({ summary: 'Who handed in one homework (the class list with each mark)' })
+  handIns(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.handIns(id);
+  }
+
+  @Put('homework/:id/hand-ins')
+  @RequirePermissions(Permission.HOMEWORK_MANAGE)
+  @ApiOperation({
+    summary:
+      'Mark students handed in, late, missing or excused; parents of missing students are told once',
+  })
+  saveHandIns(@Param('id', ParseUUIDPipe) id: string, @Body() dto: SaveHandInsDto) {
+    return this.service.saveHandIns(id, dto);
   }
 
   @Get('classes/:sectionId/grades')

@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { Announcement, GradeRecord, Homework } from '@prisma/client';
+import type {
+  Announcement,
+  GradeRecord,
+  Homework,
+  HomeworkHandIn,
+  HomeworkHandInStatus,
+} from '@prisma/client';
 import { TenantRepository } from '../common/tenant.repository';
 
 export interface TeacherClassRow {
@@ -104,6 +110,73 @@ export class TeacherPortalRepository extends TenantRepository {
   deleteHomework(id: string): Promise<void> {
     return this.run(async (tx) => {
       await tx.homework.update({ where: { id }, data: { deletedAt: new Date() } });
+    });
+  }
+
+  // ----- Homework hand-ins --------------------------------------------------
+
+  handIns(homeworkId: string): Promise<HomeworkHandIn[]> {
+    return this.run((tx) => tx.homeworkHandIn.findMany({ where: { homeworkId } }));
+  }
+
+  /** Upsert every entry in one transaction (all or nothing). */
+  saveHandIns(input: {
+    homeworkId: string;
+    markedById: string;
+    entries: Array<{ studentId: string; status: HomeworkHandInStatus }>;
+  }): Promise<number> {
+    return this.run(async (tx, tenantId) => {
+      for (const e of input.entries) {
+        await tx.homeworkHandIn.upsert({
+          where: { homeworkId_studentId: { homeworkId: input.homeworkId, studentId: e.studentId } },
+          create: {
+            tenantId,
+            homeworkId: input.homeworkId,
+            studentId: e.studentId,
+            status: e.status,
+            markedById: input.markedById,
+          },
+          update: { status: e.status, markedById: input.markedById },
+        });
+      }
+      return input.entries.length;
+    });
+  }
+
+  /**
+   * Claim the one parent notification for a missing hand-in. Returns true only for the caller that
+   * flipped `parentNotifiedAt`, so two saves at once never message the parents twice.
+   */
+  claimParentNotice(homeworkId: string, studentId: string): Promise<boolean> {
+    return this.run(async (tx) => {
+      const { count } = await tx.homeworkHandIn.updateMany({
+        where: { homeworkId, studentId, status: 'MISSING', parentNotifiedAt: null },
+        data: { parentNotifiedAt: new Date() },
+      });
+      return count === 1;
+    });
+  }
+
+  /** Give the claim back when no parent could be reached, so a later save can try again. */
+  releaseParentNotice(homeworkId: string, studentId: string): Promise<void> {
+    return this.run(async (tx) => {
+      await tx.homeworkHandIn.updateMany({
+        where: { homeworkId, studentId },
+        data: { parentNotifiedAt: null },
+      });
+    });
+  }
+
+  /** Signed-in parent accounts linked to the student (parents without an account are skipped). */
+  parentUserIds(studentId: string): Promise<string[]> {
+    return this.run(async (tx) => {
+      const links = await tx.parentStudent.findMany({
+        where: { studentId },
+        select: { parent: { select: { userId: true } } },
+      });
+      return [
+        ...new Set(links.map((l) => l.parent.userId).filter((id): id is string => Boolean(id))),
+      ];
     });
   }
 

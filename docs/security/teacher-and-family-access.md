@@ -36,6 +36,21 @@ student login reaches nothing rather than the whole school.
   typed-in student must be one of the teacher's.
 - Teacher attendance: a teacher records and sees only their own row.
 
+## Homework hand-ins and the missing-homework message (2026-12-02)
+
+- `GET/PUT /api/v1/teacher/homework/:id/hand-ins`: only a teacher of the homework's class and
+  subject (any teacher of that subject, not only the one who set it). Others get 404; staff
+  without a teacher profile and parents get 403.
+- Every student in a save must be in the homework's class right now (checked against the class
+  list, not only the scope, so school-wide rights do not widen it).
+- A student can be marked missing only once the due date has begun in the earliest timezone
+  (00:00 UTC minus 14 hours).
+- The first time a student is marked missing, the student's linked parent accounts get one
+  `HomeworkMissing` notification (EN + AR) with the student's name, subject, homework title and
+  due date. `parentNotifiedAt` is claimed with a conditional update before sending, so repeated or
+  concurrent saves never message twice. If no parent account could be reached, the claim is
+  released so a later save can try again. No teacher-typed note is sent.
+
 ## Known limits (accepted, review 2026-11-29 L-3)
 
 - Attendance accepts any lesson number for the teacher's class; it is not checked against the
