@@ -28,6 +28,7 @@ import {
   type ColumnDef,
 } from '@munaxa/ui';
 import { EmployeeEditor } from './employee-editor';
+import { SchoolStat } from '@/components/classroom';
 
 /** The row's Latin name — what it sorts by, and what its selection checkbox is called. */
 function personName(employee: Employee): string {
@@ -302,12 +303,5 @@ export default function EmployeesPage() {
 }
 
 function Kpi({ label, value, tone }: { label: string; value: number; tone?: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-background/40 p-3">
-      <div className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-        {label}
-      </div>
-      <div className={`font-display text-xl font-semibold ${tone ?? ''}`}>{value}</div>
-    </div>
-  );
+  return <SchoolStat label={label} value={value} {...(tone ? { tone: 'sky' as const } : {})} />;
 }

@@ -16,6 +16,7 @@ import {
 } from '@munaxa/ui';
 import { CapacityMeter, RouteStatusBadge } from './components';
 import { UNZONED, useDebouncedValue, type RouteVM, type TransportData } from './lib';
+import { SchoolStat } from '@/components/classroom';
 
 type SortKey = 'name' | 'occupancy' | 'exceeded';
 type StatusFilter = 'all' | 'normal' | 'near' | 'exceeded';
@@ -140,19 +141,12 @@ function Stat({
   value: number;
   tone?: 'default' | 'danger' | 'muted';
 }) {
-  const color =
-    tone === 'danger'
-      ? 'text-destructive'
-      : tone === 'muted'
-        ? 'text-muted-foreground'
-        : 'text-foreground';
   return (
-    <Card>
-      <CardContent className="pt-5">
-        <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className={`mt-1 font-display text-2xl font-semibold ${color}`}>{value}</p>
-      </CardContent>
-    </Card>
+    <SchoolStat
+      label={label}
+      value={value}
+      {...(tone === 'danger' ? { tone: 'rose' as const } : {})}
+    />
   );
 }
 

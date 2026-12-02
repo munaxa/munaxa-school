@@ -181,8 +181,28 @@
   .school-tile--sand {
     --tile-tone: var(--warning);
   }
+  /* A tile with no tone of its own takes the next colour in its row: teal, sky, sand. Rose is kept
+     for figures that mean trouble, so it is never picked automatically. */
+  .school-tile--auto {
+    --tile-tone: var(--primary-500);
+  }
+  .school-tile--auto:nth-child(3n + 2) {
+    --tile-tone: var(--info);
+  }
+  .school-tile--auto:nth-child(3n + 3) {
+    --tile-tone: var(--warning);
+  }
   .school-card {
     border-radius: 1.25rem;
+  }
+  /* Every screen: softer, rounder cards and a lightly tinted table header, as on the class pages. */
+  .school-page :where(.rounded-xl, .rounded-lg).border.bg-card {
+    border-radius: 1.25rem;
+    border-color: color-mix(in oklch, var(--border) 75%, transparent);
+    box-shadow: 0 10px 30px -22px color-mix(in oklch, var(--foreground) 40%, transparent);
+  }
+  .school-page thead {
+    background: color-mix(in oklch, var(--primary-500) 7%, var(--card));
   }
   .school-savebar {
     position: fixed;

@@ -23,6 +23,7 @@ import {
   useToast,
 } from '@munaxa/ui';
 import { financeApi, type AgingReport, type PushOutstandingInput } from '@/lib/finance';
+import { SchoolStat } from '@/components/classroom';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
 
@@ -173,14 +174,11 @@ export default function CollectionsPage() {
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <Card>
-      <CardContent className="space-y-1 pt-6">
-        <p className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-          {label}
-        </p>
-        <p className={`font-display text-2xl font-semibold ${tone ?? ''}`}>{value}</p>
-      </CardContent>
-    </Card>
+    <SchoolStat
+      label={label}
+      value={value}
+      tone={tone === 'text-warning' ? 'sand' : tone === 'text-success' ? 'sky' : 'teal'}
+    />
   );
 }
 
