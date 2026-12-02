@@ -11,26 +11,16 @@ const apiOrigin = (() => {
   }
 })();
 
-// The live bus map (fleet/live-map.tsx) loads its style, tiles, fonts and icons from the map
-// host by fetch, and runs the map library's worker from this site (public/maplibre/).
-const MAP_STYLE_DEFAULTS = [
-  'https://tiles.openfreemap.org/styles/positron',
-  'https://tiles.openfreemap.org/styles/dark',
-];
-const mapOrigins = [
-  ...new Set(
-    [process.env.NEXT_PUBLIC_MAP_STYLE_LIGHT, process.env.NEXT_PUBLIC_MAP_STYLE_DARK]
-      .map((value, i) => value || MAP_STYLE_DEFAULTS[i])
-      .flatMap((value) => {
-        try {
-          const url = new URL(value);
-          return url.protocol === 'https:' ? [url.origin] : [];
-        } catch {
-          return [];
-        }
-      }),
-  ),
-].join(' ');
+// The live bus map (fleet/live-map.tsx) loads its style, map file, fonts and icons from Munaxa's
+// own map host by fetch, and runs the map library's worker from this site (public/maplibre/).
+const mapOrigins = (() => {
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_MAP_BASE_URL || 'https://maps.munaxa.com');
+    return url.protocol === 'https:' ? url.origin : '';
+  } catch {
+    return '';
+  }
+})();
 
 // Pragmatic CSP for a client-rendered Next app without nonce plumbing: blocks external
 // script injection, framing, and form exfiltration. 'unsafe-inline' for script/style is

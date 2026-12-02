@@ -113,14 +113,14 @@ describe('Student App (e2e)', () => {
         });
       }
 
-      // Upcoming homework for the section.
+      // Upcoming homework for the section (relative to now: a fixed date stops being "upcoming").
       await tx.homework.create({
         data: {
           tenantId: TENANT,
           sectionId: section.id,
           subject: 'Math',
           title: 'Worksheet 1',
-          dueDate: new Date('2026-12-01'),
+          dueDate: new Date(Date.now() + 7 * 86_400_000),
         },
       });
     });

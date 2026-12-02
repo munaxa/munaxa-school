@@ -4,17 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
-/// Where the map pictures come from. Our own map file (open map data) once it is published on
-/// AWS; until then the Testing build uses OpenFreeMap's free styles (same open map data, no key,
-/// no per-view fee). Switch with --dart-define=MAP_STYLE_LIGHT=… / MAP_STYLE_DARK=….
-const mapStyleLight = String.fromEnvironment(
-  'MAP_STYLE_LIGHT',
-  defaultValue: 'https://tiles.openfreemap.org/styles/positron',
+/// Munaxa's own map (munaxa-platform infra/maps): one OpenStreetMap file in the PMTiles format with
+/// its styles, fonts and icons, on maps.munaxa.com. No outside map service is called. Change the
+/// host with --dart-define=MAP_BASE_URL=https://….
+const mapBaseUrl = String.fromEnvironment(
+  'MAP_BASE_URL',
+  defaultValue: 'https://maps.munaxa.com',
 );
-const mapStyleDark = String.fromEnvironment(
-  'MAP_STYLE_DARK',
-  defaultValue: 'https://tiles.openfreemap.org/styles/dark',
-);
+
+/// The style for the app's theme and language (Arabic labels in Arabic, English otherwise).
+String mapStyleUrl({required bool dark, required String languageCode}) {
+  final base = mapBaseUrl.endsWith('/')
+      ? mapBaseUrl.substring(0, mapBaseUrl.length - 1)
+      : mapBaseUrl;
+  final lang = languageCode == 'ar' ? 'ar' : 'en';
+  return '$base/styles/${dark ? 'dark' : 'light'}-$lang.json';
+}
 
 /// A point on the map.
 class MapPoint {
@@ -196,7 +201,10 @@ class _LiveBusMapState extends State<LiveBusMap> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final centre = _centre ?? const MapPoint(31.9539, 35.9106); // Amman until a point is known
     return MapLibreMap(
-      styleString: dark ? mapStyleDark : mapStyleLight,
+      styleString: mapStyleUrl(
+        dark: dark,
+        languageCode: Localizations.localeOf(context).languageCode,
+      ),
       initialCameraPosition: CameraPosition(target: LatLng(centre.lat, centre.lng), zoom: 13),
       myLocationEnabled: false,
       rotateGesturesEnabled: false,

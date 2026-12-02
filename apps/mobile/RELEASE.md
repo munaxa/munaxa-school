@@ -34,8 +34,9 @@ key, so they install from a file but can never be uploaded to Google Play.
 own sign-in screen: the Munaxa email, password and two-step code are sent to Munaxa Identity there,
 and School exchanges the sign-in for its own session (`docs/security/identity-sign-in.md`, "On the
 app's own screen"). Without it, they sign in in the browser. The launcher icons are drawn from the
-platform's School symbol by `python3 tool/school_icons.py <symbol.png>`. The map style can be changed with
-`--dart-define=MAP_STYLE_LIGHT=…` and `MAP_STYLE_DARK=…` (default: OpenFreeMap).
+platform's School symbol by `python3 tool/school_icons.py <symbol.png>`. The map is Munaxa's own
+(`https://maps.munaxa.com`, munaxa-platform `infra/maps`); `--dart-define=MAP_BASE_URL=…` changes
+the host.
 
 ## Android release (owner step)
 
