@@ -344,13 +344,6 @@ describe('Attendance (e2e)', () => {
       expect(await absenceNotices()).toHaveLength(1);
     });
 
-    it('sends nothing for present, late or excused marks', async () => {
-      for (const status of ['PRESENT', 'LATE', 'EXCUSED']) {
-        const res = await mark(today(), 4, studentA.id, status);
-        expect(res.body.parentsNotified).toBe(0);
-      }
-    });
-
     it('waits for a parent account, then tells them (also for a QR mark)', async () => {
       // Lina has no parent account yet: nothing is sent and nothing is used up.
       const none = await mark(today(), 5, studentA.id, 'ABSENT');
@@ -368,15 +361,42 @@ describe('Attendance (e2e)', () => {
       expect(notices.map((n) => n.userId)).toContain(parentUserA);
     });
 
+    it('sends nothing for present, late or excused marks', async () => {
+      const studentD = await createStudent('Rami');
+      await linkParent(studentD.id, 'parent-d@att.example');
+      const before = (await absenceNotices()).length;
+      for (const status of ['PRESENT', 'LATE', 'EXCUSED']) {
+        const res = await mark(today(), 1, studentD.id, status);
+        expect(res.body.parentsNotified).toBe(0);
+      }
+      expect(await absenceNotices()).toHaveLength(before);
+      // The same student marked absent is alerted, so the zeros above are the status rule.
+      const absent = await mark(today(), 1, studentD.id, 'ABSENT');
+      expect(absent.body.parentsNotified).toBe(1);
+    });
+
+    it('never alerts a family from a mark filed under another class', async () => {
+      const studentE = await createStudent('Hadi');
+      await linkParent(studentE.id, 'parent-e@att.example');
+      await withPlatform(prisma, (tx) =>
+        tx.student.update({ where: { id: studentE.id }, data: { sectionId: null } }),
+      );
+      const before = (await absenceNotices()).length;
+      const res = await mark(today(), 1, studentE.id, 'ABSENT');
+      expect(res.body.parentsNotified).toBe(0);
+      expect(await absenceNotices()).toHaveLength(before);
+    });
+
     it('never messages the family of a student who is no longer enrolled', async () => {
       const studentC = await createStudent('Sami');
       await linkParent(studentC.id, 'parent-c@att.example');
       await withPlatform(prisma, (tx) =>
         tx.student.update({ where: { id: studentC.id }, data: { status: 'WITHDRAWN' } }),
       );
+      const before = (await absenceNotices()).length;
       const res = await mark(today(), 1, studentC.id, 'ABSENT');
       expect(res.body.parentsNotified).toBe(0);
-      expect(await absenceNotices()).toHaveLength(2);
+      expect(await absenceNotices()).toHaveLength(before);
     });
   });
 });

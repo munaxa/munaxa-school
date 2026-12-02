@@ -18,6 +18,8 @@ export interface UpsertMark {
 export interface AbsenceAlertTarget {
   nameEn: string;
   nameAr: string;
+  /** The student's class (the deprecated shim attendance still reads). */
+  sectionId: string | null;
   parentUserIds: string[];
 }
 
@@ -124,6 +126,16 @@ export class StudentAttendanceRepository extends TenantRepository {
     });
   }
 
+  /** Give the day's claim back when nobody was reached, so a later absent mark can try again. */
+  releaseAbsenceNotice(studentId: string, date: Date): Promise<void> {
+    return this.run(async (tx) => {
+      await tx.studentAttendance.updateMany({
+        where: { studentId, date, parentNotifiedAt: { not: null } },
+        data: { parentNotifiedAt: null },
+      });
+    });
+  }
+
   /**
    * The student (enrolled, not removed) and the signed-in parent accounts to tell: only current
    * guardians with an active account. Null when the student is not an active student.
@@ -132,7 +144,13 @@ export class StudentAttendanceRepository extends TenantRepository {
     return this.run(async (tx) => {
       const student = await tx.student.findFirst({
         where: { id: studentId, deletedAt: null, status: 'ACTIVE' },
-        select: { firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true },
+        select: {
+          firstNameEn: true,
+          lastNameEn: true,
+          firstNameAr: true,
+          lastNameAr: true,
+          sectionId: true,
+        },
       });
       if (!student) return null;
       const links = await tx.parentStudent.findMany({
@@ -142,6 +160,7 @@ export class StudentAttendanceRepository extends TenantRepository {
       return {
         nameEn: `${student.firstNameEn} ${student.lastNameEn}`.trim(),
         nameAr: `${student.firstNameAr} ${student.lastNameAr}`.trim(),
+        sectionId: student.sectionId,
         parentUserIds: [
           ...new Set(links.map((l) => l.parent.userId).filter((id): id is string => Boolean(id))),
         ],

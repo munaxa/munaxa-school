@@ -69,8 +69,13 @@ student login reaches nothing rather than the whole school.
   account.
 - `StudentAttendance.parentNotifiedAt` is claimed under a per-student, per-day advisory lock
   before sending, so re-syncs, corrections and concurrent saves never message twice. The claim is
-  kept even if delivery fails part-way. When the student has no parent account nothing is claimed,
-  so a later absent mark that day, after a parent is linked, can still tell them.
+  kept even if delivery fails part-way; it is given back only when nobody was reached at all. When
+  the student has no parent account nothing is claimed, so a later absent mark that day, after a
+  parent is linked, can still tell them.
+- Only a student whose class is the marked class is alerted, so a mark filed under another class
+  (possible for school-wide staff) never messages that family.
+- Accepted (review 2026-12-02 M-1): the alert goes out on the first absent mark, with no delay and
+  no follow-up if the mark is corrected, the same as the missing-homework message.
 - A delivery failure is logged and never fails the attendance save (the offline queue would
   otherwise replay marks that are already stored).
 

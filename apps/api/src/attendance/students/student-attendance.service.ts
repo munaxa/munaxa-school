@@ -106,8 +106,14 @@ export class StudentAttendanceService {
     classNumber: number,
   ): Promise<number> {
     if (studentIds.length === 0) return 0;
-    const timeZone = await this.repo.schoolTimezone(sectionId);
     const day = date.toISOString().slice(0, 10);
+    let timeZone: string;
+    try {
+      timeZone = await this.repo.schoolTimezone(sectionId);
+    } catch (err) {
+      this.logger.warn(`Absence alerts for ${day} skipped: ${(err as Error).message}`);
+      return 0;
+    }
     if (day !== schoolToday(timeZone)) return 0;
 
     let notified = 0;
@@ -117,6 +123,9 @@ export class StudentAttendanceService {
         // Withdrawn, graduated or removed students: never message the family. No parent account
         // yet: nothing is claimed, so a mark after a parent is linked can still tell them.
         if (!target || target.parentUserIds.length === 0) continue;
+        // Only a student of the marked class (school-wide staff could name any student): never
+        // alert a family from a mark filed under another class.
+        if (target.sectionId !== sectionId) continue;
         if (!(await this.repo.claimAbsenceNotice(studentId, date, classNumber))) continue;
         // The claim is kept even if delivery fails part-way, so no parent is ever told twice.
         const { recipients } = await this.bus.emit({
@@ -129,6 +138,12 @@ export class StudentAttendanceService {
           },
           data: { studentId, date: day },
         });
+        if (recipients === 0) {
+          // Nobody was reached (the engine logs its own failures): give the claim back so a later
+          // absent mark that day can try again.
+          await this.repo.releaseAbsenceNotice(studentId, date);
+          continue;
+        }
         notified += recipients;
       } catch (err) {
         this.logger.warn(
