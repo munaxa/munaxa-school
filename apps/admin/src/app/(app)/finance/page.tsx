@@ -36,6 +36,7 @@ import {
   type FinanceOverview,
   type PaymentMethod,
 } from '@/lib/families';
+import { SchoolStat } from '@/components/classroom';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
 const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-GB') : '—');
@@ -539,7 +540,11 @@ function FinanceDashboardPanel({
         <Metric label="Total outstanding" value={jod(k.totalOutstanding)} />
         <Metric label="Collected today" value={jod(k.collectedToday)} />
         <Metric label="Collected this month" value={jod(k.collectedThisMonth)} />
-        <Metric label="Overdue accounts" value={String(k.overdueAccounts)} />
+        <Metric
+          label="Overdue accounts"
+          value={String(k.overdueAccounts)}
+          alert={k.overdueAccounts > 0}
+        />
         <Metric label="Pending installments" value={String(k.pendingInstallments)} />
         <Metric label="Active payment plans" value={String(k.activePaymentPlans)} />
       </div>
@@ -659,12 +664,8 @@ function FinanceDashboardPanel({
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return (
-    <MetricNode label={label}>
-      <div className="mt-1 text-lg font-semibold">{value}</div>
-    </MetricNode>
-  );
+function Metric({ label, value, alert }: { label: string; value: string; alert?: boolean }) {
+  return <SchoolStat label={label} value={value} {...(alert ? { tone: 'rose' as const } : {})} />;
 }
 
 function MetricNode({ label, children }: { label: string; children: React.ReactNode }) {

@@ -15,6 +15,7 @@ import {
   useToast,
 } from '@munaxa/ui';
 import { hrDashboardApi, type HrAlert, type HrDashboard } from '@/lib/people';
+import { SchoolStat } from '@/components/classroom';
 
 export default function HrDashboardPage() {
   const { t } = useI18n();
@@ -177,12 +178,5 @@ export default function HrDashboardPage() {
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <Card>
-      <CardContent className="p-4">
-        <p className="text-3xl font-semibold">{value}</p>
-        <p className="text-sm text-muted-foreground">{label}</p>
-      </CardContent>
-    </Card>
-  );
+  return <SchoolStat label={label} value={value} />;
 }

@@ -27,6 +27,7 @@ import { useConfirm } from '@/components/confirm';
 import { studentsApi, type ImportResult, type Student } from '@/lib/people';
 import { sectionsApi, type Section } from '@/lib/structure';
 import { StudentEditor, STUDENT_STATUSES, GENDERS } from './student-editor';
+import { SchoolStat } from '@/components/classroom';
 
 const STATUS_TONE: Record<string, 'success' | 'muted' | 'warning' | 'danger'> = {
   ACTIVE: 'success',
@@ -498,31 +499,20 @@ function StatCard({
   tone: 'primary' | 'cool' | 'warm' | 'danger' | 'muted';
   loading: boolean;
 }) {
-  const toneClass: Record<typeof tone, string> = {
-    primary: 'text-foreground',
-    cool: 'text-accent-cool',
-    warm: 'text-accent-warm',
-    danger: 'text-destructive',
-    muted: 'text-muted-foreground',
-  };
+  const tileTone = {
+    primary: 'teal',
+    cool: 'sky',
+    warm: 'sand',
+    danger: 'rose',
+    muted: 'teal',
+  } as const;
   return (
-    <Card className="h-full">
-      <CardContent className="p-4">
-        <p className="truncate text-sm text-muted-foreground">{label}</p>
-        {loading ? (
-          <div className="mt-1 h-8 w-16 animate-pulse rounded bg-secondary/60" aria-hidden />
-        ) : (
-          <p
-            className={cn(
-              'mt-0.5 font-display text-2xl font-semibold tabular-nums',
-              toneClass[tone],
-            )}
-          >
-            {value.toLocaleString('en-GB')}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <SchoolStat
+      label={label}
+      value={value.toLocaleString('en-GB')}
+      tone={tileTone[tone]}
+      loading={loading}
+    />
   );
 }
 

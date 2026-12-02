@@ -53,6 +53,42 @@ export function StatTile({
   );
 }
 
+/**
+ * The plain number tile used on the existing screens (students, finance, HR, transport): the same
+ * tinted look as the class pages, without an icon. Leave `tone` out to take the next colour in the
+ * row.
+ */
+export function SchoolStat({
+  label,
+  value,
+  tone,
+  loading,
+  className,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  tone?: TileTone;
+  loading?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'school-tile flex h-full flex-col gap-1.5 p-4',
+        `school-tile--${tone ?? 'auto'}`,
+        className,
+      )}
+    >
+      <p className="text-sm leading-snug font-medium">{label}</p>
+      {loading ? (
+        <div className="bg-secondary/60 h-8 w-16 animate-pulse rounded" aria-hidden />
+      ) : (
+        <p className="font-display text-2xl font-semibold tabular-nums">{value}</p>
+      )}
+    </div>
+  );
+}
+
 /** Small line icons for the tiles (decorative; the label carries the meaning). */
 export function TileIcon({
   name,

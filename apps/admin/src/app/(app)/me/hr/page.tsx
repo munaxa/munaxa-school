@@ -36,6 +36,7 @@ import {
   type TrainingRecord,
   leaveApi,
 } from '@/lib/people';
+import { SchoolStat } from '@/components/classroom';
 
 const LEAVE_TONE: Record<StaffLeaveStatus, 'default' | 'success' | 'warning' | 'danger' | 'muted'> =
   {
@@ -332,12 +333,5 @@ function Detail({ label, value }: { label: string; value: string }) {
 }
 
 function SummaryCard({ title, count }: { title: string; count: number }) {
-  return (
-    <Card>
-      <CardContent className="p-4 text-center">
-        <p className="text-3xl font-semibold">{count}</p>
-        <p className="text-sm text-muted-foreground">{title}</p>
-      </CardContent>
-    </Card>
-  );
+  return <SchoolStat label={title} value={count} />;
 }
