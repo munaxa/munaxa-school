@@ -36,7 +36,7 @@ const STATUS_TONE: Record<UserStatus, 'success' | 'warning' | 'danger' | 'muted'
 };
 
 function displayName(u: UserSummary): string {
-  return [u.firstNameEn, u.lastNameEn].filter(Boolean).join(' ').trim() || u.email;
+  return [u.firstNameEn, u.lastNameEn].filter(Boolean).join(' ').trim() || u.email || u.id;
 }
 
 export default function UsersPage() {
@@ -55,7 +55,9 @@ function UsersAdmin() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [notice, setNotice] = useState<{ email: string; delivery: SignInDelivery } | null>(null);
+  const [notice, setNotice] = useState<{ email: string | null; delivery: SignInDelivery } | null>(
+    null,
+  );
 
   const load = useCallback(async () => {
     try {
@@ -138,7 +140,9 @@ function UsersAdmin() {
                         <span className="block truncate font-medium text-foreground">
                           {displayName(u)}
                         </span>
-                        <span className="block truncate text-xs">{u.email}</span>
+                        <span className="block truncate text-xs">
+                          {u.email ?? t('users.noEmail')}
+                        </span>
                       </span>
                       <Badge tone={STATUS_TONE[u.status]}>{u.status.toLowerCase()}</Badge>
                     </button>
@@ -379,7 +383,9 @@ function UserEditor({
   const toast = useToast();
   const { t } = useI18n();
   const [status, setStatus] = useState<UserStatus>(user.status);
-  const [email, setEmail] = useState(user.email);
+  // No email: they sign in with their employee number, and no address can be added (ADR, 2 Dec).
+  const withoutEmail = user.email === null;
+  const [email, setEmail] = useState(user.email ?? '');
   const [firstNameEn, setFirstNameEn] = useState(user.firstNameEn ?? '');
   const [lastNameEn, setLastNameEn] = useState(user.lastNameEn ?? '');
   const [firstNameAr, setFirstNameAr] = useState(user.firstNameAr ?? '');
@@ -390,13 +396,14 @@ function UserEditor({
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [inviting, setInviting] = useState(false);
+  const [coding, setCoding] = useState(false);
   // Invited to Munaxa and never signed in: the invitation can be sent again.
   const awaitingMunaxa = user.status === 'INVITED' && !user.munaxaLinked;
 
   const rolesDirty =
     selected.size !== user.roles.length || user.roles.some((r) => !selected.has(r.id));
   const profileDirty =
-    email.trim() !== user.email ||
+    (!withoutEmail && email.trim() !== user.email) ||
     firstNameEn !== (user.firstNameEn ?? '') ||
     lastNameEn !== (user.lastNameEn ?? '') ||
     firstNameAr !== (user.firstNameAr ?? '') ||
@@ -421,7 +428,7 @@ function UserEditor({
       if (status !== user.status || profileDirty) {
         updated = await usersApi.update(user.id, {
           ...(status !== user.status ? { status } : {}),
-          ...(email.trim() !== user.email ? { email: email.trim() } : {}),
+          ...(!withoutEmail && email.trim() !== user.email ? { email: email.trim() } : {}),
           firstNameEn,
           lastNameEn,
           firstNameAr,
@@ -452,6 +459,22 @@ function UserEditor({
     }
   }
 
+  /** No email: a one-time setup code, or adding them to Munaxa again if that did not happen. */
+  async function setupCode() {
+    setCoding(true);
+    try {
+      if (!user.munaxaLinked) {
+        onNotice(await usersApi.addWithoutEmailAgain(user.id));
+      } else {
+        onNotice({ setupCode: await usersApi.setupCode(user.id) });
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to give a setup code');
+    } finally {
+      setCoding(false);
+    }
+  }
+
   async function resendInvitation() {
     setInviting(true);
     try {
@@ -470,7 +493,7 @@ function UserEditor({
           <div>
             <CardTitle>{displayName(user)}</CardTitle>
             <CardDescription>
-              {user.email}
+              {user.email ?? t('users.noEmail')}
               {user.username ? (
                 <span className="ms-2 font-mono text-xs">@{user.username}</span>
               ) : null}
@@ -486,7 +509,16 @@ function UserEditor({
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            {awaitingMunaxa ? (
+            {withoutEmail ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void setupCode()}
+                disabled={coding}
+              >
+                {user.munaxaLinked ? t('users.setupCode') : t('users.addAtMunaxa')}
+              </Button>
+            ) : awaitingMunaxa ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -514,7 +546,8 @@ function UserEditor({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={t('users.emailPlaceholder')}
+              placeholder={withoutEmail ? t('users.noEmail') : t('users.emailPlaceholder')}
+              disabled={withoutEmail}
             />
           </Field>
           <Field label={t('common.phone')}>

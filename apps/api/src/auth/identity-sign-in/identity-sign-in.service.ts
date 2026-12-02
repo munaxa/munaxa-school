@@ -9,6 +9,7 @@ import { appRedirectUris } from '../../config/env.validation';
 import {
   ANY_ORGANISATION,
   accountsEndpoint,
+  setupCodeEndpoint,
   organisationsEndpoint,
   beginSignIn,
   deploymentClientFor,
@@ -420,6 +421,111 @@ export class IdentitySignInService {
     } catch (error) {
       this.logger.warn(`Identity accounts endpoint unreachable: ${(error as Error).name}`);
       return 'unavailable';
+    }
+  }
+
+  /**
+   * Add a staff member with no email at Identity, by the employee number they sign in with
+   * (Identity ADR-0015, `POST /api/auth/oidc/accounts` with `employeeNumber` and no `email`).
+   * `added` carries Identity's subject, which School stores so the person's sign-in finds them.
+   * Never throws.
+   */
+  async addStaffWithoutEmail(
+    school: string,
+    organisation: string | null,
+    employeeNumber: string,
+  ): Promise<
+    | { readonly result: 'added'; readonly sub: string }
+    | { readonly result: StaffInvitation | 'number-taken' }
+  > {
+    const answer = await this.clientPost(school, organisation, accountsEndpoint(this.issuer), {
+      employeeNumber,
+    });
+    if (answer === undefined) return { result: 'unavailable' };
+    const { status, body } = answer;
+    if (status < 300 && body['result'] === 'without-email' && typeof body['sub'] === 'string') {
+      return { result: 'added', sub: body['sub'] };
+    }
+    const error = typeof body['error'] === 'string' ? body['error'].slice(0, 64) : 'unknown';
+    this.logger.warn(`Identity account without email refused: ${status} ${error}`);
+    if (status === 409 && error === 'employee_number_taken') return { result: 'number-taken' };
+    if (status === 429) return { result: 'recently' };
+    if (status === 400 || status === 409) return { result: 'refused' };
+    return { result: 'unavailable' };
+  }
+
+  /**
+   * A one-time setup code for a staff member with no email, for their administrator to hand over
+   * (Identity `POST /api/auth/oidc/accounts/setup-code`). The code is returned once and never
+   * logged or stored here. Never throws.
+   */
+  async issueSetupCode(
+    school: string,
+    organisation: string | null,
+    sub: string,
+  ): Promise<
+    | {
+        readonly ok: true;
+        readonly code: string;
+        readonly expiresAt: string;
+        readonly organisation: string;
+        readonly employeeNumber: string;
+      }
+    | { readonly ok: false; readonly reason: string }
+  > {
+    const answer = await this.clientPost(school, organisation, setupCodeEndpoint(this.issuer), {
+      sub,
+    });
+    if (answer === undefined) return { ok: false, reason: 'unavailable' };
+    const { status, body } = answer;
+    const { code, expires_at: expiresAt, organisation: org, employee_number: number } = body;
+    if (
+      status === 200 &&
+      typeof code === 'string' &&
+      /^\d{8}$/.test(code) &&
+      typeof expiresAt === 'string' &&
+      typeof org === 'string' &&
+      typeof number === 'string'
+    ) {
+      return { ok: true, code, expiresAt, organisation: org, employeeNumber: number };
+    }
+    const error = typeof body['error'] === 'string' ? body['error'].slice(0, 64) : 'unavailable';
+    this.logger.warn(`Identity setup code refused: ${status} ${error}`);
+    return { ok: false, reason: /^[a-z_]+$/.test(error) ? error : 'unavailable' };
+  }
+
+  /** POST with this school's client credentials; undefined when there is no client or no answer. */
+  private async clientPost(
+    school: string,
+    organisation: string | null,
+    url: string,
+    payload: Record<string, unknown>,
+  ): Promise<{ readonly status: number; readonly body: Record<string, unknown> } | undefined> {
+    const client = this.clientFor(school, organisation);
+    if (client === undefined) return undefined;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          authorization: `Basic ${Buffer.from(
+            `${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.secret)}`,
+          ).toString('base64')}`,
+        },
+        body: JSON.stringify(
+          client.namesOrganisation === true
+            ? { ...payload, organisation: client.organisation }
+            : payload,
+        ),
+        redirect: 'error',
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      return { status: response.status, body: body ?? {} };
+    } catch (error) {
+      this.logger.warn(`Identity unreachable: ${(error as Error).name}`);
+      return undefined;
     }
   }
 

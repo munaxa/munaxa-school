@@ -8,6 +8,7 @@ import 'package:munaxa_mobile/app.dart';
 import 'package:munaxa_mobile/core/config/flavor.dart';
 import 'package:munaxa_mobile/data/auth/auth_api.dart';
 import 'package:munaxa_mobile/data/auth/identity_form.dart';
+import 'package:munaxa_mobile/data/auth/sign_in_memory.dart';
 import 'package:munaxa_mobile/data/auth/token_storage.dart';
 import 'package:munaxa_mobile/features/auth/auth_controller.dart';
 import 'package:munaxa_mobile/features/auth/auth_providers.dart';
@@ -126,6 +127,19 @@ class _FakeIdentity extends Interceptor {
             'expires_in': 1800,
           }),
         );
+      case '/api/auth/native/setup-code':
+        if (data['code'] != '87654321' ||
+            data['organization'] != 'al-noor' ||
+            data['employee_number'] != 'D-17') {
+          return handler.resolve(answer(400, {'error': 'invalid_code'}));
+        }
+        return handler.resolve(
+          answer(200, {
+            'reset_token': 'reset-token',
+            'organization': 'al-noor',
+            'expires_in': 1800,
+          }),
+        );
       case '/api/auth/native/password-reset/new-password':
         if (data['reset_token'] != 'reset-token') {
           return handler.resolve(answer(400, {'error': 'expired'}));
@@ -214,6 +228,7 @@ void main() {
   late _FakeIdentity identity;
   late _FakeSchool school;
   late _MemoryTokenStorage storage;
+  late MemorySignInMemory memory;
   late ProviderContainer container;
 
   setUp(() {
@@ -229,6 +244,7 @@ void main() {
     identity = _FakeIdentity();
     school = _FakeSchool();
     storage = _MemoryTokenStorage();
+    memory = MemorySignInMemory();
     final dio = Dio(BaseOptions(baseUrl: _identity, validateStatus: (_) => true))
       ..interceptors.add(identity);
     container = ProviderContainer(
@@ -238,6 +254,7 @@ void main() {
         ),
         authApiProvider.overrideWithValue(school),
         tokenStorageProvider.overrideWithValue(storage),
+        signInMemoryProvider.overrideWithValue(memory),
       ],
     );
   });
@@ -432,6 +449,109 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+  });
+
+  group('staff with no email (owner request 2 Dec 2026, Identity ADR-0015)', () {
+    testWidgets('signs in with the organisation, the employee number and the password', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: container, child: const MunaxaApp()),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('staff-switch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('staff-switch')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('staff-email')), findsNothing);
+      // Microsoft or Google needs an email: not offered here.
+      expect(find.byKey(const ValueKey('staff-company')), findsNothing);
+
+      await tester.enterText(find.byKey(const ValueKey('staff-organization')), ' al-noor ');
+      await tester.enterText(find.byKey(const ValueKey('staff-number')), 'D-17');
+      await tester.enterText(find.byKey(const ValueKey('staff-password')), _password);
+      await tester.ensureVisible(find.byKey(const ValueKey('staff-sign-in')));
+      await tester.tap(find.byKey(const ValueKey('staff-sign-in')));
+      await tester.pumpAndSettle();
+
+      final sent = identity.requests.firstWhere((r) => r.path == '/api/auth/native/password');
+      expect((sent.data as Map)['identifier'], 'D-17');
+      expect((sent.data as Map)['organization'], 'al-noor');
+      expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+      // The phone remembers the way and the organisation, like a connection setting.
+      expect(memory.byNumber, isTrue);
+      expect(memory.organization, 'al-noor');
+    });
+
+    testWidgets('a remembered phone asks only for the number and password', (tester) async {
+      memory
+        ..byNumber = true
+        ..organization = 'al-noor';
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: container, child: const MunaxaApp()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('staff-organization')), findsNothing);
+      expect(find.byKey(const ValueKey('staff-organization-kept')), findsOneWidget);
+      expect(find.text('al-noor'), findsOneWidget);
+      expect(find.byKey(const ValueKey('staff-number')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('staff-number')), 'D-17');
+      await tester.enterText(find.byKey(const ValueKey('staff-password')), 'wrong');
+      await tester.ensureVisible(find.byKey(const ValueKey('staff-sign-in')));
+      await tester.tap(find.byKey(const ValueKey('staff-sign-in')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('That organisation, employee number and password do not match.'),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.text('Change'));
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('staff-organization')), findsOneWidget);
+    });
+
+    testWidgets('first time: the setup code from the administrator, then their own password', (
+      tester,
+    ) async {
+      memory
+        ..byNumber = true
+        ..organization = 'al-noor';
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: container, child: const MunaxaApp()),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('staff-number')), 'D-17');
+      const link = 'First time, or have a setup code from your administrator?';
+      final button = find.widgetWithText(TextButton, link);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Set up your password'), findsOneWidget);
+      // The organisation and number come along from the sign-in screen.
+      expect(find.text('al-noor'), findsOneWidget);
+      expect(find.text('D-17'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('setup-code')), '11111111');
+      await tester.tap(find.text('Verify'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('reset-new')), findsNothing);
+
+      await tester.enterText(find.byKey(const ValueKey('setup-code')), '87654321');
+      await tester.tap(find.text('Verify'));
+      await tester.pumpAndSettle();
+      final sent = identity.requests.lastWhere((r) => r.path == '/api/auth/native/setup-code');
+      expect((sent.data as Map)['employee_number'], 'D-17');
+
+      await tester.enterText(find.byKey(const ValueKey('reset-new')), 'A-new-password-1');
+      await tester.enterText(find.byKey(const ValueKey('reset-repeat')), 'A-new-password-1');
+      await tester.tap(find.text('Save password'));
+      await tester.pumpAndSettle();
+      expect(identity.newPassword, 'A-new-password-1');
+      expect((identity.requests.last.data as Map)['organization'], 'al-noor');
+    });
   });
 
   testWidgets('Microsoft or Google asks for the email first (Identity ADR-0014)', (tester) async {

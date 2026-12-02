@@ -162,6 +162,24 @@ describe('verifyIdToken', () => {
     });
   });
 
+  it('accepts staff with no email, who are matched by subject only (Identity ADR-0015)', () => {
+    expect(verifyIdToken(idToken({ email: undefined, email_verified: false }), expected)).toEqual({
+      ok: true,
+      claims: { subject: 'identity-user-1', email: null, mfa: false },
+    });
+    // An address that is present must still be verified and well formed.
+    expect(
+      verifyIdToken(idToken({ email: 'not-an-address', email_verified: true }), expected),
+    ).toEqual({
+      ok: false,
+      reason: 'EMAIL',
+    });
+    expect(verifyIdToken(idToken({ email: undefined, email_verified: true }), expected)).toEqual({
+      ok: false,
+      reason: 'EMAIL',
+    });
+  });
+
   it('reports a sign-in Identity says used a second factor', () => {
     const checked = verifyIdToken(idToken({ acr: 'mfa' }), expected);
     expect(checked.ok && checked.claims.mfa).toBe(true);
@@ -517,6 +535,67 @@ describe('one Identity client for the whole deployment (walkthrough H-1)', () =>
     // Malformed keys never leave this service.
     expect(await service.createOrganisation('A', 'x')).toBe('refused');
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('adds staff with no email by employee number and gets their setup code (Identity ADR-0015)', async () => {
+    const service = new IdentitySignInService(config(), prismaWith({}));
+    const reply = (status: number, body: unknown) => ({
+      ok: status < 300,
+      status,
+      json: () => Promise.resolve(body),
+    });
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce(reply(201, { result: 'without-email', sub: 'identity-user-9' }))
+      .mockResolvedValueOnce(reply(409, { error: 'employee_number_taken' }))
+      .mockResolvedValueOnce(
+        reply(200, {
+          sub: 'identity-user-9',
+          code: '12345678',
+          expires_at: '2026-12-05T09:00:00.000Z',
+          organisation: 'al-amal',
+          employee_number: 'D-17',
+        }),
+      )
+      .mockResolvedValueOnce(reply(409, { error: 'privileged_account' }))
+      .mockRejectedValueOnce(new TypeError('fetch failed'));
+    global.fetch = fetchMock;
+
+    expect(await service.addStaffWithoutEmail('al-amal', 'al-amal', 'D-17')).toEqual({
+      result: 'added',
+      sub: 'identity-user-9',
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${ISSUER}/api/auth/oidc/accounts`);
+    expect(JSON.parse(init.body as string)).toEqual({
+      employeeNumber: 'D-17',
+      organisation: 'al-amal',
+    });
+    expect(await service.addStaffWithoutEmail('al-amal', 'al-amal', 'D-17')).toEqual({
+      result: 'number-taken',
+    });
+
+    expect(await service.issueSetupCode('al-amal', 'al-amal', 'identity-user-9')).toEqual({
+      ok: true,
+      code: '12345678',
+      expiresAt: '2026-12-05T09:00:00.000Z',
+      organisation: 'al-amal',
+      employeeNumber: 'D-17',
+    });
+    const [codeUrl, codeInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(codeUrl).toBe(`${ISSUER}/api/auth/oidc/accounts/setup-code`);
+    expect(JSON.parse(codeInit.body as string)).toEqual({
+      sub: 'identity-user-9',
+      organisation: 'al-amal',
+    });
+    expect(await service.issueSetupCode('al-amal', 'al-amal', 'identity-user-9')).toEqual({
+      ok: false,
+      reason: 'privileged_account',
+    });
+    expect(await service.issueSetupCode('al-amal', 'al-amal', 'identity-user-9')).toEqual({
+      ok: false,
+      reason: 'unavailable',
+    });
   });
 });
 

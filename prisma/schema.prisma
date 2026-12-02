@@ -2122,7 +2122,9 @@ model User {
   // Munaxa Identity's subject (`sub`), remembered on the first sign-in through Identity so a later
   // Identity account with the same email cannot take this user over (auth/identity-sign-in).
   identitySubject        String?
-  email                  String
+  // Null only for staff with no email, who sign in to Munaxa with their employee number and are
+  // found by identitySubject (Identity ADR-0015). They never have a School password (DB check).
+  email                  String?
   // Optional login handle (e.g. for students/parents without email). Unique per tenant.
   username               String?
   phone                  String?

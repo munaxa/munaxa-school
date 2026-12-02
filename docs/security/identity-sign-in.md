@@ -217,6 +217,15 @@ connected is never moved. All routes need `user:manage`
 who may sign in with one (`STAFF_PASSWORD_SIGN_IN`): staff who sign in with Munaxa get nothing
 (the same reply, audit `reset.skipped_munaxa`) and reset their password at Munaxa.
 
+## Staff with no email (owner request, 2 Dec 2026)
+
+Drivers and office helpers may have no email. They are given access with "No email: signs in with
+the school and employee number" on the staff record, sign in to Munaxa with the organisation, their
+employee number and a password they chose with a one-time setup code from their administrator
+(Users, "Give setup code"), and are found by Identity's subject only. They can never hold a role
+that runs the school. See [ADR-0003](../architecture/adr/0003-staff-without-email.md) and Identity
+ADR-0015.
+
 ## Known limits
 - `GET /api/v1/auth/identity/start` answers differently for a school code that is configured and
   one that is not. School codes are not secret (people type them on the sign-in page), and the

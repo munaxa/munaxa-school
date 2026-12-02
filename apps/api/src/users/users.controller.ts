@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -13,6 +14,8 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import { RequirePermissions } from '../auth/decorators/require-permissions.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/auth.types';
 import { MailService } from '../mail/mail.service';
 import {
   IdentitySignInService,
@@ -20,6 +23,7 @@ import {
 } from '../auth/identity-sign-in/identity-sign-in.service';
 import { AppAccessRepository, type AppAccessGrant } from './app-access.repository';
 import { UsersRepository, type NewAccountSignIn } from './users.repository';
+import { StaffWithoutEmailRepository } from './without-email.repository';
 import {
   CreateUserDto,
   GrantAppAccessDto,
@@ -36,6 +40,8 @@ interface SignInDelivery {
   readonly temporaryPassword?: string;
   readonly emailed?: boolean;
   readonly munaxaInvitation?: StaffInvitation;
+  /** Staff with no email: whether Identity added them by their employee number. */
+  readonly munaxaWithoutEmail?: 'added' | 'number-taken' | StaffInvitation;
 }
 
 /**
@@ -51,6 +57,7 @@ export class UsersController {
   constructor(
     private readonly repo: UsersRepository,
     private readonly access: AppAccessRepository,
+    private readonly withoutEmail: StaffWithoutEmailRepository,
     private readonly mail: MailService,
     private readonly identity: IdentitySignInService,
   ) {}
@@ -73,7 +80,7 @@ export class UsersController {
       [user.firstNameEn, user.lastNameEn].filter(Boolean).join(' ').trim() ||
       user.username ||
       undefined;
-    return { user, linked, ...(await this.deliver(signIn, user.email, name)) };
+    return { user, linked, ...(await this.deliver(signIn, user.email ?? '', name)) };
   }
 
   @Post('link-candidates')
@@ -85,6 +92,57 @@ export class UsersController {
   })
   linkCandidates(@Body() dto: LinkCandidatesDto) {
     return this.repo.linkCandidates(dto.email, dto.roleIds);
+  }
+
+  @Post(':id/munaxa-without-email')
+  @ApiOperation({
+    summary: 'Add a staff member with no email at Munaxa again, by their employee number',
+  })
+  async addWithoutEmailAgain(@Param('id', ParseUUIDPipe) id: string) {
+    return { munaxaWithoutEmail: await this.addAtMunaxa(id) };
+  }
+
+  @Post(':id/setup-code')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'A one-time setup code (3 days, used once) for a staff member with no email to choose ' +
+      'their own password at Munaxa. Shown once; check it is really them before handing it over.',
+  })
+  async setupCode(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() caller: AuthenticatedUser,
+  ) {
+    const target = await this.withoutEmail.setupCodeTarget(id, caller.userId);
+    const issued = await this.identity.issueSetupCode(
+      target.school,
+      target.organisation,
+      target.sub,
+    );
+    if (!issued.ok)
+      throw new BadRequestException(`Munaxa did not give a setup code (${issued.reason})`);
+    return {
+      code: issued.code,
+      expiresAt: issued.expiresAt,
+      organisation: issued.organisation,
+      employeeNumber: issued.employeeNumber,
+    };
+  }
+
+  /** Add (or find again) this no-email account at Identity and remember its subject. */
+  private async addAtMunaxa(
+    id: string,
+  ): Promise<NonNullable<SignInDelivery['munaxaWithoutEmail']>> {
+    const target = await this.withoutEmail.target(id);
+    const added = await this.identity.addStaffWithoutEmail(
+      target.school,
+      target.organisation,
+      target.employeeNumber,
+    );
+    if (added.result !== 'added') return added.result;
+    await this.withoutEmail.remember(id, added.sub);
+    return 'added';
   }
 
   @Post(':id/munaxa-invitation')
@@ -123,15 +181,25 @@ export class UsersController {
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Body() dto: GrantAppAccessDto,
   ) {
-    return this.granted(await this.access.grantEmployee(employeeId, dto.email, dto.roleIds ?? []));
+    return this.granted(
+      await this.access.grantEmployee(
+        employeeId,
+        dto.email,
+        dto.roleIds ?? [],
+        dto.withoutEmail === true,
+      ),
+    );
   }
 
   private async granted(grant: AppAccessGrant) {
     const { signIn, ...rest } = grant;
-    return {
-      ...rest,
-      ...(signIn === undefined ? {} : await this.deliver(signIn, grant.email, grant.name)),
-    };
+    if (signIn === undefined) return rest;
+    if (grant.email === null) {
+      // No email: no invitation. Identity adds the person by their employee number; their
+      // administrator then gives them a setup code.
+      return { ...rest, munaxaWithoutEmail: await this.addAtMunaxa(grant.userId) };
+    }
+    return { ...rest, ...(await this.deliver(signIn, grant.email, grant.name)) };
   }
 
   /** After the account committed: email the temporary password, or ask Identity to invite. */
@@ -175,6 +243,7 @@ export class UsersController {
   })
   async resetPassword(@Param('id') id: string) {
     const { temporaryPassword, email, name } = await this.repo.resetPassword(id);
+    if (email === null) return { temporaryPassword, emailed: false };
     const { sent } = await this.mail.sendTemporaryPassword({
       to: email,
       userName: name,

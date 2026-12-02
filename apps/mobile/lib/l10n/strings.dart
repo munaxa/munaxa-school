@@ -157,6 +157,41 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'أدخل بريدك الإلكتروني وكلمة المرور.',
   },
   'auth.form.forgot': {'en': 'Forgot your password?', 'ar': 'نسيت كلمة المرور؟'},
+  // Staff with no email (owner request, 2 Dec 2026; Identity ADR-0015).
+  'auth.form.withNumber': {
+    'en': 'Sign in with your employee number',
+    'ar': 'تسجيل الدخول بالرقم الوظيفي',
+  },
+  'auth.form.withEmail': {'en': 'Sign in with your email', 'ar': 'تسجيل الدخول بالبريد الإلكتروني'},
+  'auth.form.numberBody': {
+    'en': 'Your school, your employee number and your password.',
+    'ar': 'مدرستك ورقمك الوظيفي وكلمة المرور.',
+  },
+  'auth.form.organization': {'en': 'Organisation', 'ar': 'المؤسسة'},
+  'auth.form.organizationHint': {
+    'en': 'As your administrator gave it to you, e.g. al-noor',
+    'ar': 'كما أعطاك إياه المسؤول، مثل al-noor',
+  },
+  'auth.form.change': {'en': 'Change', 'ar': 'تغيير'},
+  'auth.form.employeeNumber': {'en': 'Employee number', 'ar': 'الرقم الوظيفي'},
+  'auth.form.fillNumber': {
+    'en': 'Type the organisation, your employee number and your password.',
+    'ar': 'اكتب المؤسسة ورقمك الوظيفي وكلمة المرور.',
+  },
+  'auth.form.numberNotMatching': {
+    'en': 'That organisation, employee number and password do not match.',
+    'ar': 'المؤسسة والرقم الوظيفي وكلمة المرور غير متطابقة.',
+  },
+  'auth.form.haveSetupCode': {
+    'en': 'First time, or have a setup code from your administrator?',
+    'ar': 'أول مرة، أو لديك رمز إعداد من المسؤول؟',
+  },
+  'reset.setupTitle': {'en': 'Set up your password', 'ar': 'إعداد كلمة المرور'},
+  'reset.setupBody': {
+    'en': 'Type the organisation, your employee number and the 8-digit setup code your administrator gave you.',
+    'ar': 'اكتب المؤسسة ورقمك الوظيفي ورمز الإعداد المكوّن من 8 أرقام الذي أعطاك إياه المسؤول.',
+  },
+  'reset.setupCode': {'en': 'Setup code', 'ar': 'رمز الإعداد'},
   'auth.form.or': {'en': 'or', 'ar': 'أو'},
   'auth.form.company': {
     'en': 'Sign in with Microsoft or Google',

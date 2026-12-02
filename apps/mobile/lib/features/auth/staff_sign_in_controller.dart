@@ -68,9 +68,10 @@ class StaffSignInController extends Notifier<StaffSignInState> {
   @override
   StaffSignInState build() => const StaffSignInState();
 
-  /// The email and password. The password is passed straight to Identity and kept nowhere.
-  Future<void> signIn(String identifier, String password) =>
-      _step((form) => form.password(identifier, password));
+  /// The email and password, or (with [organization]) the employee number and password. The
+  /// password is passed straight to Identity and kept nowhere.
+  Future<void> signIn(String identifier, String password, {String? organization}) =>
+      _step((form) => form.password(identifier, password, organization: organization));
 
   /// The six-digit code from the authenticator app, or a recovery code.
   Future<void> submitTwoStep({String? code, String? recoveryCode}) async {

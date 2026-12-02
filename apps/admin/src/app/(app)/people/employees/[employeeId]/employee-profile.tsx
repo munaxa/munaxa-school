@@ -179,6 +179,7 @@ export function EmployeeProfile() {
                   recordId={e.id}
                   hasAccess={Boolean(e.userId)}
                   defaultEmail={e.personalEmail}
+                  employeeNumber={e.employeeNumber}
                   askRole
                 />
               ) : null}

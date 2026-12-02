@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsOptional,
@@ -166,4 +167,13 @@ export class GrantAppAccessDto {
   @ArrayUnique()
   @IsUUID('4', { each: true })
   roleIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Staff only: this person has no email and signs in with the school and their employee ' +
+      'number at Munaxa; their administrator gives them a setup code to choose a password.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  withoutEmail?: boolean;
 }

@@ -13,12 +13,16 @@ import type { TxClient } from '../prisma/tenant.helpers';
 import { PasswordService } from '../auth/services/password.service';
 import { RbacService } from '../auth/services/rbac.service';
 import { linkTeacherFacet } from './app-access.links';
+import { assertRolesWithoutEmail, EMPLOYEE_NUMBER } from './without-email';
 import { UsersRepository, type NewAccountSignIn } from './users.repository';
 
 /** What granting app access did. `signIn` is present only when a new account was created. */
 export interface AppAccessGrant {
   readonly userId: string;
-  readonly email: string;
+  /** Null for staff with no email, who sign in with the school and their employee number. */
+  readonly email: string | null;
+  /** Staff with no email: the number they sign in with, which Identity is told about. */
+  readonly employeeNumber?: string;
   readonly name: string | undefined;
   readonly created: boolean;
   readonly signIn?: NewAccountSignIn;
@@ -102,6 +106,7 @@ export class AppAccessRepository extends TenantRepository {
     employeeId: string,
     email?: string,
     roleIds: string[] = [],
+    withoutEmail = false,
   ): Promise<AppAccessGrant> {
     return this.run(async (tx, tenantId) => {
       const employee = await tx.employee.findFirst({
@@ -109,7 +114,10 @@ export class AppAccessRepository extends TenantRepository {
       });
       if (!employee) throw new NotFoundException('Employee not found');
       if (employee.userId) throw new ConflictException('This employee already has app access');
-      const address = this.address(email ?? employee.personalEmail);
+      if (withoutEmail && email !== undefined) {
+        throw new BadRequestException('Give an email or choose no email, not both');
+      }
+      const address = withoutEmail ? null : this.address(email ?? employee.personalEmail);
 
       let roleKeys: string[];
       if (roleIds.length > 0) {
@@ -131,7 +139,10 @@ export class AppAccessRepository extends TenantRepository {
         throw new BadRequestException('Staff need a staff role');
       }
 
-      const account = await this.ensureAccount(tx, tenantId, address, employee, roleKeys);
+      const account =
+        address === null
+          ? await this.accountWithoutEmail(tx, tenantId, employee, roleKeys)
+          : await this.ensureAccount(tx, tenantId, address, employee, roleKeys);
       const clash = await tx.employee.findFirst({
         where: { userId: account.userId },
         select: { id: true },
@@ -197,6 +208,56 @@ export class AppAccessRepository extends TenantRepository {
     return { userId: created.id, email, name, created: true, signIn };
   }
 
+  /**
+   * A new account with no email for a staff member who signs in with the school and their
+   * employee number at Munaxa (owner request, 2 Dec 2026; Identity ADR-0015). Only where the school
+   * signs in with Munaxa, only with the record's own employee number, and never with a role that
+   * runs the school (their administrator hands out setup codes, so could otherwise take it over).
+   */
+  private async accountWithoutEmail(
+    tx: TxClient,
+    tenantId: string,
+    employee: Names & { readonly employeeNumber: string | null },
+    roleKeys: readonly string[],
+  ): Promise<Omit<AppAccessGrant, 'linked'>> {
+    const number = employee.employeeNumber?.trim() ?? '';
+    if (!EMPLOYEE_NUMBER.test(number)) {
+      throw new BadRequestException(
+        'Give this employee an employee number (letters and digits) before access without email',
+      );
+    }
+    await assertRolesWithoutEmail(tx, tenantId, roleKeys);
+    const signIn = await this.users.newAccountSignIn(tx, tenantId, roleKeys);
+    if (signIn.kind !== 'munaxa') {
+      throw new BadRequestException('Staff without email need this school to sign in with Munaxa');
+    }
+    const name =
+      [employee.firstNameEn, employee.lastNameEn].filter(Boolean).join(' ').trim() || undefined;
+    const created = await tx.user.create({
+      data: {
+        tenantId,
+        email: null,
+        firstNameEn: employee.firstNameEn,
+        lastNameEn: employee.lastNameEn,
+        firstNameAr: employee.firstNameAr,
+        lastNameAr: employee.lastNameAr,
+        status: UserStatus.INVITED,
+        passwordHash: null,
+        mustChangePassword: false,
+      },
+    });
+    for (const key of roleKeys)
+      await this.rbac.assignRole(tx, tenantId, created.id, key as RoleKey);
+    return {
+      userId: created.id,
+      email: null,
+      employeeNumber: number,
+      name,
+      created: true,
+      signIn,
+    };
+  }
+
   private async finish(
     tx: TxClient,
     tenantId: string,
@@ -213,6 +274,7 @@ export class AppAccessRepository extends TenantRepository {
         userId: account.userId,
         created: account.created,
         signIn: account.signIn?.kind ?? 'existing',
+        withoutEmail: account.email === null,
         linked,
       },
     });

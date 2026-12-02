@@ -60,7 +60,8 @@ export interface MeProfile {
   profile: {
     nameEn: string | null;
     nameAr: string | null;
-    email: string;
+    /** Null for staff who sign in with their employee number and have no email (ADR). */
+    email: string | null;
     schoolName: string | null;
     roles: Array<{ key: string; nameEn: string | null; nameAr: string | null }>;
   };
@@ -251,7 +252,8 @@ export class AuthService {
   async signInWithIdentity(
     identity: {
       readonly subject: string;
-      readonly email: string;
+      /** Null for staff with no email: they are found by the subject School stored at grant time. */
+      readonly email: string | null;
       readonly mfa: boolean;
       readonly school: string;
     },
@@ -264,11 +266,16 @@ export class AuthService {
         where: { tenantId: tenant.id, identitySubject: identity.subject, deletedAt: null },
       });
       let user = linked;
+      if (!user && identity.email === null) {
+        await this.audit(tx, tenant.id, null, 'auth.identity.no_account', {}, meta);
+        return { kind: 'invalid' as const };
+      }
       if (!user) {
+        const email = identity.email ?? '';
         const matches = await tx.user.findMany({
           where: {
             tenantId: tenant.id,
-            email: { equals: identity.email, mode: 'insensitive' },
+            email: { equals: email, mode: 'insensitive' },
             deletedAt: null,
           },
           take: 2,
@@ -507,7 +514,7 @@ export class AuthService {
       if (recent > AuthService.RESET_EMAIL_MAX) return;
 
       const user = await this.resolveUserByEmail(tx, dto.email.trim(), dto.tenantSlug);
-      if (!user) return; // do not reveal account existence
+      if (!user?.email) return; // do not reveal account existence
       // Staff who sign in with Munaxa get no School password: one would only add a second way in
       // that sign-in refuses anyway. They reset their password at Munaxa. Same silent reply.
       if (!(await this.signInWithoutMunaxa(tx, user)).allowed) {
@@ -814,7 +821,7 @@ export class AuthService {
     extra?: Record<string, unknown>,
   ): Promise<void> {
     void extra; // currently captured via the generic AuditLog metadata; kept for signature parity.
-    await this.resetAuditRaw(tx, user.tenantId, user.id, user.email, action, meta);
+    await this.resetAuditRaw(tx, user.tenantId, user.id, user.email ?? '', action, meta);
   }
 
   /** Append to the password-reset audit trail; tenant/user may be null (pre-resolution events). */
