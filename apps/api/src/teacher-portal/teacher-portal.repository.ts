@@ -157,7 +157,20 @@ export class TeacherPortalRepository extends TenantRepository {
     });
   }
 
-  /** Give the claim back when no parent could be reached, so a later save can try again. */
+  /** The school's IANA timezone for a section (the day a homework is due is the school's day). */
+  schoolTimezone(sectionId: string): Promise<string> {
+    return this.run(async (tx) => {
+      const section = await tx.section.findFirst({
+        where: { id: sectionId },
+        select: {
+          grade: { select: { campus: { select: { school: { select: { timezone: true } } } } } },
+        },
+      });
+      return section?.grade.campus.school.timezone ?? 'Asia/Amman';
+    });
+  }
+
+  /** Give the claim back when the student has no parent account, so a later save can try again. */
   releaseParentNotice(homeworkId: string, studentId: string): Promise<void> {
     return this.run(async (tx) => {
       await tx.homeworkHandIn.updateMany({
@@ -170,8 +183,12 @@ export class TeacherPortalRepository extends TenantRepository {
   /** Signed-in parent accounts linked to the student (parents without an account are skipped). */
   parentUserIds(studentId: string): Promise<string[]> {
     return this.run(async (tx) => {
+      // Only current guardians with an active account (not removed parents, not disabled users).
       const links = await tx.parentStudent.findMany({
-        where: { studentId },
+        where: {
+          studentId,
+          parent: { deletedAt: null, user: { status: 'ACTIVE' } },
+        },
         select: { parent: { select: { userId: true } } },
       });
       return [

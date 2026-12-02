@@ -403,11 +403,12 @@ describe('Teacher app (e2e)', () => {
 
       const notices = await missingNotices();
       expect(notices).toHaveLength(1);
-      expect(notices[0].titleEn).toBe('Homework not handed in');
-      expect(notices[0].bodyEn).toContain('Lina S');
-      expect(notices[0].bodyEn).toContain('Times tables');
-      expect(notices[0].bodyAr).toContain('Lina س');
-      expect(notices[0].data).toMatchObject({ studentId: studentA, homeworkId: hw.body.id });
+      const notice = notices[0]!;
+      expect(notice.titleEn).toBe('Homework not handed in');
+      expect(notice.bodyEn).toContain('Lina S');
+      expect(notice.bodyEn).toContain('Times tables');
+      expect(notice.bodyAr).toContain('Lina س');
+      expect(notice.data).toMatchObject({ studentId: studentA, homeworkId: hw.body.id });
 
       // Saving again, or flipping to handed in and back, never messages the parents twice.
       for (const status of ['MISSING', 'HANDED_IN', 'MISSING']) {

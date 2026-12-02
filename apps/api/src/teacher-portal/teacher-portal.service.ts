@@ -64,12 +64,21 @@ export interface HandInsView {
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Today's calendar day (YYYY-MM-DD) in the school's timezone. */
+function schoolToday(timeZone: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
 /**
- * The due date is a calendar day stored at 00:00 UTC. It has started somewhere once UTC passes
- * 00:00 minus 14 hours, the earliest timezone; from then on a student may be marked missing.
+ * A student may be marked missing from the due day onwards, counted in the school's own timezone
+ * (the due date is a calendar day stored at 00:00 UTC).
  */
-function isDue(dueDate: Date, now = new Date()): boolean {
-  return dueDate.getTime() <= now.getTime() + 14 * 60 * 60 * 1000;
+function isDue(dueDate: Date, timeZone: string, now = new Date()): boolean {
+  return dueDate.toISOString().slice(0, 10) <= schoolToday(timeZone, now);
 }
 
 /**
@@ -226,20 +235,25 @@ export class TeacherPortalService {
     if (!homework) throw new NotFoundException('Homework not found');
     const { teacher, sectionIds } = await this.context();
     if (!sectionIds.includes(homework.sectionId)) throw new NotFoundException('Homework not found');
-    await this.requireMySubject(teacher.id, homework.sectionId, homework.subject);
+    // Another subject's homework in the teacher's class is "not found" too, not "forbidden".
+    const bySection = await this.scope.subjectsBySection(teacher.id, [homework.sectionId]);
+    if (!subjectAllowed(bySection.get(homework.sectionId), homework.subject)) {
+      throw new NotFoundException('Homework not found');
+    }
     return homework;
   }
 
   async handIns(id: string): Promise<HandInsView> {
     const homework = await this.requireMarkableHomework(id);
-    const [students, marks] = await Promise.all([
+    const [students, marks, timeZone] = await Promise.all([
       this.repo.roster(homework.sectionId),
       this.repo.handIns(homework.id),
+      this.repo.schoolTimezone(homework.sectionId),
     ]);
     const byStudent = new Map(marks.map((m) => [m.studentId, m]));
     return {
       homework,
-      canMarkMissing: isDue(homework.dueDate),
+      canMarkMissing: isDue(homework.dueDate, timeZone),
       students: students.map((st) => {
         const mark = byStudent.get(st.id);
         return {
@@ -266,13 +280,17 @@ export class TeacherPortalService {
     }
     // Only students currently in the homework's class (checked here, not only by scope, so even
     // a teacher with school-wide rights cannot mark or message the family of another class).
-    const roster = await this.repo.roster(homework.sectionId);
+    // Enrolled (active) students only: never the family of a withdrawn or graduated student.
+    const roster = (await this.repo.roster(homework.sectionId)).filter(
+      (st) => st.status === 'ACTIVE',
+    );
     const byId = new Map(roster.map((st) => [st.id, st]));
     if (ids.some((sid) => !byId.has(sid))) {
       throw new BadRequestException('A student is not in this class');
     }
     const missing = dto.entries.filter((e) => e.status === 'MISSING');
-    if (missing.length > 0 && !isDue(homework.dueDate)) {
+    const timeZone = await this.repo.schoolTimezone(homework.sectionId);
+    if (missing.length > 0 && !isDue(homework.dueDate, timeZone)) {
       throw new BadRequestException('Students can be marked missing only once the homework is due');
     }
 
@@ -288,24 +306,25 @@ export class TeacherPortalService {
       if (!(await this.repo.claimParentNotice(homework.id, entry.studentId))) continue;
       const student = byId.get(entry.studentId)!;
       const parents = await this.repo.parentUserIds(entry.studentId);
-      const { recipients } =
-        parents.length === 0
-          ? { recipients: 0 }
-          : await this.bus.emit({
-              type: NotificationEventType.HomeworkMissing,
-              recipients: { userIds: parents },
-              context: {
-                StudentName: `${student.firstNameEn} ${student.lastNameEn}`.trim(),
-                StudentNameAr: `${student.firstNameAr} ${student.lastNameAr}`.trim(),
-                Subject: homework.subject,
-                HomeworkTitle: homework.title,
-                DueDate: dueDate,
-              },
-              data: { studentId: entry.studentId, homeworkId: homework.id },
-              idempotencyKey: `HomeworkMissing:${homework.id}:${entry.studentId}`,
-            });
-      if (recipients > 0) parentsNotified += recipients;
-      else await this.repo.releaseParentNotice(homework.id, entry.studentId);
+      if (parents.length === 0) {
+        // Nobody to tell yet: give the claim back so a save after a parent is linked can try.
+        await this.repo.releaseParentNotice(homework.id, entry.studentId);
+        continue;
+      }
+      // The claim is kept even if delivery fails part-way, so no parent is ever told twice.
+      const { recipients } = await this.bus.emit({
+        type: NotificationEventType.HomeworkMissing,
+        recipients: { userIds: parents },
+        context: {
+          StudentName: `${student.firstNameEn} ${student.lastNameEn}`.trim(),
+          StudentNameAr: `${student.firstNameAr} ${student.lastNameAr}`.trim(),
+          Subject: homework.subject,
+          HomeworkTitle: homework.title,
+          DueDate: dueDate,
+        },
+        data: { studentId: entry.studentId, homeworkId: homework.id },
+      });
+      parentsNotified += recipients;
     }
     return { saved, parentsNotified };
   }
