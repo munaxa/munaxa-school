@@ -463,6 +463,7 @@ export class IdentitySignInService {
     school: string,
     organisation: string | null,
     sub: string,
+    requestedBy?: string,
   ): Promise<
     | {
         readonly ok: true;
@@ -475,6 +476,8 @@ export class IdentitySignInService {
   > {
     const answer = await this.clientPost(school, organisation, setupCodeEndpoint(this.issuer), {
       sub,
+      // School's administrator, for Identity's audit event only (security review L-10).
+      ...(requestedBy === undefined ? {} : { requested_by: requestedBy }),
     });
     if (answer === undefined) return { ok: false, reason: 'unavailable' };
     const { status, body } = answer;

@@ -119,6 +119,7 @@ export class UsersController {
       target.school,
       target.organisation,
       target.sub,
+      caller.userId,
     );
     if (!issued.ok)
       throw new BadRequestException(`Munaxa did not give a setup code (${issued.reason})`);

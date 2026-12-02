@@ -25,8 +25,11 @@ Identity's subject, or on first use by the verified email in the id token.
    employee record's own `employeeNumber` (Identity's shape: a letter or digit, then up to 63
    letters, digits, `.`, `_`, `/`, `-`), and never with a role that runs the school: platform roles,
    SchoolAdmin, Principal, VicePrincipal, FinanceOfficer, Accountant, HR, or any role (custom ones
-   included) holding `tenant:manage`, `school:manage`, `user:manage` or `role:manage`. The same
-   check runs when roles are changed later and again when a setup code is asked for.
+   included) holding a permission that runs the school, its money or its people (`tenant:manage`,
+   `school:manage`, `user:manage`, `role:manage`, `finance:manage|approve|export|transfer-billing`,
+   `fee:override`, `transaction:create`, `payroll:prepare`, `hr:sensitive:read` and the `hr:*:manage`
+   permissions). The same check runs when a user's roles change, when a role's permissions are
+   edited while staff with no email hold it (refused), and again when a setup code is asked for.
 3. **Identity adds them by number.** School asks Identity (`POST /api/auth/oidc/accounts` with
    `employeeNumber` and no `email`, the school's own client credentials) and stores the `sub` it
    answers as the user's `identitySubject`. `POST /users/:id/munaxa-without-email` asks again (Identity
@@ -37,10 +40,12 @@ Identity's subject, or on first use by the verified email in the id token.
    email and an unknown subject signs nobody in. A token that has an email must still have it
    verified.
 5. **The setup code.** `POST /users/:id/setup-code` (`user:manage`, `Cache-Control: no-store`)
+   needs the administrator to have signed in within the last 15 minutes ("Sign in again"), then
    checks the account here (no email, added at Identity, not disabled or suspended, not the
    administrator's own, no role that runs the school), writes `user.setup_code.issue` to the audit
    log (never the code), then asks Identity (`POST /api/auth/oidc/accounts/setup-code`, the school's
-   client). Identity re-checks its own rules (daily limit, privileged accounts). The code, the
+   client, naming the administrator as `requested_by` for Identity's audit event). Identity re-checks
+   its own rules (daily limit, privileged accounts). The code, the
    organisation and the number are shown to the administrator once.
 6. **No email means no email paths.** Resending an invitation, resetting a School password and
    adding an address are refused for such a user; Forgot password by email finds nobody.

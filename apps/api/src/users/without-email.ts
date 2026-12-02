@@ -19,12 +19,27 @@ const RUNS_THE_SCHOOL: ReadonlySet<string> = new Set([
   'HR',
 ]);
 
-/** Permissions that run the school: a custom role holding one counts as administration too. */
+/**
+ * Permissions that run the school, its money or its people: a role (custom ones included) holding
+ * any of them counts as administration too (security review L-9).
+ */
 const ADMINISTERS: ReadonlySet<string> = new Set<string>([
   Permission.TENANT_MANAGE,
   Permission.SCHOOL_MANAGE,
   Permission.USER_MANAGE,
   Permission.ROLE_MANAGE,
+  Permission.FINANCE_MANAGE,
+  Permission.FINANCE_APPROVE,
+  Permission.FINANCE_EXPORT,
+  Permission.FINANCE_TRANSFER_BILLING,
+  Permission.FEE_OVERRIDE,
+  Permission.TRANSACTION_CREATE,
+  Permission.PAYROLL_PREPARE,
+  Permission.HR_SENSITIVE_READ,
+  Permission.HR_LIFECYCLE_MANAGE,
+  Permission.HR_ORG_MANAGE,
+  Permission.HR_CONTRACT_MANAGE,
+  Permission.HR_DOCUMENT_MANAGE,
 ]);
 
 /** Whether any of these roles (by key, in this school) must not be held without an email. */

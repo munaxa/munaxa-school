@@ -284,6 +284,8 @@ describe('Staff with no email (e2e)', () => {
     });
     expect(calls.at(-1)?.url).toBe(`${ISSUER}/api/auth/oidc/accounts/setup-code`);
     expect(calls.at(-1)?.body.sub).toBe('identity-driver');
+    // School's administrator is named for Identity's audit event (review L-10).
+    expect(calls.at(-1)?.body.requested_by).toEqual(expect.any(String));
     const audit = await withPlatform(prisma, (tx) =>
       tx.auditLog.findMany({ where: { tenantId: TENANT_ID, action: 'user.setup_code.issue' } }),
     );
@@ -294,6 +296,40 @@ describe('Staff with no email (e2e)', () => {
     identityAnswers(409, { error: 'privileged_account' });
     const refused = await http().post(`/api/v1/users/${user.id}/setup-code`).set(auth(adminToken));
     expect(refused.status).toBe(400);
+  });
+
+  it('needs a recent sign-in of the administrator to give a setup code (review L-8)', async () => {
+    const user = (await driverUser())!;
+    const admin = await withPlatform(prisma, (tx) =>
+      tx.user.findFirstOrThrow({ where: { tenantId: TENANT_ID, email: ADMIN_EMAIL } }),
+    );
+    await withPlatform(prisma, (tx) =>
+      tx.user.update({
+        where: { id: admin.id },
+        data: { lastLoginAt: new Date(Date.now() - 60 * 60 * 1000) },
+      }),
+    );
+    identityAnswers(200, { code: '12345678' });
+    const stale = await http().post(`/api/v1/users/${user.id}/setup-code`).set(auth(adminToken));
+    expect(stale.status).toBe(403);
+    expect(stale.body.message).toContain('Sign in again');
+    await withPlatform(prisma, (tx) =>
+      tx.user.update({ where: { id: admin.id }, data: { lastLoginAt: admin.lastLoginAt } }),
+    );
+  });
+
+  it('refuses giving the driver role a permission that runs the school (review L-9)', async () => {
+    const role = await http()
+      .patch(`/api/v1/roles/${driverRoleId}`)
+      .set(auth(adminToken))
+      .send({ permissions: ['bus:drive', 'finance:approve'] });
+    expect(role.status).toBe(400);
+    const kept = await withPlatform(prisma, (tx) =>
+      tx.rolePermission.count({
+        where: { roleId: driverRoleId, permission: { key: 'finance:approve' } },
+      }),
+    );
+    expect(kept).toBe(0);
   });
 
   it('keeps the account away from school roles, an email and a School password', async () => {

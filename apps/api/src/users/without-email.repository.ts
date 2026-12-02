@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
 import { TenantRepository } from '../common/tenant.repository';
 import { PrismaService } from '../prisma/prisma.service';
@@ -7,6 +12,10 @@ import type { TxClient } from '../prisma/tenant.helpers';
 import { RbacService } from '../auth/services/rbac.service';
 import { IdentitySignInService } from '../auth/identity-sign-in/identity-sign-in.service';
 import { PRIVILEGED_WITHOUT_EMAIL, privilegedWithoutEmail } from './without-email';
+
+/** How recent the administrator's own sign-in must be to give a setup code. */
+const RECENT_SIGN_IN_MS = 15 * 60 * 1000;
+export const SIGN_IN_AGAIN = 'Sign in again to give a setup code';
 
 /** Which school's Identity client to ask, and about whom. */
 export interface WithoutEmailTarget {
@@ -69,6 +78,15 @@ export class StaffWithoutEmailRepository extends TenantRepository {
   setupCodeTarget(id: string, callerId: string): Promise<WithoutEmailTarget & { sub: string }> {
     return this.run(async (tx, tenantId) => {
       if (id === callerId) throw new BadRequestException('You cannot give yourself a setup code');
+      // A setup code is a password reset: only from a recent sign-in, not a long-lived session that
+      // someone else might be using (security review L-8).
+      const caller = await tx.user.findFirst({
+        where: { id: callerId, tenantId, deletedAt: null },
+        select: { lastLoginAt: true },
+      });
+      if (!caller?.lastLoginAt || Date.now() - caller.lastLoginAt.getTime() > RECENT_SIGN_IN_MS) {
+        throw new ForbiddenException(SIGN_IN_AGAIN);
+      }
       const target = await this.load(tx, tenantId, id);
       const user = await tx.user.findFirstOrThrow({ where: { id }, select: { status: true } });
       if (user.status === UserStatus.DISABLED || user.status === UserStatus.SUSPENDED) {
