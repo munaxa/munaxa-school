@@ -153,6 +153,157 @@
   }
 }
 
+/*
+ * Classroom look (2 Dec 2026, from the owner's school-dashboard reference; ideas only, nothing
+ * copied). Soft tinted number tiles, rounded cards and a floating save bar, all built from the
+ * School theme tokens so light, dark and the teal palette follow automatically.
+ */
+@layer components {
+  .school-tile {
+    border-radius: 1.25rem;
+    border: 1px solid color-mix(in oklch, var(--tile-tone) 22%, transparent);
+    background: color-mix(in oklch, var(--tile-tone) 11%, var(--card));
+    color: var(--card-foreground);
+  }
+  .school-tile-icon {
+    background: color-mix(in oklch, var(--tile-tone) 20%, var(--card));
+    color: color-mix(in oklch, var(--tile-tone) 85%, var(--foreground));
+  }
+  .school-tile--teal {
+    --tile-tone: var(--primary-500);
+  }
+  .school-tile--sky {
+    --tile-tone: var(--info);
+  }
+  .school-tile--rose {
+    --tile-tone: var(--destructive);
+  }
+  .school-tile--sand {
+    --tile-tone: var(--warning);
+  }
+  .school-card {
+    border-radius: 1.25rem;
+  }
+  .school-savebar {
+    position: fixed;
+    inset-inline-start: 50%;
+    bottom: 1.5rem;
+    z-index: 40;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    box-shadow: 0 14px 34px -14px color-mix(in oklch, var(--foreground) 45%, transparent);
+  }
+  [dir='rtl'] .school-savebar {
+    transform: translateX(50%);
+  }
+}
+
+/*
+ * Movement for the class pages. Decoration only: each page is complete without it, and none of it
+ * runs for someone who asked their system for less motion (the block is inside
+ * `prefers-reduced-motion: no-preference`, and the global reduce rule above stops the rest).
+ */
+@keyframes school-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes school-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+@keyframes school-pop-rtl {
+  from {
+    opacity: 0;
+    transform: translate(50%, 16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(50%, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .school-stagger > * {
+    animation: school-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .school-stagger > *:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .school-stagger > *:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .school-stagger > *:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  .school-stagger > *:nth-child(5) {
+    animation-delay: 240ms;
+  }
+  .school-stagger > *:nth-child(n + 6) {
+    animation-delay: 300ms;
+  }
+  .school-lift {
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 220ms ease;
+  }
+  .school-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px -14px color-mix(in oklch, var(--primary) 55%, transparent);
+  }
+  .school-savebar {
+    animation: school-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  [dir='rtl'] .school-savebar {
+    animation-name: school-pop-rtl;
+  }
+  /* A page arrives in a short cascade: each block of the page's column rises a moment after the
+     one above it (the shell wraps every screen in .school-page). */
+  .school-page > * > * {
+    animation: school-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .school-page > * > *:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .school-page > * > *:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .school-page > * > *:nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .school-page > * > *:nth-child(n + 5) {
+    animation-delay: 200ms;
+  }
+  .school-page tbody tr {
+    transition: background-color 180ms ease;
+  }
+  .school-page :is(button, a.inline-flex) {
+    transition:
+      transform 120ms ease,
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+  .school-page :is(button, a.inline-flex):active {
+    transform: scale(0.97);
+  }
+}
+
+/* Table rows answer the pointer on every screen. */
+.school-page tbody tr:hover {
+  background-color: color-mix(in oklch, var(--muted) 60%, transparent);
+}
+
 /* Respect users who prefer reduced motion (WCAG 2.3.3): neutralize animations,
  * transitions and smooth scrolling app-wide. */
 @media (prefers-reduced-motion: reduce) {

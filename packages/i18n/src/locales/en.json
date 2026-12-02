@@ -244,7 +244,9 @@
     "training": "Training",
     "assets": "Assets",
     "recruitment": "Recruitment",
-    "attendanceOps": "Attendance ops"
+    "attendanceOps": "Attendance ops",
+    "myClasses": "My classes",
+    "lessonPlans": "Lesson plans"
   },
   "dashboard": {
     "title": "Overview",
@@ -2236,5 +2238,71 @@
         "hint": "Admit families, or import existing students."
       }
     }
+  },
+  "classroom": {
+    "title": "My classes",
+    "subtitle": "Every class you teach, at a glance.",
+    "noTeacher": "Class pages are for teachers. Ask your school admin to link a teacher profile to your account.",
+    "noClasses": "You have no classes yet. They appear here once you are assigned to a class or the timetable is published.",
+    "classes": "Classes",
+    "students": "Students",
+    "attendance": "Attendance",
+    "attendanceHint": "last 30 days",
+    "average": "Average",
+    "averageHint": "your subjects",
+    "missing": "Missing homework",
+    "missingHint": "last 30 days",
+    "notYet": "No data yet",
+    "open": "Open class",
+    "back": "All classes",
+    "subjects": "Subjects",
+    "allSubjects": "All subjects (class teacher)",
+    "setHomework": "Set homework",
+    "register": "Take register",
+    "announce": "Message the class",
+    "tabs": {
+      "overview": "Overview",
+      "students": "Students",
+      "grades": "Grades"
+    },
+    "upcoming": "Homework coming up",
+    "noUpcoming": "No homework due.",
+    "due": "Due",
+    "messages": "Latest messages to the class",
+    "noMessages": "No messages yet.",
+    "name": "Name",
+    "status": "Status",
+    "noStudents": "No students in this class.",
+    "gradesTitle": "Average by student",
+    "assessments": "Assessments",
+    "noGrades": "No grades entered yet.",
+    "loadFailed": "Could not load this class. Try again."
+  },
+  "lessonPlans": {
+    "title": "Lesson plans",
+    "subtitle": "Your week of lessons, planned ahead.",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "thisWeek": "This week",
+    "planned": "{n} lessons planned this week",
+    "nothing": "Nothing planned",
+    "new": "New lesson plan",
+    "edit": "Edit lesson plan",
+    "class": "Class",
+    "subject": "Subject",
+    "date": "Day",
+    "lesson": "Lesson number (optional)",
+    "lessonShort": "Lesson {n}",
+    "planTitle": "Title",
+    "objectives": "Objectives",
+    "notes": "Notes",
+    "create": "Add plan",
+    "save": "Save",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this lesson plan?",
+    "saved": "Lesson plan saved.",
+    "deleted": "Lesson plan deleted.",
+    "failed": "Could not save. Try again.",
+    "fill": "Choose a class and subject, and add a title."
   }
 }
