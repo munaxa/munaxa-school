@@ -34,7 +34,9 @@ type IconKey =
   | 'settings'
   | 'users'
   | 'roles'
-  | 'databases';
+  | 'databases'
+  | 'classes'
+  | 'lessonPlans';
 
 const PATHS: Record<IconKey, React.ReactNode> = {
   dashboard: <path d="M3 11.5 12 4l9 7.5M5 10v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9" />,
@@ -212,6 +214,20 @@ const PATHS: Record<IconKey, React.ReactNode> = {
     <>
       <ellipse cx="12" cy="6" rx="7" ry="3" />
       <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
+    </>
+  ),
+  // A whiteboard over two rows of desks: a class.
+  classes: (
+    <>
+      <rect x="4" y="3.5" width="16" height="6" rx="1" />
+      <path d="M5 14h5M14 14h5M5 19h5M14 19h5" />
+    </>
+  ),
+  // An open planner: lesson plans.
+  lessonPlans: (
+    <>
+      <rect x="4" y="4.5" width="16" height="16" rx="2" />
+      <path d="M4 9.5h16M8.5 3v3M15.5 3v3M8 13.5h5M8 17h8" />
     </>
   ),
 };

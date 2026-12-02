@@ -675,6 +675,7 @@ model Tenant {
   homework                 Homework[]
   homeworkAttachments      HomeworkAttachment[]
   homeworkHandIns          HomeworkHandIn[]
+  lessonPlans              LessonPlan[]
   behaviorLogs             BehaviorLog[]
   gradeRecords             GradeRecord[]
   payers                   Payer[]
@@ -1029,6 +1030,7 @@ model Section {
   scheduleExceptions ScheduleException[]
   attendance         StudentAttendance[]
   homework           Homework[]
+  lessonPlans        LessonPlan[]
   gradeRecords       GradeRecord[]
   announcements      Announcement[]
   ptmSlots           PtmSlot[]
@@ -2742,6 +2744,29 @@ model HomeworkHandIn {
   @@unique([homeworkId, studentId])
   @@index([tenantId])
   @@index([studentId])
+}
+
+// A teacher's plan for one lesson: class, subject, day (and optionally the lesson number).
+model LessonPlan {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  sectionId   String    @db.Uuid
+  subject     String
+  date        DateTime  @db.Date
+  classNumber Int?
+  title       String
+  objectives  String?
+  notes       String?
+  createdById String    @db.Uuid // teacher/user; plain ref (no FK relation)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt   DateTime? @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdById, date])
+  @@index([sectionId, date])
 }
 
 model BehaviorLog {

@@ -106,7 +106,7 @@ function Dashboard() {
       {/* Header */}
       <div className="flex flex-wrap items-end gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">
+          <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
             {t(`dashboard.${greetingKey}`)}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -136,7 +136,7 @@ function Dashboard() {
       ) : (
         <>
           {/* KPI row */}
-          <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <section className="school-stagger grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             <Kpi
               icon="students"
               tone="primary"
@@ -247,11 +247,14 @@ function Kpi({
   sparkTone?: Tone;
 }) {
   return (
-    <Card className="h-full">
-      <CardContent className="flex h-full flex-col gap-3 p-5">
+    <div className={cn('school-tile h-full', tileTone[tone])}>
+      <div className="flex h-full flex-col gap-3 p-5">
         <div className="flex items-center justify-between">
           <span
-            className={cn('flex h-10 w-10 items-center justify-center rounded-xl', chipTone[tone])}
+            className={cn(
+              'school-tile-icon flex h-10 w-10 items-center justify-center rounded-full',
+              chipTone[tone],
+            )}
             aria-hidden="true"
           >
             <NavIcon name={icon} />
@@ -265,8 +268,8 @@ function Kpi({
           </p>
           {delta ? <DeltaChip value={delta.value} suffix={delta.suffix} unit={delta.unit} /> : null}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
@@ -1069,6 +1072,12 @@ function Dots() {
 // ---------------------------------------------------------------------------
 // Tones + helpers
 // ---------------------------------------------------------------------------
+/** Soft tinted tile per tone (`.school-tile--*` in globals.css). */
+const tileTone: Record<Tone, string> = {
+  primary: 'school-tile--teal',
+  cool: 'school-tile--sky',
+  warm: 'school-tile--sand',
+};
 const chipTone: Record<Tone, string> = {
   primary: 'bg-primary/10 text-primary-strong',
   cool: 'bg-accent-cool/10 text-accent-cool',

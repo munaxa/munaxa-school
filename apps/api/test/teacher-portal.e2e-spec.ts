@@ -489,6 +489,97 @@ describe('Teacher app (e2e)', () => {
     });
   });
 
+  describe('class pages', () => {
+    it('shows an overview of own classes only', async () => {
+      const res = await http()
+        .get(`/api/v1/teacher/classes/${sectionA}/overview`)
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(res.body).toMatchObject({ sectionId: sectionA, studentCount: 1 });
+      expect(res.body.missingHandIns).toBeGreaterThanOrEqual(1);
+      await http()
+        .get(`/api/v1/teacher/classes/${sectionB}/overview`)
+        .set(auth(teacherAToken))
+        .expect(403);
+      await http()
+        .get(`/api/v1/teacher/classes/${sectionA}/overview`)
+        .set(auth(parentToken))
+        .expect(403);
+    });
+
+    it('keeps lesson plans to own classes, own subjects and own plans', async () => {
+      const plan = await http()
+        .post('/api/v1/teacher/lesson-plans')
+        .set(auth(teacherAToken))
+        .send({
+          sectionId: sectionA,
+          subject: 'Mathematics',
+          date: '2026-12-07',
+          classNumber: 2,
+          title: 'Adding fractions',
+          objectives: 'Add fractions with the same denominator',
+        })
+        .expect(201);
+      await http()
+        .post('/api/v1/teacher/lesson-plans')
+        .set(auth(teacherAToken))
+        .send({ sectionId: sectionA, subject: 'Art', date: '2026-12-07', title: 'X' })
+        .expect(403);
+      await http()
+        .post('/api/v1/teacher/lesson-plans')
+        .set(auth(teacherAToken))
+        .send({ sectionId: sectionB, subject: 'Mathematics', date: '2026-12-07', title: 'X' })
+        .expect(403);
+
+      const week = await http()
+        .get('/api/v1/teacher/lesson-plans?from=2026-12-06')
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(week.body.map((p: { id: string }) => p.id)).toEqual([plan.body.id]);
+      const later = await http()
+        .get('/api/v1/teacher/lesson-plans?from=2026-12-14')
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(later.body).toEqual([]);
+      await http()
+        .get('/api/v1/teacher/lesson-plans?from=7/12/2026')
+        .set(auth(teacherAToken))
+        .expect(400);
+
+      // Another teacher neither sees nor changes it.
+      const other = await http()
+        .get('/api/v1/teacher/lesson-plans?from=2026-12-06')
+        .set(auth(teacherBToken))
+        .expect(200);
+      expect(other.body).toEqual([]);
+      await http()
+        .patch(`/api/v1/teacher/lesson-plans/${plan.body.id}`)
+        .set(auth(teacherBToken))
+        .send({ title: 'Mine now' })
+        .expect(404);
+      await http()
+        .delete(`/api/v1/teacher/lesson-plans/${plan.body.id}`)
+        .set(auth(teacherBToken))
+        .expect(404);
+
+      const moved = await http()
+        .patch(`/api/v1/teacher/lesson-plans/${plan.body.id}`)
+        .set(auth(teacherAToken))
+        .send({ date: '2026-12-08', title: 'Adding fractions, part 2' })
+        .expect(200);
+      expect(moved.body).toMatchObject({ title: 'Adding fractions, part 2' });
+      await http()
+        .delete(`/api/v1/teacher/lesson-plans/${plan.body.id}`)
+        .set(auth(teacherAToken))
+        .expect(204);
+      const gone = await http()
+        .get('/api/v1/teacher/lesson-plans?from=2026-12-06')
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(gone.body).toEqual([]);
+    });
+  });
+
   describe('grades', () => {
     it('enters an assessment for own students in own subject (all or nothing)', async () => {
       const saved = await http()
