@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -60,6 +61,14 @@ const INVITATION_RESULTS = new Set<string>([
 
 /** How long the token endpoint may take before the sign-in fails closed. */
 const TOKEN_TIMEOUT_MS = 10_000;
+
+/** RFC 8693, as Identity's token endpoint takes it (Identity ADR-0013). */
+const TOKEN_EXCHANGE_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
+const ACCESS_TOKEN_TYPE = 'urn:ietf:params:oauth:token-type:access_token';
+const ID_TOKEN_TYPE = 'urn:ietf:params:oauth:token-type:id_token';
+/** Identity's access token: a compact JWS, bounded before it goes anywhere. */
+const COMPACT_JWT = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+const APP_TOKEN_MAX = 8_192;
 
 /**
  * The protocol half of signing in with Munaxa Identity: where to send the browser, and turning
@@ -155,7 +164,12 @@ export class IdentitySignInService {
   async start(
     school: string,
     app?: string,
-    options: { readonly mfa?: boolean; readonly appReturn?: number } = {},
+    options: {
+      readonly mfa?: boolean;
+      readonly appReturn?: number;
+      readonly loginHint?: string;
+      readonly language?: 'en' | 'ar';
+    } = {},
   ): Promise<{ url: string; pending: PendingSignIn } | null> {
     const client = school.trim() === '' ? this.withoutCode() : await this.resolve(school);
     if (client === undefined) return null;
@@ -199,6 +213,17 @@ export class IdentitySignInService {
       // Identity could not get a second factor from this person (it tries once, H-2).
       if (query.error === 'access_denied' && query.error_description === 'mfa_required') {
         return { ok: false, reason: 'MFA_UNAVAILABLE' };
+      }
+      // Company sign-in with the typed address (Identity ADR-0014): the company does not use
+      // Microsoft or Google with Munaxa, or the person came back still signed out.
+      if (
+        query.error === 'access_denied' &&
+        query.error_description === 'company_sign_in_not_offered'
+      ) {
+        return { ok: false, reason: 'COMPANY_NOT_OFFERED' };
+      }
+      if (query.error === 'access_denied' && query.error_description === 'company_sign_in_failed') {
+        return { ok: false, reason: 'COMPANY_FAILED' };
       }
       // Started without a school code and refused: the person belongs to no school Identity signs
       // in for this deployment. Say so, rather than "try again".
@@ -248,11 +273,85 @@ export class IdentitySignInService {
       return { ok: false, reason: 'UNAVAILABLE' };
     }
     if (typeof idToken !== 'string') return { ok: false, reason: 'NO_ID_TOKEN' };
+    return this.finish(idToken, client, pending.nonce);
+  }
 
+  /**
+   * Whether the staff apps may sign in on their own screen (Identity ADR-0012/0013): School can
+   * exchange their sign-in without a school code, through the deployment's client or this
+   * deployment's one school's client.
+   */
+  get appSignInEnabled(): boolean {
+    return this.withoutCode() !== undefined;
+  }
+
+  /**
+   * A staff app signed in on its own screen with Munaxa Identity (email, password, two-step code)
+   * and holds Identity's access token for that sign-in. School exchanges it, once, for the id
+   * token its browser callback gets (Identity ADR-0013, RFC 8693, with this deployment's client
+   * secret), and verifies that exactly as at the callback: same issuer, audience, nonce (fresh,
+   * School's own), checked address and organisation. Identity ends the app's own session as it
+   * answers, so the app keeps School's session only. The token is never logged or stored.
+   */
+  async exchangeAppSignIn(accessToken: unknown): Promise<IdentityCompletion> {
+    if (
+      typeof accessToken !== 'string' ||
+      accessToken.length > APP_TOKEN_MAX ||
+      !COMPACT_JWT.test(accessToken)
+    ) {
+      return { ok: false, reason: 'NO_TOKEN' };
+    }
+    const client = this.withoutCode();
+    if (client === undefined) return { ok: false, reason: 'NOT_OFFERED' };
+    const nonce = randomBytes(32).toString('base64url');
+    let idToken: unknown;
+    try {
+      const response = await fetch(tokenEndpoint(this.issuer), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          accept: 'application/json',
+          authorization: `Basic ${Buffer.from(
+            `${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.secret)}`,
+          ).toString('base64')}`,
+        },
+        body: new URLSearchParams({
+          grant_type: TOKEN_EXCHANGE_GRANT,
+          subject_token: accessToken,
+          subject_token_type: ACCESS_TOKEN_TYPE,
+          requested_token_type: ID_TOKEN_TYPE,
+          nonce,
+        }).toString(),
+        redirect: 'error',
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: unknown };
+        const error = typeof body.error === 'string' ? body.error.slice(0, 64) : 'unknown';
+        this.logger.warn(`Identity token exchange refused: ${response.status} ${error}`);
+        return { ok: false, reason: response.status >= 500 ? 'UNAVAILABLE' : 'TOKEN_REFUSED' };
+      }
+      const body = (await response.json()) as { id_token?: unknown; issued_token_type?: unknown };
+      if (body.issued_token_type !== ID_TOKEN_TYPE) return { ok: false, reason: 'NO_ID_TOKEN' };
+      idToken = body.id_token;
+    } catch (error) {
+      this.logger.warn(`Identity token endpoint unreachable: ${(error as Error).name}`);
+      return { ok: false, reason: 'UNAVAILABLE' };
+    }
+    if (typeof idToken !== 'string') return { ok: false, reason: 'NO_ID_TOKEN' };
+    return this.finish(idToken, client, nonce);
+  }
+
+  /** The id token, verified, and the school it signs the person in to. */
+  private async finish(
+    idToken: string,
+    client: IdentityClient,
+    nonce: string,
+  ): Promise<IdentityCompletion> {
     const checked = verifyIdToken(idToken, {
       issuer: this.issuer,
       client,
-      nonce: pending.nonce,
+      nonce,
       keys: this.keys,
     });
     if (!checked.ok) {

@@ -83,6 +83,21 @@ void main() {
     expect(start.toString(), isNot(contains(verifier)));
   });
 
+  test('passes the typed work email on for Microsoft or Google (Identity ADR-0014)', () {
+    const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+    final start = signIn.startAddress(
+      verifier: verifier,
+      loginHint: ' teacher@school.example ',
+      language: 'ar',
+    );
+    expect(start.queryParameters['login_hint'], 'teacher@school.example');
+    expect(start.queryParameters['lang'], 'ar');
+    expect(
+      signIn.startAddress(verifier: verifier).queryParameters.containsKey('login_hint'),
+      false,
+    );
+  });
+
   test('reads the hand-off or the outcome only from its own return address', () {
     expect(signIn.readReturn('com.munaxa.teacher://signed-in#handoff=abc').handoff, 'abc');
     expect(

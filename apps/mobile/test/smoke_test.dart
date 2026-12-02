@@ -36,17 +36,51 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in'), findsOneWidget);
+    // The card's title and its button.
+    expect(find.text('Sign in'), findsNWidgets(2));
     expect(find.text('Email or username'), findsOneWidget);
+    // Parents sign in with the School password; the school code is one tap away.
+    expect(find.text('I have a school code'), findsOneWidget);
+    expect(find.text('Sign in with Microsoft or Google'), findsNothing);
   });
 
-  testWidgets('The teacher app leads with Sign in with Munaxa', (tester) async {
+  testWidgets(
+    'A teacher app built without Identity signs in in the browser, no school code first',
+    (tester) async {
+      AppConfig.init(
+        const AppConfig(
+          flavor: Flavor.teacher,
+          appName: 'Munaxa Teacher',
+          apiBaseUrl: 'http://localhost:4000/api/v1',
+          munaxaSignInReturn: 'com.munaxa.teacher://signed-in',
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [tokenStorageProvider.overrideWithValue(_EmptyTokenStorage())],
+          child: const MunaxaApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sign in with Munaxa'), findsOneWidget);
+      expect(find.text('School code'), findsNothing);
+      expect(find.text('I have a school code'), findsOneWidget);
+      expect(find.text('Email or username'), findsNothing);
+    },
+  );
+
+  testWidgets('A teacher app with Identity asks for the email and password on its own screen', (
+    tester,
+  ) async {
     AppConfig.init(
       const AppConfig(
         flavor: Flavor.teacher,
         appName: 'Munaxa Teacher',
-        apiBaseUrl: 'http://localhost:4000/api/v1',
+        apiBaseUrl: 'https://school.test.munaxa.com/api/v1',
         munaxaSignInReturn: 'com.munaxa.teacher://signed-in',
+        identityUrl: 'https://id.test.munaxa.com',
       ),
     );
 
@@ -58,10 +92,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign in with Munaxa'), findsOneWidget);
-    expect(find.text('School code'), findsOneWidget);
-    // The password form is one tap away, not on the first screen.
-    expect(find.text('Sign in with a password'), findsOneWidget);
-    expect(find.text('Email or username'), findsNothing);
+    expect(find.text('Munaxa Teacher'), findsOneWidget);
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Sign in with Microsoft or Google'), findsOneWidget);
+    expect(find.text('Forgot your password?'), findsOneWidget);
+    expect(find.text('School code'), findsNothing);
   });
 }

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/security/app_lock.dart';
 import '../../l10n/strings.dart';
 import '../auth/auth_controller.dart';
+import '../auth/staff_sign_in_controller.dart';
+import 'two_step_screen.dart';
 
 /// Puts the lock screen over the whole app while the app lock is closed, and keeps the lock's
 /// clock: leaving the app starts it, coming back after five minutes closes the lock.
@@ -252,6 +254,18 @@ class AccountMenuButton extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const AppLockTile(),
+                // Staff apps only: Munaxa's own two-step settings (Identity ADR-0014).
+                if (ref.read(identityFormProvider) != null)
+                  ListTile(
+                    leading: const Icon(Icons.key_outlined),
+                    title: Text(s.t('twoStep.title')),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      Navigator.of(
+                        context,
+                      ).push(MaterialPageRoute<void>(builder: (_) => const TwoStepScreen()));
+                    },
+                  ),
                 if (allowSignOut)
                   ListTile(
                     leading: const Icon(Icons.logout),

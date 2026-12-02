@@ -4,6 +4,9 @@ import {
   ForbiddenException,
   Get,
   HttpCode,
+  HttpException,
+  HttpStatus,
+  Logger,
   Post,
   Query,
   Req,
@@ -17,7 +20,7 @@ import { Public } from '../decorators/public.decorator';
 import { AuthService, IdentityMfaRequiredException } from '../services/auth.service';
 import { TokenService } from '../services/token.service';
 import { setAuthCookies } from '../cookies';
-import { decodePending, encodePending, isAppChallenge } from './identity-sign-in';
+import { decodePending, encodePending, isAppChallenge, isLoginHint } from './identity-sign-in';
 import { appReturn, openHandoff, sealHandoff } from './identity-app-handoff';
 import { BINDING_COOKIE, IDENTITY_COOKIE_TTL_MS, identityCookieOptions } from './identity-cookies';
 import { IdentitySignInService } from './identity-sign-in.service';
@@ -28,6 +31,8 @@ const LOGIN = '/login';
 @ApiExcludeController()
 @Controller({ path: 'auth/identity', version: '1' })
 export class IdentitySignInController {
+  private readonly logger = new Logger(IdentitySignInController.name);
+
   constructor(
     private readonly identity: IdentitySignInService,
     private readonly auth: AuthService,
@@ -41,11 +46,18 @@ export class IdentitySignInController {
    */
   @Public()
   @Get('enabled')
-  enabled(): { enabled: boolean; staffPasswords: string; schoolCode: 'optional' | 'required' } {
+  enabled(): {
+    enabled: boolean;
+    staffPasswords: string;
+    schoolCode: 'optional' | 'required';
+    appSignIn: boolean;
+  } {
     return {
       enabled: this.identity.enabled,
       staffPasswords: this.identity.staffPasswords,
       schoolCode: this.identity.schoolCodeOptional ? 'optional' : 'required',
+      // Whether the staff apps' own sign-in screen works here (POST app-sign-in).
+      appSignIn: this.identity.appSignInEnabled,
     };
   }
 
@@ -54,7 +66,9 @@ export class IdentitySignInController {
    * Without `school` (or empty) where `schoolCode` is optional, Identity signs the person in to
    * their own organisation and the school is the one it belongs to (identity-sign-in.ts).
    * A School mobile app adds `&app=<its PKCE challenge, S256>` (identity-app-handoff.ts), and an
-   * app other than the first configured one adds `&return=<its own return address>`.
+   * app other than the first configured one adds `&return=<its own return address>`. With
+   * `&login_hint=<the work email typed in the app>` the browser goes straight to that company's
+   * Microsoft or Google page (Identity ADR-0014); `&lang=ar` shows Identity's pages in Arabic.
    */
   @Public()
   @Get('start')
@@ -63,6 +77,8 @@ export class IdentitySignInController {
     @Query('school') school: unknown,
     @Query('app') app: unknown,
     @Query('return') returnTo: unknown,
+    @Query('login_hint') loginHint: unknown,
+    @Query('lang') language: unknown,
     @Res() res: Response,
   ): Promise<void> {
     const fromApp = app !== undefined;
@@ -83,6 +99,8 @@ export class IdentitySignInController {
       typeof school === 'string' || school === undefined
         ? await this.identity.start(school ?? '', fromApp ? app : undefined, {
             appReturn: appIndex,
+            ...(isLoginHint(loginHint) ? { loginHint } : {}),
+            ...(language === 'ar' || language === 'en' ? { language } : {}),
           })
         : null;
     if (started === null) {
@@ -127,6 +145,64 @@ export class IdentitySignInController {
     return { ...tokens, mustChangePassword: opened.mustChangePassword };
   }
 
+  /**
+   * `POST /api/v1/auth/identity/app-sign-in`: a staff app (Munaxa Teacher, Munaxa Driver) signed in
+   * on its own screen with Munaxa Identity and sends the Identity access token of that sign-in.
+   * School exchanges it once (Identity ADR-0013) and answers a School token pair, exactly as the
+   * browser callback signs the person in: the same school, account link and two-step rules.
+   * Errors carry `code`: `failed`, `unavailable`, `no-school`, `unverified-email`, `mfa-required`
+   * (two-step must be set up in the browser first), `blocked` or `no-account`; `unavailable` also when School itself fails after the exchange.
+   */
+  @Public()
+  @Post('app-sign-in')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async appSignIn(
+    @Body() body: { accessToken?: unknown },
+    @Req() req: Request,
+  ): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    expiresIn: number;
+    mustChangePassword: boolean;
+  }> {
+    const completed = await this.identity.exchangeAppSignIn(body?.accessToken);
+    if (!completed.ok) {
+      switch (completed.reason) {
+        case 'NOT_OFFERED':
+        case 'UNAVAILABLE':
+          throw appError(HttpStatus.SERVICE_UNAVAILABLE, 'unavailable');
+        case 'NO_SCHOOL':
+          throw appError(HttpStatus.FORBIDDEN, 'no-school');
+        case 'EMAIL':
+          throw appError(HttpStatus.FORBIDDEN, 'unverified-email');
+        default:
+          throw appError(HttpStatus.UNAUTHORIZED, 'failed');
+      }
+    }
+    try {
+      const result = await this.auth.signInWithIdentity(
+        { ...completed.claims, school: completed.school },
+        { ip: req.ip, userAgent: req.headers['user-agent'] },
+      );
+      return { ...result.tokens, mustChangePassword: result.mustChangePassword };
+    } catch (error) {
+      if (error instanceof IdentityMfaRequiredException) {
+        throw appError(HttpStatus.FORBIDDEN, 'mfa-required');
+      }
+      if (error instanceof ForbiddenException) throw appError(HttpStatus.FORBIDDEN, 'blocked');
+      if (error instanceof UnauthorizedException) {
+        throw appError(HttpStatus.FORBIDDEN, 'no-account');
+      }
+      // Anything else is School failing (the database, a bug), not the person: say so and log it,
+      // rather than tell someone with an account that they have none.
+      this.logger.error(
+        `Staff app sign-in failed after Identity's exchange: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+      throw appError(HttpStatus.SERVICE_UNAVAILABLE, 'unavailable');
+    }
+  }
+
   /** `GET /api/v1/auth/identity/callback`: IDENTITY_SIGN_IN_REDIRECT_URI, registered in Identity. */
   @Public()
   @Get('callback')
@@ -158,7 +234,11 @@ export class IdentitySignInController {
             ? 'mfa-required'
             : completed.reason === 'NO_SCHOOL'
               ? 'no-school'
-              : 'failed',
+              : completed.reason === 'COMPANY_NOT_OFFERED'
+                ? 'company-not-offered'
+                : completed.reason === 'COMPANY_FAILED'
+                  ? 'company-failed'
+                  : 'failed',
       );
       return;
     }
@@ -221,6 +301,10 @@ export class IdentitySignInController {
     return true;
   }
 }
+
+/** An app-facing refusal: one short code the app shows in the person's language. */
+const appError = (status: HttpStatus, code: string): HttpException =>
+  new HttpException({ statusCode: status, code, message: code }, status);
 
 const seeOther = (res: Response, location: string): void => {
   res.setHeader('Cache-Control', 'no-store');

@@ -7,7 +7,7 @@
 # This file itself: without it, anyone could remove an owner in the same PR as the change.
 /.github/CODEOWNERS                    @tam2om
 
-# CI, release and publish workflows; image verify/scan gates and the temporary D-SSL exception.
+# CI, release and publish workflows; image verify/scan gates.
 /.github/workflows/                    @tam2om
 /.github/scripts/                      @tam2om
 /.github/security/                     @tam2om

@@ -3,8 +3,9 @@
  * cookie and sends the browser to Identity, the callback redeems the code (Identity's token
  * endpoint is stubbed with an id token signed by a test key), links the School user by verified
  * email on first use and signs them in with the ordinary session cookies. A second Identity
- * account with the same email is refused once the first is linked. A School admin needs Identity's
- * two-step verification, at linking and at every sign-in. With STAFF_PASSWORD_SIGN_IN=disabled,
+ * account with the same email is refused once the first is linked. A School admin signs in with or
+ * without two-step (the person's choice, Identity ADR-0014); Munaxa staff (a platform role) need
+ * Identity's two-step verification, at linking and at every sign-in. With STAFF_PASSWORD_SIGN_IN=disabled,
  * staff cannot use a School password at all; parents and students still can.
  */
 import { createHash, createSign, generateKeyPairSync, randomBytes } from 'node:crypto';
@@ -20,6 +21,7 @@ const SLUG = 'identity-e2e';
 const EMAIL = 'teacher@identity-e2e.example';
 const ADMIN_EMAIL = 'admin@identity-e2e.example';
 const ADMIN_PASSWORD = 'Sup3rSecret!';
+const STAFF_EMAIL = 'support@identity-e2e.example';
 const PARENT_EMAIL = 'parent@identity-e2e.example';
 const PARENT_PASSWORD = 'Par3ntSecret!';
 const ISSUER = 'https://id.test.munaxa.com';
@@ -125,6 +127,22 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
         },
       });
       await rbac.assignRole(tx, TENANT_ID, admin.id, RoleKey.SchoolAdmin);
+      // Munaxa staff: a platform role, which still needs two-step (owner decision, 1 Dec 2026).
+      await rbac.provisionPlatformRoles(tx);
+      const staff = await tx.user.create({
+        data: {
+          tenantId: TENANT_ID,
+          email: STAFF_EMAIL,
+          status: 'ACTIVE',
+          mustChangePassword: false,
+        },
+      });
+      const support = await tx.role.findFirstOrThrow({
+        where: { tenantId: null, key: RoleKey.PlatformSupport },
+      });
+      await tx.userRole.create({
+        data: { tenantId: TENANT_ID, userId: staff.id, roleId: support.id },
+      });
       const parent = await tx.user.create({
         data: {
           tenantId: TENANT_ID,
@@ -204,7 +222,13 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
   it('tells the sign-in page to offer Munaxa only', async () => {
     const res = await request(app.getHttpServer()).get('/api/v1/auth/identity/enabled');
     // One school on this deployment: Munaxa sign-in needs no school code.
-    expect(res.body).toEqual({ enabled: true, staffPasswords: 'disabled', schoolCode: 'optional' });
+    expect(res.body).toEqual({
+      enabled: true,
+      staffPasswords: 'disabled',
+      schoolCode: 'optional',
+      // The staff apps may sign in on their own screen (Identity ADR-0013).
+      appSignIn: true,
+    });
   });
 
   it('starts a sign-in with no school code for the only school here', async () => {
@@ -260,23 +284,8 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
       )
     )?.identitySubject ?? null;
 
-  it('asks Identity once more for two-step verification, then refuses and links nothing', async () => {
+  it('signs a School admin in without two-step: it is their choice (Identity ADR-0014)', async () => {
     const res = await signIn('admin-subject', ADMIN_EMAIL, false);
-    expect(cookieHeader(res.headers['set-cookie']).some((c) => c.startsWith('munaxa_at='))).toBe(
-      false,
-    );
-    expect(await subjectOf(ADMIN_EMAIL)).toBeNull();
-
-    // Identity came back again without a second factor: no third round, a clear message.
-    const second = await stepUp(res, 'admin-subject', ADMIN_EMAIL, false);
-    expect(second.status).toBe(303);
-    expect(second.headers.location).toBe('/login?identity=mfa-required');
-    expect(await subjectOf(ADMIN_EMAIL)).toBeNull();
-  });
-
-  it('signs a School admin in after Identity asked for the second factor (walkthrough H-2)', async () => {
-    const first = await signIn('admin-subject', ADMIN_EMAIL, false);
-    const res = await stepUp(first, 'admin-subject', ADMIN_EMAIL, true);
     expect(res.status).toBe(200);
     expect(cookieHeader(res.headers['set-cookie']).some((c) => c.startsWith('munaxa_at='))).toBe(
       true,
@@ -284,12 +293,36 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
     expect(await subjectOf(ADMIN_EMAIL)).toBe('admin-subject');
   });
 
-  it('signs in a School admin who used two-step verification, and asks every time', async () => {
-    const res = await signIn('admin-subject', ADMIN_EMAIL, true);
-    expect(res.status).toBe(200);
-    expect(await subjectOf(ADMIN_EMAIL)).toBe('admin-subject');
+  it('asks Identity once more for two-step verification for Munaxa staff, then refuses and links nothing', async () => {
+    const res = await signIn('staff-subject', STAFF_EMAIL, false);
+    expect(cookieHeader(res.headers['set-cookie']).some((c) => c.startsWith('munaxa_at='))).toBe(
+      false,
+    );
+    expect(await subjectOf(STAFF_EMAIL)).toBeNull();
 
-    const again = await signIn('admin-subject', ADMIN_EMAIL, false);
+    // Identity came back again without a second factor: no third round, a clear message.
+    const second = await stepUp(res, 'staff-subject', STAFF_EMAIL, false);
+    expect(second.status).toBe(303);
+    expect(second.headers.location).toBe('/login?identity=mfa-required');
+    expect(await subjectOf(STAFF_EMAIL)).toBeNull();
+  });
+
+  it('signs Munaxa staff in after Identity asked for the second factor (walkthrough H-2)', async () => {
+    const first = await signIn('staff-subject', STAFF_EMAIL, false);
+    const res = await stepUp(first, 'staff-subject', STAFF_EMAIL, true);
+    expect(res.status).toBe(200);
+    expect(cookieHeader(res.headers['set-cookie']).some((c) => c.startsWith('munaxa_at='))).toBe(
+      true,
+    );
+    expect(await subjectOf(STAFF_EMAIL)).toBe('staff-subject');
+  });
+
+  it('signs in Munaxa staff who used two-step verification, and asks every time', async () => {
+    const res = await signIn('staff-subject', STAFF_EMAIL, true);
+    expect(res.status).toBe(200);
+    expect(await subjectOf(STAFF_EMAIL)).toBe('staff-subject');
+
+    const again = await signIn('staff-subject', STAFF_EMAIL, false);
     expect(new URL(again.headers.location as string).searchParams.get('acr_values')).toBe('mfa');
   });
 
@@ -389,8 +422,8 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
     });
 
     it('tells the app why, instead of the web page, when the sign-in is refused', async () => {
-      const first = await signIn('admin-subject', ADMIN_EMAIL, false, challenge);
-      const callback = await stepUp(first, 'admin-subject', ADMIN_EMAIL, false);
+      const first = await signIn('staff-subject', STAFF_EMAIL, false, challenge);
+      const callback = await stepUp(first, 'staff-subject', STAFF_EMAIL, false);
       expect(callback.status).toBe(303);
       expect(
         new URLSearchParams(handoffFrom(callback.headers.location as string).hash.slice(1)).get(
@@ -410,9 +443,39 @@ describe('Sign in with Munaxa Identity (e2e)', () => {
       expect(callback.status).toBe(303);
       expect(toDriver(callback.headers.location as string).get('handoff')).toBeTruthy();
 
-      const first = await signIn('admin-subject', ADMIN_EMAIL, false, challenge, driver);
-      const refused = await stepUp(first, 'admin-subject', ADMIN_EMAIL, false);
+      const first = await signIn('staff-subject', STAFF_EMAIL, false, challenge, driver);
+      const refused = await stepUp(first, 'staff-subject', STAFF_EMAIL, false);
       expect(toDriver(refused.headers.location as string).get('error')).toBe('mfa-required');
+    });
+
+    it('sends the typed work email on, and tells the app when the company has no Microsoft or Google sign-in', async () => {
+      const start = await request(app.getHttpServer())
+        .get('/api/v1/auth/identity/start')
+        .query({ school: SLUG, app: challenge, login_hint: 'rania@example.test', lang: 'ar' });
+      expect(start.status).toBe(303);
+      const authorize = new URL(start.headers.location as string);
+      expect(authorize.searchParams.get('login_hint')).toBe('rania@example.test');
+      expect(authorize.searchParams.get('sign_in')).toBe('company');
+      expect(authorize.searchParams.get('lang')).toBe('ar');
+      const back = await request(app.getHttpServer())
+        .get('/api/v1/auth/identity/callback')
+        .query({
+          error: 'access_denied',
+          error_description: 'company_sign_in_not_offered',
+          state: authorize.searchParams.get('state') ?? '',
+        })
+        .set('Cookie', cookieHeader(start.headers['set-cookie']));
+      expect(
+        new URLSearchParams(handoffFrom(back.headers.location as string).hash.slice(1)).get(
+          'error',
+        ),
+      ).toBe('company-not-offered');
+
+      // Anything that is not a plain address is not passed on.
+      const odd = await request(app.getHttpServer())
+        .get('/api/v1/auth/identity/start')
+        .query({ school: SLUG, app: challenge, login_hint: 'x@y&prompt=none' });
+      expect(new URL(odd.headers.location as string).searchParams.has('login_hint')).toBe(false);
     });
 
     it('never returns to an app address that is not configured', async () => {
