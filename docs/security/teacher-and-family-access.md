@@ -56,6 +56,24 @@ student login reaches nothing rather than the whole school.
 - Accepted (review 2026-12-02 L-3): the homework title is teacher-written text in a HIGH push, and
   there is no per-teacher rate limit. This matches what class messages already allow a teacher.
 
+## Absence alert to parents (2026-12-02)
+
+- Sent from the existing marking endpoints (`POST /api/v1/attendance/students/bulk` and `/qr`),
+  after the marks are saved. Who may mark is unchanged: a teacher marks only their own class and
+  its students (M-8); school-wide staff any class.
+- Only for a mark of today in the school's own timezone. Back-filled or corrected past days and
+  future dates send nothing.
+- One `StudentAbsent` notification (EN + AR) per student per school day, whatever the number of
+  class periods marked absent. It carries the student's name and the date only, no marker-typed
+  note. Only active students; only current guardians (parent record not removed) with an ACTIVE
+  account.
+- `StudentAttendance.parentNotifiedAt` is claimed under a per-student, per-day advisory lock
+  before sending, so re-syncs, corrections and concurrent saves never message twice. The claim is
+  kept even if delivery fails part-way. When the student has no parent account nothing is claimed,
+  so a later absent mark that day, after a parent is linked, can still tell them.
+- A delivery failure is logged and never fails the attendance save (the offline queue would
+  otherwise replay marks that are already stored).
+
 ## Known limits (accepted, review 2026-11-29 L-3)
 
 - Attendance accepts any lesson number for the teacher's class; it is not checked against the

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SchedulingModule } from '../scheduling/scheduling.module';
+import { CommunicationModule } from '../communication/communication.module';
 import { StudentAttendanceController } from './students/student-attendance.controller';
 import { StudentAttendanceService } from './students/student-attendance.service';
 import { StudentAttendanceRepository } from './students/student-attendance.repository';
@@ -13,10 +14,11 @@ import { TeacherAvailabilityRepository } from './availability/teacher-availabili
 
 /**
  * Attendance: idempotent student marking (manual + QR, the offline-sync target), teacher
- * attendance, the section dashboard summary, and student history (parent/student view).
+ * attendance, the section dashboard summary, student history (parent/student view), and the
+ * absence alert that tells parents when their child is marked absent today.
  */
 @Module({
-  imports: [SchedulingModule, AttendanceSyncModule],
+  imports: [SchedulingModule, AttendanceSyncModule, CommunicationModule],
   controllers: [
     StudentAttendanceController,
     TeacherAttendanceController,

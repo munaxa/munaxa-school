@@ -10,13 +10,14 @@ describe('TemplateRenderer', () => {
   it('renders the built-in bilingual StudentAbsent template', () => {
     const r = renderer.render('StudentAbsent', {
       StudentName: 'Omar',
+      StudentNameAr: 'عمر',
       AttendanceDate: '2026-06-21',
     });
     expect(r.titleEn).toBe('Absence alert');
     expect(r.bodyEn).toContain('Omar');
     expect(r.bodyEn).toContain('2026-06-21');
     expect(r.titleAr).toContain('غياب');
-    expect(r.bodyAr).toContain('Omar');
+    expect(r.bodyAr).toContain('عمر');
   });
 
   it('prefers tenant overrides over the default', () => {
