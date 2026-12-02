@@ -31,7 +31,7 @@ const DEFAULTS: Record<string, DefaultTemplate> = {
     titleEn: 'Absence alert',
     titleAr: 'تنبيه غياب',
     bodyEn: '{{StudentName}} was marked absent on {{AttendanceDate}}.',
-    bodyAr: 'تم تسجيل غياب {{StudentName}} بتاريخ {{AttendanceDate}}.',
+    bodyAr: 'تم تسجيل غياب {{StudentNameAr}} بتاريخ {{AttendanceDate}}.',
   },
   StudentLate: {
     titleEn: 'Late arrival',

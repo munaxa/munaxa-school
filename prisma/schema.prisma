@@ -2634,6 +2634,8 @@ model StudentAttendance {
   markedById  String?          @db.Uuid
   // Client-generated id from the offline queue (audit/debug; idempotency uses the unique key).
   clientRef   String?
+  // Set on the one ABSENT mark that sent the day's absence alert to the student's parents.
+  parentNotifiedAt DateTime? @db.Timestamptz(6)
   recordedAt  DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime         @updatedAt @db.Timestamptz(6)
 

@@ -267,4 +267,136 @@ describe('Attendance (e2e)', () => {
     await http().get('/api/v1/sections').set(auth(studentRoleToken)).expect(403);
     await http().get('/api/v1/students').set(auth(studentRoleToken)).expect(403);
   });
+
+  describe('absence alert to parents', () => {
+    // "Today" is the school's own day; the school here uses the default timezone.
+    const today = () =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Amman' }).format(new Date());
+    const absenceNotices = () =>
+      withPlatform(prisma, (tx) =>
+        tx.notification.findMany({ where: { tenantId: TENANT, type: 'StudentAbsent' } }),
+      );
+    const mark = (date: string, classNumber: number, studentId: string, status: string) =>
+      http()
+        .post('/api/v1/attendance/students/bulk')
+        .set(auth(adminToken))
+        .send({ sectionId, date, classNumber, records: [{ studentId, status }] })
+        .expect(200);
+    let parentUserB: string;
+
+    /** A signed-in parent account linked to the student. */
+    async function linkParent(studentId: string, email: string): Promise<string> {
+      return withPlatform(prisma, async (tx) => {
+        const user = await tx.user.create({
+          data: { tenantId: TENANT, email, status: 'ACTIVE', mustChangePassword: false },
+        });
+        const parent = await tx.parent.create({
+          data: {
+            tenantId: TENANT,
+            userId: user.id,
+            firstNameEn: 'Mona',
+            lastNameEn: 'S',
+            firstNameAr: 'منى',
+            lastNameAr: 'س',
+          },
+        });
+        await tx.parentStudent.create({
+          data: { tenantId: TENANT, parentId: parent.id, studentId, relation: 'MOTHER' },
+        });
+        return user.id;
+      });
+    }
+
+    beforeAll(async () => {
+      parentUserB = await linkParent(studentB.id, 'parent-b@att.example');
+    });
+
+    it('tells the parents once when their child is marked absent today', async () => {
+      const first = await mark(today(), 1, studentB.id, 'ABSENT');
+      expect(first.body).toEqual({ marked: 1, parentsNotified: 1 });
+
+      const notices = await absenceNotices();
+      expect(notices).toHaveLength(1);
+      const notice = notices[0]!;
+      expect(notice.userId).toBe(parentUserB);
+      expect(notice.titleEn).toBe('Absence alert');
+      expect(notice.bodyEn).toContain('Omar X');
+      expect(notice.bodyEn).toContain(today());
+      expect(notice.bodyAr).toContain('س x');
+      expect(notice.data).toMatchObject({ studentId: studentB.id, date: today() });
+
+      // Re-sync, correcting to present and back, or another class period the same day: never twice.
+      for (const [classNumber, status] of [
+        [1, 'ABSENT'],
+        [1, 'PRESENT'],
+        [1, 'ABSENT'],
+        [3, 'ABSENT'],
+      ] as const) {
+        const again = await mark(today(), classNumber, studentB.id, status);
+        expect(again.body.parentsNotified).toBe(0);
+      }
+      expect(await absenceNotices()).toHaveLength(1);
+    });
+
+    it('sends nothing for a past day (back-filling or corrections)', async () => {
+      const res = await mark('2025-09-08', 1, studentB.id, 'ABSENT');
+      expect(res.body.parentsNotified).toBe(0);
+      expect(await absenceNotices()).toHaveLength(1);
+    });
+
+    it('waits for a parent account, then tells them (also for a QR mark)', async () => {
+      // Lina has no parent account yet: nothing is sent and nothing is used up.
+      const none = await mark(today(), 5, studentA.id, 'ABSENT');
+      expect(none.body.parentsNotified).toBe(0);
+      expect(await absenceNotices()).toHaveLength(1);
+
+      const parentUserA = await linkParent(studentA.id, 'parent-a@att.example');
+      await http()
+        .post('/api/v1/attendance/students/qr')
+        .set(auth(adminToken))
+        .send({ qrCode: studentA.qrCode, date: today(), classNumber: 6, status: 'ABSENT' })
+        .expect(200);
+      const notices = await absenceNotices();
+      expect(notices).toHaveLength(2);
+      expect(notices.map((n) => n.userId)).toContain(parentUserA);
+    });
+
+    it('sends nothing for present, late or excused marks', async () => {
+      const studentD = await createStudent('Rami');
+      await linkParent(studentD.id, 'parent-d@att.example');
+      const before = (await absenceNotices()).length;
+      for (const status of ['PRESENT', 'LATE', 'EXCUSED']) {
+        const res = await mark(today(), 1, studentD.id, status);
+        expect(res.body.parentsNotified).toBe(0);
+      }
+      expect(await absenceNotices()).toHaveLength(before);
+      // The same student marked absent is alerted, so the zeros above are the status rule.
+      const absent = await mark(today(), 1, studentD.id, 'ABSENT');
+      expect(absent.body.parentsNotified).toBe(1);
+    });
+
+    it('never alerts a family from a mark filed under another class', async () => {
+      const studentE = await createStudent('Hadi');
+      await linkParent(studentE.id, 'parent-e@att.example');
+      await withPlatform(prisma, (tx) =>
+        tx.student.update({ where: { id: studentE.id }, data: { sectionId: null } }),
+      );
+      const before = (await absenceNotices()).length;
+      const res = await mark(today(), 1, studentE.id, 'ABSENT');
+      expect(res.body.parentsNotified).toBe(0);
+      expect(await absenceNotices()).toHaveLength(before);
+    });
+
+    it('never messages the family of a student who is no longer enrolled', async () => {
+      const studentC = await createStudent('Sami');
+      await linkParent(studentC.id, 'parent-c@att.example');
+      await withPlatform(prisma, (tx) =>
+        tx.student.update({ where: { id: studentC.id }, data: { status: 'WITHDRAWN' } }),
+      );
+      const before = (await absenceNotices()).length;
+      const res = await mark(today(), 1, studentC.id, 'ABSENT');
+      expect(res.body.parentsNotified).toBe(0);
+      expect(await absenceNotices()).toHaveLength(before);
+    });
+  });
 });
