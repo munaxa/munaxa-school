@@ -5,7 +5,7 @@ import { Badge, Button, Dialog, Field, Input, Select, useToast } from '@munaxa/u
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import { rolesApi, type RoleSummary } from '@/lib/roles';
-import { usersApi, type AppAccessKind, type SignInDelivery } from '@/lib/users';
+import { usersApi, type AppAccessKind, type SetupCode, type SignInDelivery } from '@/lib/users';
 
 /**
  * What a new account was told about signing in, shown once to the admin: the temporary School
@@ -16,11 +16,32 @@ export function SignInNotice({
   delivery,
   onDismiss,
 }: {
-  email: string;
+  email: string | null;
   delivery: SignInDelivery;
   onDismiss: () => void;
 }) {
   const { t } = useI18n();
+  if (delivery.setupCode) {
+    return <SetupCodeNotice code={delivery.setupCode} onDismiss={onDismiss} />;
+  }
+  if (delivery.munaxaWithoutEmail) {
+    const added = delivery.munaxaWithoutEmail === 'added';
+    return (
+      <div
+        role="status"
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm ${
+          added ? 'border-primary/40' : 'border-destructive/40'
+        }`}
+      >
+        <p className="text-muted-foreground">
+          {t(`appAccess.withoutEmail.${delivery.munaxaWithoutEmail}`)}
+        </p>
+        <Button variant="outline" size="sm" onClick={onDismiss}>
+          {t('common.dismiss')}
+        </Button>
+      </div>
+    );
+  }
   if (delivery.munaxaInvitation) {
     const sent =
       delivery.munaxaInvitation === 'invited' || delivery.munaxaInvitation === 'reinvited';
@@ -33,7 +54,7 @@ export function SignInNotice({
       >
         <div>
           <p className="font-medium">
-            {t('appAccess.munaxaFor')} {email}
+            {t('appAccess.munaxaFor')} {email ?? t('users.noEmail')}
           </p>
           <p className="text-muted-foreground">
             {t(`appAccess.invitation.${delivery.munaxaInvitation}`)}
@@ -53,7 +74,7 @@ export function SignInNotice({
     >
       <div>
         <p className="font-medium">
-          {t('users.tempPasswordFor')} {email}
+          {t('users.tempPasswordFor')} {email ?? t('users.noEmail')}
         </p>
         <p className="text-muted-foreground">
           {delivery.emailed ? t('users.tempPasswordEmailed') : t('users.tempPasswordShare')}
@@ -63,6 +84,43 @@ export function SignInNotice({
         <code className="rounded-md bg-secondary px-3 py-1.5 font-mono text-sm">
           {delivery.temporaryPassword}
         </code>
+        <Button variant="outline" size="sm" onClick={onDismiss}>
+          {t('common.dismiss')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A one-time setup code for staff with no email (Identity ADR-0015), shown once: the organisation
+ * and number they type with it, and a reminder to check it is really them first.
+ */
+function SetupCodeNotice({ code, onDismiss }: { code: SetupCode; onDismiss: () => void }) {
+  const { t } = useI18n();
+  const rows: Array<[string, string]> = [
+    [t('users.setupCodeOrganisation'), code.organisation],
+    [t('users.setupCodeNumber'), code.employeeNumber],
+    [t('users.setupCodeCode'), code.code],
+    [t('users.setupCodeUntil'), new Date(code.expiresAt).toLocaleString('en-GB')],
+  ];
+  return (
+    <div role="status" className="space-y-3 rounded-lg border border-primary/40 p-4 text-sm">
+      <p className="font-medium">{t('users.setupCodeCheck')}</p>
+      <p className="text-muted-foreground">{t('users.setupCodeTell')}</p>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd>
+              <bdi dir="ltr" className="font-mono">
+                {value}
+              </bdi>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex justify-end">
         <Button variant="outline" size="sm" onClick={onDismiss}>
           {t('common.dismiss')}
         </Button>
@@ -82,6 +140,7 @@ export function AppAccessButton({
   hasAccess,
   defaultEmail,
   askRole = false,
+  employeeNumber,
   onGranted,
 }: {
   kind: AppAccessKind;
@@ -90,6 +149,8 @@ export function AppAccessButton({
   defaultEmail?: string | null | undefined;
   /** Staff: offer a role. Left empty, a teacher gets the Teacher role. */
   askRole?: boolean;
+  /** Staff: their employee number, so they can be given access with no email (ADR, 2 Dec 2026). */
+  employeeNumber?: string | null | undefined;
   onGranted?: (userId: string) => void;
 }) {
   const { t } = useI18n();
@@ -99,10 +160,13 @@ export function AppAccessButton({
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState(defaultEmail ?? '');
   const [roleId, setRoleId] = useState('');
+  const [withoutEmail, setWithoutEmail] = useState(false);
   const [roles, setRoles] = useState<RoleSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ email: string; delivery: SignInDelivery } | null>(null);
+  const [result, setResult] = useState<{ email: string | null; delivery: SignInDelivery } | null>(
+    null,
+  );
   const [granted, setGranted] = useState(hasAccess);
 
   useEffect(() => setGranted(hasAccess), [hasAccess]);
@@ -119,12 +183,12 @@ export function AppAccessButton({
     setError(null);
     try {
       const res = await usersApi.grantAppAccess(kind, recordId, {
-        ...(email.trim() ? { email: email.trim() } : {}),
+        ...(withoutEmail ? { withoutEmail: true } : email.trim() ? { email: email.trim() } : {}),
         ...(roleId ? { roleIds: [roleId] } : {}),
       });
       setGranted(true);
       setOpen(false);
-      if (res.temporaryPassword || res.munaxaInvitation) {
+      if (res.temporaryPassword || res.munaxaInvitation || res.munaxaWithoutEmail) {
         setResult({ email: res.email, delivery: res });
       } else {
         toast.success(t('appAccess.linked'));
@@ -173,7 +237,11 @@ export function AppAccessButton({
               <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button size="sm" onClick={() => void submit()} disabled={busy || !email.trim()}>
+              <Button
+                size="sm"
+                onClick={() => void submit()}
+                disabled={busy || (!withoutEmail && !email.trim())}
+              >
                 {busy ? t('common.saving') : t('appAccess.give')}
               </Button>
             </div>
@@ -181,14 +249,35 @@ export function AppAccessButton({
         >
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">{t(`appAccess.explain.${kind}`)}</p>
-            <Field label={t('common.email')}>
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="off"
-              />
-            </Field>
+            {askRole ? (
+              <div className="space-y-1">
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={withoutEmail}
+                    disabled={!employeeNumber}
+                    onChange={(e) => setWithoutEmail(e.target.checked)}
+                  />
+                  <span>
+                    {t('appAccess.noEmailChoice').replace('{number}', employeeNumber ?? '')}
+                  </span>
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {employeeNumber ? t('appAccess.noEmailHint') : t('appAccess.noNumber')}
+                </p>
+              </div>
+            ) : null}
+            {withoutEmail ? null : (
+              <Field label={t('common.email')}>
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="off"
+                />
+              </Field>
+            )}
             {askRole ? (
               <Field label={t('appAccess.role')}>
                 <Select value={roleId} onChange={(e) => setRoleId(e.target.value)}>

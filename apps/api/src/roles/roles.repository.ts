@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { TenantRepository } from '../common/tenant.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantConnectionManager } from '../prisma/tenant-connection.service';
 import { RbacService, type RoleSummary } from '../auth/services/rbac.service';
 import type { CreateRoleDto, UpdateRoleDto } from './roles.dto';
+import { PRIVILEGED_WITHOUT_EMAIL, privilegedWithoutEmail } from '../users/without-email';
 
 export interface PermissionCatalogEntry {
   key: string;
@@ -60,6 +61,18 @@ export class RolesRepository extends TenantRepository {
         ...(dto.nameAr !== undefined ? { nameAr: dto.nameAr } : {}),
         ...(dto.permissions !== undefined ? { permissions: dto.permissions } : {}),
       });
+      // Staff with no email get setup codes from their administrator: a role they hold must not
+      // gain a permission that runs the school (security review L-9). Refused, the change rolls back.
+      if (dto.permissions !== undefined) {
+        const withoutEmail = await tx.userRole.count({
+          where: { tenantId, roleId: role.id, user: { email: null, deletedAt: null } },
+        });
+        if (withoutEmail > 0 && (await privilegedWithoutEmail(tx, tenantId, [role.key]))) {
+          throw new BadRequestException(
+            `${PRIVILEGED_WITHOUT_EMAIL}. This role is held by staff without an email.`,
+          );
+        }
+      }
       await this.writeAudit(tx, tenantId, {
         action: 'role.update',
         entityType: 'Role',

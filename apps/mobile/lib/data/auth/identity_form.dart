@@ -45,11 +45,16 @@ class IdentityForm {
     }
   }
 
-  /// The email and password typed on the sign-in screen.
-  Future<FormAnswer> password(String identifier, String password) => _post(
-    '/api/auth/native/password',
-    {'client_id': clientId, 'identifier': identifier.trim(), 'password': password},
-  );
+  /// The email and password typed on the sign-in screen; or, with [organization], the employee
+  /// number and password of staff with no email (Identity ADR-0015: no `@` means a number, looked
+  /// up only inside that organisation).
+  Future<FormAnswer> password(String identifier, String password, {String? organization}) =>
+      _post('/api/auth/native/password', {
+        'client_id': clientId,
+        'identifier': identifier.trim(),
+        'password': password,
+        if (organization != null) 'organization': organization.trim(),
+      });
 
   /// The organisation the person picked from their own list.
   Future<FormAnswer> organization(String choice, String organization) => _post(
@@ -79,6 +84,21 @@ class IdentityForm {
   Future<AccountAnswer> redeemResetCode(String identifier, String code) => _account(
     'password-reset/code',
     body: {'identifier': identifier.trim(), 'code': code.replaceAll(RegExp(r'\s'), '')},
+  );
+
+  /// A one-time setup code the person's administrator gave them in School, for staff with no
+  /// email (Identity ADR-0015), exchanged for a one-time reset token like an emailed code.
+  Future<AccountAnswer> redeemSetupCode({
+    required String organization,
+    required String employeeNumber,
+    required String code,
+  }) => _account(
+    'setup-code',
+    body: {
+      'organization': organization.trim(),
+      'employee_number': employeeNumber.trim(),
+      'code': code.replaceAll(RegExp(r'\s'), ''),
+    },
   );
 
   /// The new password. Every session of the Munaxa account ends.

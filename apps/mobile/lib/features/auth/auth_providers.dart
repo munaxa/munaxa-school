@@ -4,11 +4,15 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../../core/config/flavor.dart';
 import '../../data/auth/auth_api.dart';
+import '../../data/auth/sign_in_memory.dart';
 import '../../data/auth/token_storage.dart';
 import 'auth_controller.dart';
 
 /// Secure token storage.
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
+
+/// How this phone signs in (email, or organisation and employee number), and the organisation.
+final signInMemoryProvider = Provider<SignInMemory>((ref) => SignInMemory());
 
 /// Configured Dio client: attaches the bearer token and transparently refreshes it on a 401
 /// (rotating refresh tokens, single-flight). On refresh failure the session is cleared and the

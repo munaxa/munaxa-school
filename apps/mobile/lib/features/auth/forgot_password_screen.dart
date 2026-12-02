@@ -11,17 +11,34 @@ import '../settings/locale_controller.dart';
 import 'login_screen.dart' show outcomeText;
 import 'staff_sign_in_controller.dart';
 
-enum _Stage { email, code, password, done }
+enum _Stage { email, setup, code, password, done }
 
 /// "Forgot your password?" for the staff apps, on the app's own screens (Identity ADR-0014): the
 /// email, the 8-digit code Identity emails, then the new password. Nothing opens in the browser.
 ///
+/// Staff with no email (Identity ADR-0015) use [ForgotPasswordScreen.setupCode] instead: the
+/// organisation, their employee number and the one-time setup code their administrator gave them,
+/// then the new password.
+///
 /// The reset token Identity gives for a right code lives only in this screen's memory, and the new
 /// password is sent once and never kept.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
-  const ForgotPasswordScreen({super.key, this.email = ''});
+  const ForgotPasswordScreen({super.key, this.email = ''})
+    : forSetupCode = false,
+      organization = '',
+      employeeNumber = '';
+
+  const ForgotPasswordScreen.setupCode({
+    super.key,
+    this.organization = '',
+    this.employeeNumber = '',
+  }) : forSetupCode = true,
+       email = '';
 
   final String email;
+  final bool forSetupCode;
+  final String organization;
+  final String employeeNumber;
 
   @override
   ConsumerState<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -29,10 +46,14 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   late final _email = TextEditingController(text: widget.email);
+  late final _givenOrganization = TextEditingController(text: widget.organization);
+  late final _number = TextEditingController(text: widget.employeeNumber);
   final _code = TextEditingController();
   final _password = TextEditingController();
   final _repeat = TextEditingController();
-  _Stage _stage = _Stage.email;
+  late _Stage _stage = _first;
+
+  _Stage get _first => widget.forSetupCode ? _Stage.setup : _Stage.email;
   bool _working = false;
   bool _hidden = true;
   String? _error;
@@ -52,6 +73,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   void dispose() {
     unawaited(SecureScreen.set(_lockOn));
     _email.dispose();
+    _givenOrganization.dispose();
+    _number.dispose();
     _code.dispose();
     _password.dispose();
     _repeat.dispose();
@@ -120,6 +143,38 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     });
   }
 
+  /// The organisation, the employee number and the administrator's setup code.
+  Future<void> _checkSetupCode() async {
+    final organization = _givenOrganization.text.trim();
+    final number = _number.text.trim();
+    final code = _code.text.replaceAll(RegExp(r'\s'), '');
+    if (organization.isEmpty || number.isEmpty || code.length != 8) {
+      setState(() => _error = _s.t('reset.setupBody'));
+      return;
+    }
+    await _run((form) async {
+      final answer = await form.redeemSetupCode(
+        organization: organization,
+        employeeNumber: number,
+        code: code,
+      );
+      if (!mounted) return;
+      _code.clear();
+      final token = answer.text('reset_token');
+      final named = answer.text('organization');
+      setState(() {
+        if (answer.ok && token != null && named != null) {
+          _resetToken = token;
+          _organization = named;
+          _stage = _Stage.password;
+        } else {
+          HapticFeedback.heavyImpact();
+          _error = _message(answer);
+        }
+      });
+    });
+  }
+
   Future<void> _save() async {
     final password = _password.text;
     if (password.isEmpty) return;
@@ -146,11 +201,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           return;
         }
         if (answer.error == 'expired') {
-          // Spent or ended: start again from the email.
+          // Spent or ended: start again from the email (or the setup code).
           _resetToken = null;
           _password.clear();
           _repeat.clear();
-          _stage = _Stage.email;
+          _stage = _first;
         }
         _error = _message(answer);
       });
@@ -197,6 +252,62 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         ),
         const SizedBox(height: 16),
         FilledButton(onPressed: _working ? null : _sendCode, child: busy(s.t('reset.sendCode'))),
+      ],
+      _Stage.setup => [
+        Text(s.t('reset.setupBody'), style: muted),
+        const SizedBox(height: 16),
+        TextField(
+          key: const ValueKey('setup-organization'),
+          controller: _givenOrganization,
+          enabled: !_working,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          enableSuggestions: false,
+          textDirection: TextDirection.ltr,
+          decoration: InputDecoration(
+            labelText: s.t('auth.form.organization'),
+            prefixIcon: const Icon(Icons.apartment_outlined),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('setup-number'),
+          controller: _number,
+          enabled: !_working,
+          autocorrect: false,
+          enableSuggestions: false,
+          textDirection: TextDirection.ltr,
+          inputFormatters: [LengthLimitingTextInputFormatter(64)],
+          decoration: InputDecoration(
+            labelText: s.t('auth.form.employeeNumber'),
+            prefixIcon: const Icon(Icons.badge_outlined),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('setup-code'),
+          controller: _code,
+          enabled: !_working,
+          textAlign: TextAlign.center,
+          textDirection: TextDirection.ltr,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(8),
+          ],
+          decoration: InputDecoration(
+            labelText: s.t('reset.setupCode'),
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (_) => _checkSetupCode(),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: _working ? null : _checkSetupCode,
+          child: busy(s.t('auth.form.verify')),
+        ),
       ],
       _Stage.code => [
         Text(s.f('reset.codeBody', {'email': _email.text.trim()}), style: muted),
@@ -268,7 +379,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ],
     };
     return Scaffold(
-      appBar: AppBar(title: Text(s.t('reset.title'))),
+      appBar: AppBar(title: Text(s.t(widget.forSetupCode ? 'reset.setupTitle' : 'reset.title'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),

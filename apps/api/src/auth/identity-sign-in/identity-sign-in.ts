@@ -270,6 +270,10 @@ export const tokenEndpoint = (issuer: string): string =>
 export const accountsEndpoint = (issuer: string): string =>
   `${issuer.replace(/\/+$/, '')}/api/auth/oidc/accounts`;
 
+/** Identity's setup code endpoint for staff with no email (Identity ADR-0015). */
+export const setupCodeEndpoint = (issuer: string): string =>
+  `${issuer.replace(/\/+$/, '')}/api/auth/oidc/accounts/setup-code`;
+
 /** Identity's organisation creation endpoint (munaxa-identity `OidcOrganisationsService`). */
 export const organisationsEndpoint = (issuer: string): string =>
   `${issuer.replace(/\/+$/, '')}/api/auth/oidc/organisations`;
@@ -328,7 +332,11 @@ export const sameValue = (a: string, b: string): boolean => {
 
 export interface IdentityClaims {
   readonly subject: string;
-  readonly email: string;
+  /**
+   * The verified address, or null for staff with no email who sign in with their employee number
+   * (Identity ADR-0015: the token then carries no `email`). Such a person is matched by subject only.
+   */
+  readonly email: string | null;
   /** Identity says this sign-in used a second factor (`acr: "mfa"`). */
   readonly mfa: boolean;
 }
@@ -425,13 +433,21 @@ export function verifyIdToken(
     return { ok: false, reason: 'ORGANISATION' };
   }
   if (typeof body.sub !== 'string' || body.sub === '') return { ok: false, reason: 'SUBJECT' };
+  // No `email` at all: an account with no address (Identity ADR-0015), matched by subject only. An
+  // address that is present must be one Identity verified.
+  const withoutEmail = body.email === undefined && body.email_verified !== true;
   if (
-    body.email_verified !== true ||
-    typeof body.email !== 'string' ||
-    !/^[^@\s]+@[^@\s]+$/.test(body.email)
+    !withoutEmail &&
+    (body.email_verified !== true ||
+      typeof body.email !== 'string' ||
+      !/^[^@\s]+@[^@\s]+$/.test(body.email))
   ) {
     return { ok: false, reason: 'EMAIL' };
   }
-  const claims = { subject: body.sub, email: body.email.toLowerCase(), mfa: body.acr === 'mfa' };
+  const claims = {
+    subject: body.sub,
+    email: typeof body.email === 'string' ? body.email.toLowerCase() : null,
+    mfa: body.acr === 'mfa',
+  };
   return anyOrganisation ? { ok: true, claims, organisation: body.org } : { ok: true, claims };
 }

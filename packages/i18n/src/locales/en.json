@@ -890,7 +890,17 @@
     "linkTo": {
       "parent": "Parent record:",
       "employee": "Staff record:"
-    }
+    },
+    "noEmail": "No email (signs in with employee number)",
+    "setupCode": "Give setup code",
+    "addAtMunaxa": "Add to Munaxa again",
+    "setupCodeFor": "Setup code for",
+    "setupCodeCheck": "Check it is really them before you hand this over. It works once, for 3 days, and is shown only now.",
+    "setupCodeTell": "They open the Munaxa app or sign-in page, choose \"First time, or have a setup code\", and type:",
+    "setupCodeOrganisation": "Organisation",
+    "setupCodeNumber": "Employee number",
+    "setupCodeCode": "Setup code",
+    "setupCodeUntil": "Valid until"
   },
   "academics": {
     "homework": "Homework",
@@ -2173,6 +2183,16 @@
       "recently": "An invitation was sent to this address a few minutes ago. Wait 10 minutes before sending it again.",
       "refused": "Munaxa did not accept this email address. Check it and try again.",
       "unavailable": "The invitation could not be sent right now. Open the account under Users and send it again later."
+    },
+    "noEmailChoice": "No email: signs in with the school and employee number {number}",
+    "noEmailHint": "For staff without an email, such as a driver. Their administrator gives them a one-time setup code to choose their own password. Not for administration, finance or HR roles.",
+    "noNumber": "Give this employee an employee number to sign in without an email.",
+    "withoutEmail": {
+      "added": "Added to Munaxa. Give them a setup code from Users so they can choose their password.",
+      "number-taken": "Another Munaxa sign-in in this school already uses this employee number. Change the number and try again.",
+      "refused": "Munaxa did not accept this. Check the employee number and try again.",
+      "recently": "Too many tries just now. Try again in a few minutes.",
+      "unavailable": "Munaxa could not be reached. Open the account under Users and try again later."
     }
   },
   "setup": {

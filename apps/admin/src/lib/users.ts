@@ -6,7 +6,8 @@ export type UserStatus = 'INVITED' | 'ACTIVE' | 'SUSPENDED' | 'DISABLED';
 
 export interface UserSummary {
   id: string;
-  email: string;
+  /** Null for staff with no email, who sign in with the school and their employee number. */
+  email: string | null;
   username: string | null;
   firstNameEn: string | null;
   lastNameEn: string | null;
@@ -42,11 +43,27 @@ export interface SignInDelivery {
   temporaryPassword?: string;
   emailed?: boolean;
   munaxaInvitation?: MunaxaInvitation;
+  /** Staff with no email: whether Munaxa added them by their employee number. */
+  munaxaWithoutEmail?: MunaxaWithoutEmail;
+  /** A one-time setup code for staff with no email, shown once. */
+  setupCode?: SetupCode;
+}
+
+/** What Munaxa did when asked to add a staff member with no email, by their employee number. */
+export type MunaxaWithoutEmail = 'added' | 'number-taken' | 'refused' | 'recently' | 'unavailable';
+
+/** What the person types, with the code, to choose their own password at Munaxa. */
+export interface SetupCode {
+  code: string;
+  expiresAt: string;
+  organisation: string;
+  employeeNumber: string;
 }
 
 export interface AppAccessResult extends SignInDelivery {
   userId: string;
-  email: string;
+  email: string | null;
+  employeeNumber?: string;
   created: boolean;
   linked: string[];
 }
@@ -95,10 +112,16 @@ export const usersApi = {
     authFetch(`/users/${id}/munaxa-invitation`, { method: 'POST' }).then((r) =>
       json<{ munaxaInvitation: MunaxaInvitation }>(r),
     ),
+  setupCode: (id: string) =>
+    authFetch(`/users/${id}/setup-code`, { method: 'POST' }).then((r) => json<SetupCode>(r)),
+  addWithoutEmailAgain: (id: string) =>
+    authFetch(`/users/${id}/munaxa-without-email`, { method: 'POST' }).then((r) =>
+      json<{ munaxaWithoutEmail: MunaxaWithoutEmail }>(r),
+    ),
   grantAppAccess: (
     kind: AppAccessKind,
     recordId: string,
-    data: { email?: string; roleIds?: string[] },
+    data: { email?: string; roleIds?: string[]; withoutEmail?: boolean },
   ) =>
     authFetch(`/users/app-access/${kind}/${recordId}`, {
       method: 'POST',

@@ -10,10 +10,12 @@ import { IdentitySignInService } from '../auth/identity-sign-in/identity-sign-in
 import { usesSchoolPassword } from '../auth/services/staff-password-sign-in';
 import type { CreateUserDto, SetUserRolesDto, UpdateUserDto } from './users.dto';
 import { findLinkCandidates, linkUserToRecords, type LinkCandidate } from './app-access.links';
+import { assertRolesWithoutEmail } from './without-email';
 
 export interface UserSummary {
   id: string;
-  email: string;
+  /** Null for staff with no email, who sign in with their employee number at Munaxa. */
+  email: string | null;
   username: string | null;
   firstNameEn: string | null;
   lastNameEn: string | null;
@@ -193,13 +195,22 @@ export class UsersRepository extends TenantRepository {
         entityType: 'User',
         entityId: id,
       });
+      if (user.email === null) {
+        // No email (signs in with the employee number): there is no invitation to send; the
+        // administrator gives a setup code instead.
+        throw new BadRequestException('This account has no email; give a setup code instead');
+      }
       return { school: tenant.slug, email: user.email, organisation: tenant.identityOrganisation };
     });
   }
 
   update(id: string, dto: UpdateUserDto): Promise<UserSummary> {
     return this.run(async (tx, tenantId) => {
-      await tx.user.findFirstOrThrow({ where: { id, tenantId, deletedAt: null } });
+      const current = await tx.user.findFirstOrThrow({ where: { id, tenantId, deletedAt: null } });
+      if (dto.email !== undefined && current.email === null) {
+        // Their Munaxa sign-in has no address (Identity ADR-0015); an address here would not reach it.
+        throw new BadRequestException('This person signs in with their employee number');
+      }
       let username: string | undefined;
       if (dto.username !== undefined) {
         username = normalizeUsername(dto.username) ?? undefined;
@@ -238,7 +249,19 @@ export class UsersRepository extends TenantRepository {
 
   setRoles(id: string, dto: SetUserRolesDto): Promise<UserSummary> {
     return this.run(async (tx, tenantId) => {
-      await tx.user.findFirstOrThrow({ where: { id, tenantId, deletedAt: null } });
+      const user = await tx.user.findFirstOrThrow({ where: { id, tenantId, deletedAt: null } });
+      if (user.email === null) {
+        // No email: their administrator hands out setup codes, so no role that runs the school.
+        const keys = await tx.role.findMany({
+          where: { tenantId, id: { in: dto.roleIds } },
+          select: { key: true },
+        });
+        await assertRolesWithoutEmail(
+          tx,
+          tenantId,
+          keys.map((role) => role.key),
+        );
+      }
       await this.rbac.setUserRoles(tx, tenantId, id, dto.roleIds);
       await this.writeAudit(tx, tenantId, {
         action: 'user.roles.set',
@@ -251,12 +274,17 @@ export class UsersRepository extends TenantRepository {
   }
 
   /** Reset to a fresh temporary password and revoke sessions; returns the new password once. */
-  resetPassword(id: string): Promise<{ temporaryPassword: string; email: string; name?: string }> {
+  resetPassword(
+    id: string,
+  ): Promise<{ temporaryPassword: string; email: string | null; name?: string }> {
     return this.run(async (tx, tenantId) => {
       const target = await tx.user.findFirstOrThrow({
         where: { id, tenantId, deletedAt: null },
         select: { email: true, firstNameEn: true, lastNameEn: true, username: true },
       });
+      if (target.email === null) {
+        throw new BadRequestException('This person has no email; give them a setup code instead');
+      }
       const temporaryPassword = this.passwords.generateTemporary();
       const passwordHash = await this.passwords.hash(temporaryPassword);
       const now = new Date();
@@ -337,7 +365,7 @@ export class UsersRepository extends TenantRepository {
 
   private toSummary(u: {
     id: string;
-    email: string;
+    email: string | null;
     username: string | null;
     firstNameEn: string | null;
     lastNameEn: string | null;

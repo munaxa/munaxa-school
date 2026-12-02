@@ -8,6 +8,7 @@ import '../../data/auth/munaxa_sign_in.dart';
 import '../../l10n/strings.dart';
 import '../settings/locale_controller.dart';
 import 'auth_controller.dart';
+import 'auth_providers.dart';
 import 'forgot_password_screen.dart';
 import 'staff_sign_in_controller.dart';
 
@@ -65,17 +66,14 @@ class LoginScreen extends ConsumerWidget {
                 const SizedBox(height: 24),
                 Text(
                   config.appName,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   s.t('auth.tagline.${config.flavor.name}'),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyLarge?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
+                  style: Theme.of(context).textTheme.bodyLarge
+                      ?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
                 ),
                 const SizedBox(height: 24),
                 Card(
@@ -157,29 +155,60 @@ class _StaffPasswordForm extends ConsumerStatefulWidget {
 
 class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
   final _email = TextEditingController();
+  final _organization = TextEditingController();
+  final _number = TextEditingController();
   final _password = TextEditingController();
+  final _numberFocus = FocusNode();
   final _passwordFocus = FocusNode();
   bool _hidden = true;
   String? _local;
 
+  /// Staff with no email sign in with the school's organisation and their employee number
+  /// (owner request, 2 Dec 2026; Identity ADR-0015). The phone remembers which way, and the
+  /// organisation: after the first sign-in it shows as one line with "Change", like a connection
+  /// setting, and only the number and password are asked.
+  bool _byNumber = false;
+  bool _editOrganization = true;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(signInMemoryProvider).read().then((kept) {
+      if (!mounted) return;
+      setState(() {
+        _byNumber = kept.byNumber;
+        _organization.text = kept.organization;
+        _editOrganization = kept.organization.isEmpty;
+      });
+    }, onError: (Object _) {});
+  }
+
   @override
   void dispose() {
     _email.dispose();
+    _organization.dispose();
+    _number.dispose();
     _password.dispose();
+    _numberFocus.dispose();
     _passwordFocus.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    final email = _email.text.trim();
+    final s = ref.read(stringsProvider);
+    final organization = _organization.text.trim();
+    final identifier = _byNumber ? _number.text.trim() : _email.text.trim();
     final password = _password.text;
-    if (email.isEmpty || password.isEmpty) {
-      setState(() => _local = ref.read(stringsProvider).t('auth.form.fillBoth'));
+    if (identifier.isEmpty || password.isEmpty || (_byNumber && organization.isEmpty)) {
+      setState(() => _local = s.t(_byNumber ? 'auth.form.fillNumber' : 'auth.form.fillBoth'));
       return;
     }
     setState(() => _local = null);
     FocusScope.of(context).unfocus();
-    await ref.read(staffSignInProvider.notifier).signIn(email, password);
+    final byNumber = _byNumber;
+    await ref
+        .read(staffSignInProvider.notifier)
+        .signIn(identifier, password, organization: byNumber ? organization : null);
     if (!mounted) return;
     final after = ref.read(staffSignInProvider);
     if (after.error != null) {
@@ -187,14 +216,33 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
       _password.clear();
       HapticFeedback.heavyImpact();
     } else {
+      // The password was right: remember how this phone signs in, and the organisation.
+      await ref
+          .read(signInMemoryProvider)
+          .remember(byNumber: byNumber, organization: byNumber ? organization : null);
+      if (byNumber && mounted) setState(() => _editOrganization = false);
       TextInput.finishAutofillContext();
     }
   }
 
-  /// "Forgot your password?" on the app's own screens (Identity ADR-0014), never the browser.
-  Future<void> _forgot() => Navigator.of(
-    context,
-  ).push(MaterialPageRoute<void>(builder: (_) => ForgotPasswordScreen(email: _email.text.trim())));
+  /// "Forgot your password?" on the app's own screens (Identity ADR-0014), never the browser; for
+  /// staff with no email, the setup code their administrator gives them.
+  Future<void> _forgot() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => _byNumber
+          ? ForgotPasswordScreen.setupCode(
+              organization: _organization.text.trim(),
+              employeeNumber: _number.text.trim(),
+            )
+          : ForgotPasswordScreen(email: _email.text.trim()),
+    ),
+  );
+
+  void _switch() => setState(() {
+    _byNumber = !_byNumber;
+    _local = null;
+    _password.clear();
+  });
 
   /// Microsoft or Google: the email typed here goes with it, so the browser opens at the
   /// organisation's own page and only the password is typed there (Identity ADR-0014).
@@ -212,6 +260,81 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
         .continueInBrowser(email: email, language: ref.read(localeProvider).languageCode);
   }
 
+  List<Widget> _numberFields(AppStrings s, {required bool enabled}) {
+    final theme = Theme.of(context);
+    final kept = !_editOrganization && _organization.text.trim().isNotEmpty;
+    return [
+      if (kept)
+        Row(
+          key: const ValueKey('staff-organization-kept'),
+          children: [
+            const Icon(Icons.apartment_outlined),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.t('auth.form.organization'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Text(
+                    _organization.text.trim(),
+                    style: theme.textTheme.bodyLarge,
+                    textDirection: TextDirection.ltr,
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: enabled ? () => setState(() => _editOrganization = true) : null,
+              child: Text(s.t('auth.form.change')),
+            ),
+          ],
+        )
+      else
+        TextField(
+          key: const ValueKey('staff-organization'),
+          controller: _organization,
+          enabled: enabled,
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.next,
+          autocorrect: false,
+          enableSuggestions: false,
+          textDirection: TextDirection.ltr,
+          decoration: InputDecoration(
+            labelText: s.t('auth.form.organization'),
+            helperText: s.t('auth.form.organizationHint'),
+            prefixIcon: const Icon(Icons.apartment_outlined),
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (_) => _numberFocus.requestFocus(),
+        ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey('staff-number'),
+        controller: _number,
+        focusNode: _numberFocus,
+        enabled: enabled,
+        keyboardType: TextInputType.visiblePassword,
+        textInputAction: TextInputAction.next,
+        autocorrect: false,
+        enableSuggestions: false,
+        textDirection: TextDirection.ltr,
+        autofillHints: const [AutofillHints.username],
+        inputFormatters: [LengthLimitingTextInputFormatter(64)],
+        decoration: InputDecoration(
+          labelText: s.t('auth.form.employeeNumber'),
+          prefixIcon: const Icon(Icons.badge_outlined),
+          border: const OutlineInputBorder(),
+        ),
+        onSubmitted: (_) => _passwordFocus.requestFocus(),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
@@ -219,6 +342,11 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
     final controller = ref.read(staffSignInProvider.notifier);
     final theme = Theme.of(context);
     final error = state.error;
+    final errorText = error == null
+        ? null
+        : _byNumber && error == 'invalid_credentials'
+        ? s.t('auth.form.numberNotMatching')
+        : outcomeText(s, error, retryAfterSeconds: state.retryAfterSeconds);
     return AutofillGroup(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -229,27 +357,30 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
           ),
           const SizedBox(height: 4),
           Text(
-            s.t('auth.form.staffBody'),
+            s.t(_byNumber ? 'auth.form.numberBody' : 'auth.form.staffBody'),
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
-          TextField(
-            key: const ValueKey('staff-email'),
-            controller: _email,
-            enabled: !state.busy,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            autocorrect: false,
-            enableSuggestions: false,
-            textDirection: TextDirection.ltr,
-            autofillHints: const [AutofillHints.email, AutofillHints.username],
-            decoration: InputDecoration(
-              labelText: s.t('auth.form.email'),
-              prefixIcon: const Icon(Icons.mail_outline),
-              border: const OutlineInputBorder(),
+          if (_byNumber)
+            ..._numberFields(s, enabled: !state.busy)
+          else
+            TextField(
+              key: const ValueKey('staff-email'),
+              controller: _email,
+              enabled: !state.busy,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              enableSuggestions: false,
+              textDirection: TextDirection.ltr,
+              autofillHints: const [AutofillHints.email, AutofillHints.username],
+              decoration: InputDecoration(
+                labelText: s.t('auth.form.email'),
+                prefixIcon: const Icon(Icons.mail_outline),
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => _passwordFocus.requestFocus(),
             ),
-            onSubmitted: (_) => _passwordFocus.requestFocus(),
-          ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('staff-password'),
@@ -275,9 +406,9 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
             ),
             onSubmitted: (_) => _submit(),
           ),
-          if (_local != null || error != null) ...[
+          if (_local != null || errorText != null) ...[
             const SizedBox(height: 12),
-            _ErrorBox(_local ?? outcomeText(s, error!, retryAfterSeconds: state.retryAfterSeconds)),
+            _ErrorBox(_local ?? errorText!),
           ],
           if (error != null && state.needsBrowser) ...[
             const SizedBox(height: 12),
@@ -297,19 +428,31 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
               onPressed: state.busy ? null : _forgot,
-              child: Text(s.t('auth.form.forgot')),
+              child: Text(s.t(_byNumber ? 'auth.form.haveSetupCode' : 'auth.form.forgot')),
             ),
           ),
-          const SizedBox(height: 4),
-          _OrDivider(label: s.t('auth.form.or')),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const ValueKey('staff-company'),
-            onPressed: state.busy ? null : _company,
-            style: _bigButton,
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: Text(s.t(state.inBrowser ? 'auth.form.waitingForBrowser' : 'auth.form.company')),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: const ValueKey('staff-switch'),
+              onPressed: state.busy ? null : _switch,
+              child: Text(s.t(_byNumber ? 'auth.form.withEmail' : 'auth.form.withNumber')),
+            ),
           ),
+          if (!_byNumber) ...[
+            const SizedBox(height: 4),
+            _OrDivider(label: s.t('auth.form.or')),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const ValueKey('staff-company'),
+              onPressed: state.busy ? null : _company,
+              style: _bigButton,
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: Text(
+                s.t(state.inBrowser ? 'auth.form.waitingForBrowser' : 'auth.form.company'),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -840,9 +983,8 @@ class _ErrorBox extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: scheme.onErrorContainer),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
           ],
