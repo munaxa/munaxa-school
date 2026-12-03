@@ -77,6 +77,7 @@ describe('App access (e2e)', () => {
   let teacherEmployeeId: string;
   let clerkEmployeeId: string;
   let receptionistRoleId: string;
+  let salaryViewerRoleId: string;
   let parentRoleId: string;
   const realFetch = global.fetch;
   const invitations: { url: string; authorization: string; email: string }[] = [];
@@ -180,6 +181,9 @@ describe('App access (e2e)', () => {
       ).id;
       parentRoleId = (
         await tx.role.findFirstOrThrow({ where: { tenantId: TENANT_ID, key: 'Parent' } })
+      ).id;
+      salaryViewerRoleId = (
+        await tx.role.findFirstOrThrow({ where: { tenantId: TENANT_ID, key: 'SalaryViewer' } })
       ).id;
 
       const names = { firstNameAr: 'اسم', lastNameAr: 'عائلة' };
@@ -365,6 +369,14 @@ describe('App access (e2e)', () => {
       .send({ roleIds: [receptionistRoleId] });
     expect(res.status).toBe(201);
     expect(res.body.munaxaInvitation).toBe('invited');
+  });
+
+  it('gives no Salary viewer role through app access (review N-2)', async () => {
+    const res = await http()
+      .post(`/api/v1/users/app-access/employees/${clerkEmployeeId}`)
+      .set(auth(adminToken))
+      .send({ roleIds: [receptionistRoleId, salaryViewerRoleId] });
+    expect(res.status).toBe(403);
   });
 
   it('invites staff added on the users page, and can send the invitation again', async () => {
