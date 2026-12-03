@@ -34,6 +34,9 @@ export const Permission = {
   // HR Phase 2 — contracts & documents (independently authorised profile tabs).
   HR_CONTRACT_READ: 'hr:contract:read',
   HR_CONTRACT_MANAGE: 'hr:contract:manage',
+  // Salaries (owner decision, 3 Dec 2026): a contract's pay is seen and set only with this, which
+  // only the Salary viewer role carries. Not even SchoolAdmin's '*' includes it (role-permissions).
+  HR_SALARY_READ: 'hr:salary:read',
   HR_DOCUMENT_READ: 'hr:document:read',
   HR_DOCUMENT_MANAGE: 'hr:document:manage',
   // HR Phase 3 — driver profiles (licence, medical, infractions). Drivers are Employees.
@@ -229,6 +232,8 @@ export const PERMISSION_DESCRIPTIONS: Record<Permission, string> = {
   [Permission.HR_ORG_MANAGE]: 'Create and edit departments and positions.',
   [Permission.HR_CONTRACT_READ]: 'View employment contracts and their terms.',
   [Permission.HR_CONTRACT_MANAGE]: 'Create, edit, renew and terminate employment contracts.',
+  [Permission.HR_SALARY_READ]:
+    'See and set the pay on employment contracts (salary, allowances, benefits). Held only through the Salary viewer role.',
   [Permission.HR_DOCUMENT_READ]: 'View and download employee documents.',
   [Permission.HR_DOCUMENT_MANAGE]: 'Upload, version and delete employee documents.',
   [Permission.DRIVER_READ]: 'View driver profiles (licence, medical, infractions, assigned buses).',

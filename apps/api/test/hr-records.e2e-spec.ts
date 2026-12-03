@@ -21,6 +21,7 @@ describe('HR records — contracts & documents (e2e)', () => {
   let prisma: PrismaService;
   let adminToken: string;
   let vpToken: string;
+  let noSalaryToken: string;
   let employeeId: string;
 
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -59,11 +60,26 @@ describe('HR records — contracts & documents (e2e)', () => {
           },
         });
         await rbac.assignRole(tx, TENANT, u.id, role);
+        // Salaries need the Salary viewer role, a school administrator included (3 Dec 2026).
+        if (email === 'admin@hrrec.example') {
+          await rbac.assignRole(tx, TENANT, u.id, RoleKey.SalaryViewer);
+        }
       }
+      const noSalary = await tx.user.create({
+        data: {
+          tenantId: TENANT,
+          email: 'nosalary@hrrec.example',
+          status: 'ACTIVE',
+          passwordHash: hash,
+          mustChangePassword: false,
+        },
+      });
+      await rbac.assignRole(tx, TENANT, noSalary.id, RoleKey.SchoolAdmin);
     });
 
     adminToken = await login('admin@hrrec.example');
     vpToken = await login('vp@hrrec.example');
+    noSalaryToken = await login('nosalary@hrrec.example');
 
     const emp = await http()
       .post('/api/v1/employees')
@@ -130,6 +146,39 @@ describe('HR records — contracts & documents (e2e)', () => {
       .set(auth(adminToken))
       .expect(200);
     expect(prev.body.status).toBe('RENEWED');
+  });
+
+  it('hides and refuses salary for a school administrator without the Salary viewer role', async () => {
+    const seen = await http()
+      .get(`/api/v1/employees/${employeeId}/contracts/${contractId}`)
+      .set(auth(adminToken))
+      .expect(200);
+    expect(Number(seen.body.baseSalary)).toBe(850.5);
+
+    const hidden = await http()
+      .get(`/api/v1/employees/${employeeId}/contracts/${contractId}`)
+      .set(auth(noSalaryToken))
+      .expect(200);
+    expect(hidden.body.baseSalary).toBeNull();
+    expect(hidden.body.allowances).toBeNull();
+    expect(hidden.body.contractType).toBe('PERMANENT');
+
+    const listed = await http()
+      .get(`/api/v1/employees/${employeeId}/contracts`)
+      .set(auth(noSalaryToken))
+      .expect(200);
+    for (const contract of listed.body) expect(contract.baseSalary).toBeNull();
+
+    await http()
+      .post(`/api/v1/employees/${employeeId}/contracts`)
+      .set(auth(noSalaryToken))
+      .send({ contractType: 'PERMANENT', startDate: '2026-02-01', baseSalary: 1 })
+      .expect(403);
+    await http()
+      .post(`/api/v1/employees/${employeeId}/contracts`)
+      .set(auth(noSalaryToken))
+      .send({ contractType: 'PERMANENT', startDate: '2026-02-01', vacationDays: 14 })
+      .expect(201);
   });
 
   it('rejects endDate before startDate', async () => {

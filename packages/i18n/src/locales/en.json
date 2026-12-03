@@ -1795,6 +1795,7 @@
     "editContract": "Edit contract",
     "openEnded": "Open-ended",
     "baseSalary": "Base salary",
+    "salaryHidden": "Salary is shown only to people with the Salary viewer role.",
     "vacationDays": "Vacation days",
     "contractTitle": "Title",
     "startDate": "Start date",
