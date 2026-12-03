@@ -234,8 +234,12 @@ export class UsersController {
 
   @Put(':id/roles')
   @ApiOperation({ summary: 'Replace a user’s assigned roles' })
-  setRoles(@Param('id') id: string, @Body() dto: SetUserRolesDto) {
-    return this.repo.setRoles(id, dto);
+  setRoles(
+    @Param('id') id: string,
+    @Body() dto: SetUserRolesDto,
+    @CurrentUser() caller: AuthenticatedUser,
+  ) {
+    return this.repo.setRoles(id, dto, caller.userId);
   }
 
   @Post(':id/reset-password')

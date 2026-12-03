@@ -22,6 +22,7 @@ describe('HR records — contracts & documents (e2e)', () => {
   let adminToken: string;
   let vpToken: string;
   let noSalaryToken: string;
+  let noSalaryId: string;
   let employeeId: string;
 
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -75,6 +76,7 @@ describe('HR records — contracts & documents (e2e)', () => {
         },
       });
       await rbac.assignRole(tx, TENANT, noSalary.id, RoleKey.SchoolAdmin);
+      noSalaryId = noSalary.id;
     });
 
     adminToken = await login('admin@hrrec.example');
@@ -322,6 +324,27 @@ describe('HR records — contracts & documents (e2e)', () => {
     await http()
       .get(`/api/v1/employees/${employeeId}/emergency-contacts`)
       .set(auth(vpToken))
+      .expect(200);
+  });
+
+  it('refuses a school administrator giving themselves the Salary viewer role (review N-2)', async () => {
+    const roles = await withPlatform(prisma, (tx) =>
+      tx.role.findMany({
+        where: { tenantId: TENANT, key: { in: [RoleKey.SchoolAdmin, RoleKey.SalaryViewer] } },
+        select: { id: true, key: true },
+      }),
+    );
+    const roleIds = roles.map((role) => role.id);
+    await http()
+      .put(`/api/v1/users/${noSalaryId}/roles`)
+      .set(auth(noSalaryToken))
+      .send({ roleIds })
+      .expect(403);
+    // Another administrator who holds it may give it.
+    await http()
+      .put(`/api/v1/users/${noSalaryId}/roles`)
+      .set(auth(adminToken))
+      .send({ roleIds })
       .expect(200);
   });
 });
