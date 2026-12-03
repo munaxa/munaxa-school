@@ -315,7 +315,10 @@ export function LiveMap({
 
   return (
     <div className="relative h-[420px] overflow-hidden rounded-xl border bg-muted md:h-[560px]">
-      <div ref={container} className="absolute inset-0" role="region" aria-label={ariaLabel} />
+      {/* Sized by its parent, never `absolute inset-0`: MapLibre adds .maplibregl-map
+         (position: relative) to this element, and its stylesheet loads after the app's, so
+         `absolute` lost and the map was 0 px tall (blank map in Testing, 3 Dec 2026). */}
+      <div ref={container} className="h-full w-full" role="region" aria-label={ariaLabel} />
       {failed ? (
         <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
           {unavailableText}
