@@ -33,6 +33,8 @@ export const SchoolRole = {
   FleetAdmin: 'FleetAdmin',
   BusSupervisor: 'BusSupervisor',
   BusDriver: 'BusDriver',
+  // Owner decision, 3 Dec 2026: the only way to see salaries (`hr:salary:read`).
+  SalaryViewer: 'SalaryViewer',
   Parent: 'Parent',
   Student: 'Student',
 } as const;

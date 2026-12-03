@@ -397,6 +397,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, Permission[] | '*'> = {
   ],
   // BusDriver: the Munaxa Driver app. Shares the location of the bus assigned to them, during a trip.
   BusDriver: [...ESS_PERMISSIONS, Permission.BUS_DRIVE],
+  // The only role that sees salaries (owner decision, 3 Dec 2026). On its own it opens nothing: it
+  // shows the pay on contracts to someone whose other roles already open the contracts tab.
+  SalaryViewer: [Permission.HR_SALARY_READ],
   Parent: [
     Permission.PRESENCE_READ,
     Permission.TRANSPORT_READ,
@@ -428,8 +431,17 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, Permission[] | '*'> = {
   ],
 };
 
+/**
+ * Permissions held only through their own dedicated role, never through `'*'`: salaries are seen
+ * only by holders of the Salary viewer role, a school administrator included (owner decision,
+ * 3 Dec 2026).
+ */
+export const DEDICATED_ROLE_PERMISSIONS: readonly Permission[] = [Permission.HR_SALARY_READ];
+
 /** Resolve the concrete permission set for a role (expanding `'*'`). */
 export function permissionsForRole(role: RoleKey): Permission[] {
   const mapped = DEFAULT_ROLE_PERMISSIONS[role];
-  return mapped === '*' ? [...ALL_PERMISSIONS] : mapped;
+  return mapped === '*'
+    ? ALL_PERMISSIONS.filter((permission) => !DEDICATED_ROLE_PERMISSIONS.includes(permission))
+    : mapped;
 }

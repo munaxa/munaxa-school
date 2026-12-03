@@ -89,6 +89,7 @@ export function EmployeeProfile() {
   const canOrg = can('hr:org:read');
   const canContractRead = can('hr:contract:read');
   const canContractManage = can('hr:contract:manage');
+  const canSeeSalary = can('hr:salary:read');
   const canDocumentRead = can('hr:document:read');
   const canDocumentManage = can('hr:document:manage');
   const canDriverRead = can('driver:read');
@@ -316,7 +317,11 @@ export function EmployeeProfile() {
 
         {canContractRead ? (
           <TabsContent value="contracts">
-            <ContractsTab employeeId={e.id} canManage={canContractManage} />
+            <ContractsTab
+              employeeId={e.id}
+              canManage={canContractManage}
+              canSeeSalary={canSeeSalary}
+            />
           </TabsContent>
         ) : null}
 

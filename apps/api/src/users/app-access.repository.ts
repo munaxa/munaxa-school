@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -134,6 +135,12 @@ export class AppAccessRepository extends TenantRepository {
           throw new BadRequestException('Choose the role this person has at the school');
         }
         roleKeys = [RoleKey.Teacher];
+      }
+      // The Salary viewer role (owner, 3 Dec 2026) is given only from Users and roles, where nobody
+      // can give it to themselves. App access may not carry it, or an administrator could send
+      // their own address here (review N-2).
+      if (roleKeys.includes(RoleKey.SalaryViewer)) {
+        throw new ForbiddenException('Give the Salary viewer role from Users and roles');
       }
       if (roleKeys.every((key) => key === RoleKey.Parent || key === RoleKey.Student)) {
         throw new BadRequestException('Staff need a staff role');

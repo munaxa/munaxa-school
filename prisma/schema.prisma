@@ -610,6 +610,7 @@ enum RoleKey {
   FleetAdmin
   BusSupervisor
   BusDriver
+  SalaryViewer
   Parent
   Student
 }

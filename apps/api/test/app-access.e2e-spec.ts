@@ -77,6 +77,7 @@ describe('App access (e2e)', () => {
   let teacherEmployeeId: string;
   let clerkEmployeeId: string;
   let receptionistRoleId: string;
+  let salaryViewerRoleId: string;
   let parentRoleId: string;
   const realFetch = global.fetch;
   const invitations: { url: string; authorization: string; email: string }[] = [];
@@ -180,6 +181,9 @@ describe('App access (e2e)', () => {
       ).id;
       parentRoleId = (
         await tx.role.findFirstOrThrow({ where: { tenantId: TENANT_ID, key: 'Parent' } })
+      ).id;
+      salaryViewerRoleId = (
+        await tx.role.findFirstOrThrow({ where: { tenantId: TENANT_ID, key: 'SalaryViewer' } })
       ).id;
 
       const names = { firstNameAr: 'اسم', lastNameAr: 'عائلة' };
@@ -350,6 +354,15 @@ describe('App access (e2e)', () => {
     const cookies = cookieHeader(signedIn.headers['set-cookie']);
     const current = await http().get('/api/v1/schedule/teacher/current').set('Cookie', cookies);
     expect(current.status).toBe(200);
+  });
+
+  it('gives no Salary viewer role through app access (review N-2)', async () => {
+    // Before the clerk has app access, so the refusal is the role and not the existing link.
+    const res = await http()
+      .post(`/api/v1/users/app-access/employees/${clerkEmployeeId}`)
+      .set(auth(adminToken))
+      .send({ roleIds: [receptionistRoleId, salaryViewerRoleId] });
+    expect(res.status).toBe(403);
   });
 
   it('asks for a role for staff who do not teach', async () => {

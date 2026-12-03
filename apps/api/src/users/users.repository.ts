@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
 import { TenantRepository } from '../common/tenant.repository';
 import { PrismaService } from '../prisma/prisma.service';
@@ -247,9 +247,23 @@ export class UsersRepository extends TenantRepository {
     });
   }
 
-  setRoles(id: string, dto: SetUserRolesDto): Promise<UserSummary> {
+  setRoles(id: string, dto: SetUserRolesDto, callerId: string): Promise<UserSummary> {
     return this.run(async (tx, tenantId) => {
       const user = await tx.user.findFirstOrThrow({ where: { id, tenantId, deletedAt: null } });
+      if (id === callerId) {
+        // Salaries are seen only with the Salary viewer role (owner, 3 Dec 2026), and nobody gives
+        // it to themselves: another administrator must. Keeping a role already held is allowed.
+        const [salaryViewer, held] = await Promise.all([
+          tx.role.findFirst({ where: { tenantId, key: 'SalaryViewer' }, select: { id: true } }),
+          tx.userRole.findMany({ where: { tenantId, userId: id }, select: { roleId: true } }),
+        ]);
+        const alreadyHeld = held.some((role) => role.roleId === salaryViewer?.id);
+        if (salaryViewer !== null && dto.roleIds.includes(salaryViewer.id) && !alreadyHeld) {
+          throw new ForbiddenException(
+            'Another administrator must give you the Salary viewer role',
+          );
+        }
+      }
       if (user.email === null) {
         // No email: their administrator hands out setup codes, so no role that runs the school.
         const keys = await tx.role.findMany({

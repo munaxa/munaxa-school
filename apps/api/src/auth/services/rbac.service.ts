@@ -7,6 +7,7 @@ import {
   SCHOOL_ROLES,
   PLATFORM_ROLES,
   DEFAULT_ROLE_PERMISSIONS,
+  DEDICATED_ROLE_PERMISSIONS,
   permissionsForRole,
 } from '@school/domain';
 import type { TxClient } from '../../prisma/tenant.helpers';
@@ -214,7 +215,7 @@ export class RbacService {
         nameAr: input.nameAr ?? null,
       },
     });
-    await this.setRolePermissions(tx, role.id, input.permissions);
+    await this.setRolePermissions(tx, role.id, role.key, input.permissions);
     return this.getRoleSummary(tx, role.id);
   }
 
@@ -241,7 +242,7 @@ export class RbacService {
     }
     if (input.permissions) {
       await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
-      await this.setRolePermissions(tx, role.id, input.permissions);
+      await this.setRolePermissions(tx, role.id, role.key, input.permissions);
     }
     return this.getRoleSummary(tx, role.id);
   }
@@ -278,13 +279,28 @@ export class RbacService {
     };
   }
 
-  /** Map the given permission keys (only those that exist in the catalog) onto a role. */
+  /**
+   * Map the given permission keys (only those that exist in the catalog) onto a role.
+   *
+   * A dedicated-role permission (`hr:salary:read`) is dropped from every role but its own, so an
+   * administrator cannot put salaries into their own or a custom role (owner decision, 3 Dec 2026):
+   * salaries are seen only by people given the Salary viewer role.
+   */
   private async setRolePermissions(
     tx: TxClient,
     roleId: string,
+    roleKey: string,
     permissionKeys: string[],
   ): Promise<void> {
-    const valid = permissionKeys.filter((k) => ALL_PERMISSIONS.includes(k as Permission));
+    const baseline: Permission[] | '*' | undefined = DEFAULT_ROLE_PERMISSIONS[roleKey as RoleKey];
+    const ownsDedicated = (key: Permission): boolean =>
+      Array.isArray(baseline) && baseline.includes(key);
+    const valid = permissionKeys.filter((k) => {
+      if (!ALL_PERMISSIONS.includes(k as Permission)) return false;
+      return (
+        !DEDICATED_ROLE_PERMISSIONS.includes(k as Permission) || ownsDedicated(k as Permission)
+      );
+    });
     if (valid.length === 0) return;
     const permissions = await tx.permission.findMany({
       where: { key: { in: valid } },

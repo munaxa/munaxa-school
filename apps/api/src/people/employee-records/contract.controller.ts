@@ -11,8 +11,15 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
+import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
-import { ContractService } from './contract.service';
+import type { AuthenticatedUser } from '../../auth/auth.types';
+import { ContractService, type SalaryAccess } from './contract.service';
+
+/** Salaries are seen and set only with the Salary viewer role's `hr:salary:read`. */
+const salaryAccess = (user: AuthenticatedUser | undefined): SalaryAccess => ({
+  canSeeSalary: user?.permissions.includes(Permission.HR_SALARY_READ) === true,
+});
 import { CreateContractDto, RenewContractDto, UpdateContractDto } from './contract.dto';
 
 @ApiTags('hr-contracts')
@@ -23,14 +30,21 @@ export class ContractController {
 
   @Post()
   @RequirePermissions(Permission.HR_CONTRACT_MANAGE)
-  create(@Param('employeeId', ParseUUIDPipe) employeeId: string, @Body() dto: CreateContractDto) {
-    return this.service.create(employeeId, dto);
+  create(
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    @Body() dto: CreateContractDto,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+  ) {
+    return this.service.create(employeeId, dto, salaryAccess(user));
   }
 
   @Get()
   @RequirePermissions(Permission.HR_CONTRACT_READ)
-  list(@Param('employeeId', ParseUUIDPipe) employeeId: string) {
-    return this.service.list(employeeId);
+  list(
+    @Param('employeeId', ParseUUIDPipe) employeeId: string,
+    @CurrentUser() user: AuthenticatedUser | undefined,
+  ) {
+    return this.service.list(employeeId, salaryAccess(user));
   }
 
   @Get(':id')
@@ -38,8 +52,9 @@ export class ContractController {
   get(
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser | undefined,
   ) {
-    return this.service.get(employeeId, id);
+    return this.service.get(employeeId, id, salaryAccess(user));
   }
 
   @Patch(':id')
@@ -48,8 +63,9 @@ export class ContractController {
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateContractDto,
+    @CurrentUser() user: AuthenticatedUser | undefined,
   ) {
-    return this.service.update(employeeId, id, dto);
+    return this.service.update(employeeId, id, dto, salaryAccess(user));
   }
 
   @Post(':id/renew')
@@ -58,8 +74,9 @@ export class ContractController {
     @Param('employeeId', ParseUUIDPipe) employeeId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RenewContractDto,
+    @CurrentUser() user: AuthenticatedUser | undefined,
   ) {
-    return this.service.renew(employeeId, id, dto);
+    return this.service.renew(employeeId, id, dto, salaryAccess(user));
   }
 
   @Delete(':id')

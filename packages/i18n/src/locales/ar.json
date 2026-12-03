@@ -1795,6 +1795,7 @@
     "editContract": "تعديل العقد",
     "openEnded": "غير محدد",
     "baseSalary": "الراتب الأساسي",
+    "salaryHidden": "يظهر الراتب فقط لمن لديه دور عرض الرواتب.",
     "vacationDays": "أيام الإجازة",
     "contractTitle": "العنوان",
     "startDate": "تاريخ البدء",

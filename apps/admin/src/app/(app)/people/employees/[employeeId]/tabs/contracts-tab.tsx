@@ -41,9 +41,12 @@ type Mode =
 export function ContractsTab({
   employeeId,
   canManage,
+  canSeeSalary,
 }: {
   employeeId: string;
   canManage: boolean;
+  /** `hr:salary:read`, held only through the Salary viewer role. The API enforces it too. */
+  canSeeSalary: boolean;
 }) {
   const { t } = useI18n();
   const toast = useToast();
@@ -85,6 +88,9 @@ export function ContractsTab({
         ) : null}
       </CardHeader>
       <CardContent className="space-y-3">
+        {!canSeeSalary ? (
+          <p className="text-xs text-muted-foreground">{t('hr.salaryHidden')}</p>
+        ) : null}
         {loading ? (
           <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
         ) : contracts.length === 0 ? (
@@ -137,7 +143,7 @@ export function ContractsTab({
                     {c.startDate.slice(0, 10)}
                     {c.endDate ? ` → ${c.endDate.slice(0, 10)}` : ` → ${t('hr.openEnded')}`}
                   </span>
-                  {c.baseSalary != null ? (
+                  {canSeeSalary && c.baseSalary != null ? (
                     <span>
                       {t('hr.baseSalary')}: {c.baseSalary} {c.currency ?? ''}
                     </span>
@@ -158,6 +164,7 @@ export function ContractsTab({
         <ContractEditor
           employeeId={employeeId}
           mode={mode}
+          canSeeSalary={canSeeSalary}
           onClose={() => setMode(null)}
           onSaved={() => {
             setMode(null);
@@ -172,11 +179,13 @@ export function ContractsTab({
 function ContractEditor({
   employeeId,
   mode,
+  canSeeSalary,
   onClose,
   onSaved,
 }: {
   employeeId: string;
   mode: Mode;
+  canSeeSalary: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -206,11 +215,12 @@ function ContractEditor({
     };
     if (form.title.trim()) p.title = form.title.trim();
     if (form.endDate) p.endDate = form.endDate;
-    if (form.baseSalary) p.baseSalary = Number(form.baseSalary);
-    if (form.currency.trim()) p.currency = form.currency.trim();
+    // Pay is sent only by someone who may set it; the API refuses it from anybody else.
+    if (canSeeSalary && form.baseSalary) p.baseSalary = Number(form.baseSalary);
+    if (canSeeSalary && form.currency.trim()) p.currency = form.currency.trim();
     if (form.workingHours) p.workingHours = Number(form.workingHours);
     if (form.vacationDays) p.vacationDays = Number(form.vacationDays);
-    if (form.benefits.trim()) p.benefits = form.benefits.trim();
+    if (canSeeSalary && form.benefits.trim()) p.benefits = form.benefits.trim();
     if (form.notes.trim()) p.notes = form.notes.trim();
     return p;
   }
@@ -279,19 +289,23 @@ function ContractEditor({
           <Field label={t('hr.endDate')}>
             <DatePicker value={form.endDate} onChange={(value) => set({ endDate: value })} />
           </Field>
-          <Field label={t('hr.baseSalary')}>
-            <Input
-              type="number"
-              dir="ltr"
-              min={0}
-              step="0.001"
-              value={form.baseSalary}
-              onChange={(e) => set({ baseSalary: e.target.value })}
-            />
-          </Field>
-          <Field label={t('hr.currency')}>
-            <Input value={form.currency} onChange={(e) => set({ currency: e.target.value })} />
-          </Field>
+          {canSeeSalary ? (
+            <>
+              <Field label={t('hr.baseSalary')}>
+                <Input
+                  type="number"
+                  dir="ltr"
+                  min={0}
+                  step="0.001"
+                  value={form.baseSalary}
+                  onChange={(e) => set({ baseSalary: e.target.value })}
+                />
+              </Field>
+              <Field label={t('hr.currency')}>
+                <Input value={form.currency} onChange={(e) => set({ currency: e.target.value })} />
+              </Field>
+            </>
+          ) : null}
           <Field label={t('hr.workingHours')}>
             <Input
               type="number"
@@ -324,13 +338,15 @@ function ContractEditor({
               </Select>
             </Field>
           ) : null}
-          <Field label={t('hr.benefits')} className="sm:col-span-2">
-            <Textarea
-              rows={2}
-              value={form.benefits}
-              onChange={(e) => set({ benefits: e.target.value })}
-            />
-          </Field>
+          {canSeeSalary ? (
+            <Field label={t('hr.benefits')} className="sm:col-span-2">
+              <Textarea
+                rows={2}
+                value={form.benefits}
+                onChange={(e) => set({ benefits: e.target.value })}
+              />
+            </Field>
+          ) : null}
           <Field label={t('common.reason')} className="sm:col-span-2">
             <Textarea
               rows={2}
