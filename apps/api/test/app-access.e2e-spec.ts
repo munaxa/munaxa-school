@@ -356,6 +356,15 @@ describe('App access (e2e)', () => {
     expect(current.status).toBe(200);
   });
 
+  it('gives no Salary viewer role through app access (review N-2)', async () => {
+    // Before the clerk has app access, so the refusal is the role and not the existing link.
+    const res = await http()
+      .post(`/api/v1/users/app-access/employees/${clerkEmployeeId}`)
+      .set(auth(adminToken))
+      .send({ roleIds: [receptionistRoleId, salaryViewerRoleId] });
+    expect(res.status).toBe(403);
+  });
+
   it('asks for a role for staff who do not teach', async () => {
     identityAnswers('invited');
     const none = await http()
@@ -369,14 +378,6 @@ describe('App access (e2e)', () => {
       .send({ roleIds: [receptionistRoleId] });
     expect(res.status).toBe(201);
     expect(res.body.munaxaInvitation).toBe('invited');
-  });
-
-  it('gives no Salary viewer role through app access (review N-2)', async () => {
-    const res = await http()
-      .post(`/api/v1/users/app-access/employees/${clerkEmployeeId}`)
-      .set(auth(adminToken))
-      .send({ roleIds: [receptionistRoleId, salaryViewerRoleId] });
-    expect(res.status).toBe(403);
   });
 
   it('invites staff added on the users page, and can send the invitation again', async () => {
