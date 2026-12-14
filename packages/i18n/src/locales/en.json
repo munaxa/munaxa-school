@@ -246,7 +246,8 @@
     "recruitment": "Recruitment",
     "attendanceOps": "Attendance ops",
     "myClasses": "My classes",
-    "lessonPlans": "Lesson plans"
+    "lessonPlans": "Lesson plans",
+    "signIn": "Sign-in and passkeys"
   },
   "dashboard": {
     "title": "Overview",
@@ -2305,5 +2306,27 @@
     "deleted": "Lesson plan deleted.",
     "failed": "Could not save. Try again.",
     "fill": "Choose a class and subject, and add a title."
+  },
+  "signInRule": {
+    "title": "Sign-in and passkeys",
+    "subtitle": "A passkey signs people in with their fingerprint, face or screen lock instead of a password. It stays on their phone or computer and counts as two-step sign-in.",
+    "unavailable": "This school signs in with its own passwords, not with Munaxa, so there is nothing to set here.",
+    "question": "Who signs in with a passkey only?",
+    "counts": "{with} of {people} people have a passkey.",
+    "everyone": "Everyone keeps their password",
+    "everyoneHint": "People may use a passkey or their password. This is the default.",
+    "admins-and-hr": "Admins and HR only (set in Munaxa Work)",
+    "admins-and-hrHint": "Administrators and HR who have a passkey must use it. Everyone else keeps their password.",
+    "passkey-holders": "Everyone who has a passkey",
+    "passkey-holdersHint": "Anyone with a passkey must use it; their correct password is refused. People without a passkey keep their password.",
+    "note": "Nobody without a passkey is locked out. Most people get their passkey back on a new phone through their Google or Apple account; if someone cannot, choose \"Everyone keeps their password\" again and they can sign in with their password. The setting applies to every Munaxa product your company uses.",
+    "passkeysOff": "Passkeys are not switched on for Munaxa yet.",
+    "confirm": "People who have a passkey will no longer be able to sign in with their password. Continue?",
+    "save": "Save",
+    "saved": "Saved",
+    "loadFailed": "Could not load the sign-in setting",
+    "saveFailed": "Could not save the sign-in setting",
+    "ownPasskeys": "My own passkeys",
+    "passkeys": "Passkeys"
   }
 }
