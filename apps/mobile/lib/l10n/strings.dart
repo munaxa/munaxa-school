@@ -131,6 +131,7 @@ const Map<String, Map<String, String>> _catalog = {
   },
 
   // Auth — the app's own sign-in screen (staff apps sign in with Munaxa Identity)
+  'auth.welcome': {'en': 'Welcome back', 'ar': 'أهلًا بعودتك'},
   'auth.tagline.teacher': {
     'en': 'Your classes, attendance and messages.',
     'ar': 'صفوفك والحضور والرسائل.',

@@ -89,7 +89,9 @@ Future<void> _shoot(
   );
   await tester.runAsync(() async {
     final element = tester.element(find.byType(LoginScreen));
+    await precacheImage(const AssetImage('assets/munaxa-logo-light.png'), element);
     await precacheImage(const AssetImage('assets/munaxa-logo-dark.png'), element);
+    await precacheImage(const AssetImage('assets/munaxa-symbol.png'), element);
   });
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 100));
