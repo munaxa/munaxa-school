@@ -274,6 +274,14 @@ export const accountsEndpoint = (issuer: string): string =>
 export const setupCodeEndpoint = (issuer: string): string =>
   `${issuer.replace(/\/+$/, '')}/api/auth/oidc/accounts/setup-code`;
 
+/** Identity's passkey rule endpoint for this school's organisation (Identity ADR-0018). */
+export const signInRuleEndpoint = (issuer: string): string =>
+  `${issuer.replace(/\/+$/, '')}/api/auth/oidc/sign-in-rule`;
+
+/** Identity's own Passkeys page, in the person's language, for School (Identity ADR-0018). */
+export const passkeysPage = (issuer: string, language: 'en' | 'ar'): string =>
+  `${issuer.replace(/\/+$/, '')}/api/auth/passkeys?lang=${language}&product=school`;
+
 /** Identity's organisation creation endpoint (munaxa-identity `OidcOrganisationsService`). */
 export const organisationsEndpoint = (issuer: string): string =>
   `${issuer.replace(/\/+$/, '')}/api/auth/oidc/organisations`;

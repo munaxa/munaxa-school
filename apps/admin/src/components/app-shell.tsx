@@ -27,6 +27,7 @@ import { GlobalSearch } from './global-search';
 import { useI18n } from './i18n-provider';
 import { NavIcon, type NavIconKey } from './nav-icons';
 import { usePrivacy } from './privacy-provider';
+import { PasskeysLink } from './passkeys-link';
 
 interface NavItem {
   href: string;
@@ -269,6 +270,7 @@ const NAV_GROUPS: NavGroup[] = [
         perm: 'attendance:read',
       },
       { href: '/settings/users', labelKey: 'nav.users', icon: 'users', perm: 'user:manage' },
+      { href: '/settings/sign-in', labelKey: 'nav.signIn', icon: 'roles', perm: 'user:manage' },
       { href: '/settings/roles', labelKey: 'nav.roles', icon: 'roles', perm: 'role:manage' },
       {
         href: '/settings/subscription',
@@ -502,6 +504,7 @@ export function AppShell({
                     </span>
                   </span>
                 </div>
+                <PasskeysLink />
                 <Button variant="outline" size="sm" onClick={() => void onLogout()}>
                   {t('auth.signOut')}
                 </Button>

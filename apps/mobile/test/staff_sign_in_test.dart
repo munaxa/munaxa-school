@@ -53,6 +53,9 @@ class _FakeIdentity extends Interceptor {
   bool enrolled = false;
   String? newPassword;
 
+  /// The company signs this person in with a passkey only (Identity ADR-0018).
+  bool passkeyOnly = false;
+
   Map<String, Object?> body(int index) => requests[index].data as Map<String, Object?>;
 
   @override
@@ -78,6 +81,7 @@ class _FakeIdentity extends Interceptor {
     };
     switch (options.path) {
       case '/api/auth/native/password':
+        if (passkeyOnly) return handler.resolve(answer(400, {'error': 'passkey_required'}));
         if (data['password'] != _password) {
           return handler.resolve(answer(400, {'error': 'invalid_credentials'}));
         }
@@ -372,6 +376,14 @@ void main() {
     final plain = ProviderContainer();
     addTearDown(plain.dispose);
     expect(plain.read(identityFormProvider), isNull);
+  });
+
+  test('sends somebody whose company asks for a passkey to the browser, where it is offered', () async {
+    identity.passkeyOnly = true;
+    await controller().signIn('teacher@school.example', _password);
+    expect(state().error, 'passkey_required');
+    expect(state().needsBrowser, isTrue);
+    expect(school.exchanged, isEmpty);
   });
 
   test('sends School administrators without two-step to the browser to set it up', () async {

@@ -53,8 +53,14 @@ class StaffSignInState {
 
   /// Errors the app cannot solve on its own screens: setting two-step up, a required password
   /// change, or a School administrator who needs two-step first. The browser can.
-  bool get needsBrowser =>
-      const {'two_step_setup_required', 'password_change_required', 'mfa-required'}.contains(error);
+  bool get needsBrowser => const {
+    'two_step_setup_required',
+    'password_change_required',
+    'mfa-required',
+    // The company signs this person in with a passkey only (Identity ADR-0018, School ADR-0004):
+    // Identity's page in the browser offers it.
+    'passkey_required',
+  }.contains(error);
 }
 
 /// The staff apps' own sign-in screen (Identity ADR-0012, School via ADR-0013).

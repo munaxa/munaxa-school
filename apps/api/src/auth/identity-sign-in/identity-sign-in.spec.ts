@@ -597,6 +597,67 @@ describe('one Identity client for the whole deployment (walkthrough H-1)', () =>
       reason: 'unavailable',
     });
   });
+  it("reads and sets the organisation's passkey rule (Identity ADR-0018)", async () => {
+    const service = new IdentitySignInService(config(), prismaWith({}));
+    const reply = (status: number, body: unknown) => ({
+      ok: status < 300,
+      status,
+      json: () => Promise.resolve(body),
+    });
+    const answer = (rule: string) =>
+      reply(200, {
+        passkeys_available: true,
+        password_rule: rule,
+        stats: {
+          people: 40,
+          people_with_passkey: 3,
+          admins_and_hr: 2,
+          admins_and_hr_with_passkey: 1,
+        },
+      });
+    const fetchMock = jest
+      .fn()
+      .mockResolvedValueOnce(answer('everyone'))
+      .mockResolvedValueOnce(answer('passkey-holders'))
+      .mockResolvedValueOnce(reply(400, { error: 'passkeys_unavailable' }))
+      .mockResolvedValueOnce(reply(200, { password_rule: 'nobody' }));
+    global.fetch = fetchMock;
+
+    expect(await service.signInRule('al-amal', 'al-amal')).toEqual({
+      ok: true,
+      rule: { passkeysAvailable: true, passwordRule: 'everyone', people: 40, peopleWithPasskey: 3 },
+    });
+    const [url, read] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${ISSUER}/api/auth/oidc/sign-in-rule`);
+    expect(JSON.parse(read.body as string)).toEqual({ organisation: 'al-amal' });
+
+    const set = await service.signInRule('al-amal', 'al-amal', {
+      passwordRule: 'passkey-holders',
+      requestedBy: 'school-user-1',
+    });
+    expect(set).toMatchObject({ ok: true, rule: { passwordRule: 'passkey-holders' } });
+    expect(
+      JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string),
+    ).toEqual({
+      password_rule: 'passkey-holders',
+      requested_by: 'school-user-1',
+      organisation: 'al-amal',
+    });
+    expect(
+      await service.signInRule('al-amal', 'al-amal', {
+        passwordRule: 'passkey-holders',
+        requestedBy: 'x',
+      }),
+    ).toEqual({ ok: false, reason: 'passkeys_unavailable' });
+    // An answer that is not a rule is no rule.
+    expect(await service.signInRule('al-amal', 'al-amal')).toEqual({
+      ok: false,
+      reason: 'unavailable',
+    });
+    expect(service.passkeysPageUrl('ar')).toBe(
+      `${ISSUER}/api/auth/passkeys?lang=ar&product=school`,
+    );
+  });
 });
 
 describe("a staff app's own sign-in screen, exchanged once (Identity ADR-0013)", () => {

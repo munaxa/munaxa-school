@@ -235,6 +235,10 @@ const Map<String, Map<String, String>> _catalog = {
     'en': 'That email and password don’t match. Check them and try again.',
     'ar': 'البريد الإلكتروني وكلمة المرور غير متطابقين. تحقّق منهما وحاول مجددًا.',
   },
+  'auth.form.error.passkey_required': {
+    'en': 'Your school signs you in with a passkey, not a password. Continue in the browser to use it.',
+    'ar': 'تسجّلك مدرستك بمفتاح مرور وليس بكلمة مرور. تابع في المتصفح لاستخدامه.',
+  },
   'auth.form.error.invalid_code': {
     'en': 'That code isn’t right. Try the newest code in the app.',
     'ar': 'الرمز غير صحيح. جرّب أحدث رمز في التطبيق.',

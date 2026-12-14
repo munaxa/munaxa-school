@@ -117,6 +117,17 @@ export class IdentitySignInController {
   }
 
   /**
+   * `GET /api/v1/auth/identity/passkeys?lang=ar`: the account menu's "Passkeys", on Identity's
+   * own page (Identity ADR-0018), where the person signs in with Munaxa if they are not already.
+   */
+  @Public()
+  @Get('passkeys')
+  passkeys(@Query('lang') language: unknown, @Res() res: Response): void {
+    const page = this.identity.passkeysPageUrl(language === 'ar' ? 'ar' : 'en');
+    seeOther(res, page ?? `${LOGIN}?identity=unavailable`);
+  }
+
+  /**
    * `POST /api/v1/auth/identity/app-session`: a mobile app redeems its hand-off with its PKCE
    * verifier for a School token pair. Redeeming rotates the refresh token inside the hand-off, so
    * a hand-off works once; a second try is refresh-token reuse and ends that session.

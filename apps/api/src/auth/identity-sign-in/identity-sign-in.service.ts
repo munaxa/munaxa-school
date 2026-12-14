@@ -5,11 +5,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { withPlatform } from '../../prisma/tenant.helpers';
 import { staffPasswordSignIn, type StaffPasswordSignIn } from '../services/staff-password-sign-in';
 import { handoffKey } from './identity-app-handoff';
+import { signInRuleFrom, type PasswordRule, type SignInRule } from './sign-in-rule';
 import { appRedirectUris } from '../../config/env.validation';
 import {
   ANY_ORGANISATION,
   accountsEndpoint,
+  passkeysPage,
   setupCodeEndpoint,
+  signInRuleEndpoint,
   organisationsEndpoint,
   beginSignIn,
   deploymentClientFor,
@@ -494,6 +497,40 @@ export class IdentitySignInService {
     }
     const error = typeof body['error'] === 'string' ? body['error'].slice(0, 64) : 'unavailable';
     this.logger.warn(`Identity setup code refused: ${status} ${error}`);
+    return { ok: false, reason: /^[a-z_]+$/.test(error) ? error : 'unavailable' };
+  }
+
+  /** Identity's Passkeys page, or undefined where School does not sign in with Munaxa. */
+  passkeysPageUrl(language: 'en' | 'ar'): string | undefined {
+    return this.enabled && this.issuer !== '' ? passkeysPage(this.issuer, language) : undefined;
+  }
+
+  /**
+   * The organisation's passkey rule (Identity ADR-0018, `POST /api/auth/oidc/sign-in-rule`): read
+   * it, or set it with [passwordRule]. The rule is the organisation's, so a company with Work and
+   * School sees the same one in both. Never throws.
+   */
+  async signInRule(
+    school: string,
+    organisation: string | null,
+    change?: { readonly passwordRule: PasswordRule; readonly requestedBy: string },
+  ): Promise<
+    | { readonly ok: true; readonly rule: SignInRule }
+    | { readonly ok: false; readonly reason: string }
+  > {
+    const answer = await this.clientPost(
+      school,
+      organisation,
+      signInRuleEndpoint(this.issuer),
+      change === undefined
+        ? {}
+        : { password_rule: change.passwordRule, requested_by: change.requestedBy },
+    );
+    if (answer === undefined) return { ok: false, reason: 'unavailable' };
+    const rule = answer.status === 200 ? signInRuleFrom(answer.body) : undefined;
+    if (rule !== undefined) return { ok: true, rule };
+    const error = typeof answer.body['error'] === 'string' ? answer.body['error'].slice(0, 64) : '';
+    this.logger.warn(`Identity sign-in rule refused: ${answer.status} ${error}`);
     return { ok: false, reason: /^[a-z_]+$/.test(error) ? error : 'unavailable' };
   }
 
