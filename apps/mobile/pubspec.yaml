@@ -90,3 +90,5 @@ flutter:
     - assets/munaxa-logo.png
     - assets/munaxa-logo-light.png
     - assets/munaxa-logo-dark.png
+    # The faint mark on the sign-in header (Daylight split, 14 Dec 2026).
+    - assets/munaxa-symbol.png
