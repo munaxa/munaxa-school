@@ -12,7 +12,8 @@ import 'auth_providers.dart';
 import 'forgot_password_screen.dart';
 import 'staff_sign_in_controller.dart';
 
-/// The first screen: the Munaxa School logo on the School colour, and the sign-in form on a card.
+/// The first screen: a light header with the Munaxa School logo and a faint Munaxa mark, and the
+/// sign-in form on white below it (Daylight split, owner, 14 Dec 2026).
 ///
 /// - **Staff apps (Munaxa Teacher, Munaxa Driver)** sign in with their Munaxa account on this
 ///   screen: email and password, then the two-step code (Identity ADR-0012), and School exchanges
@@ -37,62 +38,116 @@ class LoginScreen extends ConsumerWidget {
     } else {
       card = const _SchoolPasswordSignIn();
     }
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final scheme = theme.colorScheme;
     return Scaffold(
-      backgroundColor: SchoolBrand.brand,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      backgroundColor: scheme.surface,
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          // The light header (Daylight split, owner, 14 Dec 2026): a pale wash of the School colour,
+          // the logo, the app's name, a welcome and one line about the app, and the large faint
+          // Munaxa mark on the right in both languages.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [dark ? SchoolBrand.shade950 : SchoolBrand.shade50, scheme.surface],
+              ),
+            ),
+            child: Stack(
+              clipBehavior: Clip.hardEdge,
               children: [
-                const Align(alignment: AlignmentDirectional.centerEnd, child: _LanguageButton()),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Semantics(
-                    label: 'Munaxa School',
-                    image: true,
+                Positioned(
+                  // The artwork has a margin around the mark: 300 here draws the mark ~175 high.
+                  right: -90,
+                  top: -10,
+                  child: ExcludeSemantics(
                     child: Image.asset(
-                      // The platform's School lockup for dark backgrounds (@munaxa/platform).
-                      'assets/munaxa-logo-dark.png',
-                      height: 48,
-                      fit: BoxFit.contain,
-                      filterQuality: FilterQuality.medium,
-                      excludeFromSemantics: true,
+                      'assets/munaxa-symbol.png',
+                      height: 300,
+                      color: (dark ? SchoolBrand.shade400 : SchoolBrand.brand).withValues(alpha: 0.08),
+                      colorBlendMode: BlendMode.srcIn,
                     ),
                   ),
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  config.appName,
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  s.t('auth.tagline.${config.flavor.name}'),
-                  style: Theme.of(context).textTheme.bodyLarge
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.78)),
-                ),
-                const SizedBox(height: 24),
-                Card(
-                  margin: EdgeInsets.zero,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: AnimatedSize(
-                      duration: const Duration(milliseconds: 200),
-                      alignment: Alignment.topCenter,
-                      child: card,
+                SafeArea(
+                  bottom: false,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Align(alignment: AlignmentDirectional.centerEnd, child: _LanguageButton()),
+                            const SizedBox(height: 4),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Semantics(
+                                label: 'Munaxa School',
+                                image: true,
+                                child: Image.asset(
+                                  // The platform's School lockup (@munaxa/platform), for the scheme.
+                                  dark ? 'assets/munaxa-logo-dark.png' : 'assets/munaxa-logo-light.png',
+                                  height: 44,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.medium,
+                                  excludeFromSemantics: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            Text(
+                              config.appName,
+                              style: theme.textTheme.labelLarge
+                                  ?.copyWith(color: dark ? SchoolBrand.shade300 : SchoolBrand.brand),
+                            ),
+                            const SizedBox(height: 4),
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                s.t('auth.welcome'),
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: dark ? scheme.onSurface : SchoolBrand.shade900,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              s.t('auth.tagline.${config.flavor.name}'),
+                              style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
+          SafeArea(
+            top: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    alignment: Alignment.topCenter,
+                    child: card,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -107,7 +162,7 @@ class _LanguageButton extends ConsumerWidget {
     final isAr = ref.watch(localeProvider).languageCode == 'ar';
     return TextButton(
       onPressed: () => ref.read(localeProvider.notifier).toggle(),
-      style: TextButton.styleFrom(foregroundColor: Colors.white),
+      style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant),
       child: Text(
         isAr ? 'English' : 'العربية',
         style: const TextStyle(fontWeight: FontWeight.w600),
