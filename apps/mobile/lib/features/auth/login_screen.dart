@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/flavor.dart';
 import '../../core/theme/school_palette.dart';
+import '../../core/widgets/code_boxes.dart';
 import '../../data/auth/munaxa_sign_in.dart';
 import '../../l10n/strings.dart';
 import '../settings/locale_controller.dart';
@@ -570,37 +571,47 @@ class _TwoStepFormState extends ConsumerState<_TwoStepForm> {
           style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
-        TextField(
-          key: ValueKey('two-step-$_recovery'),
-          controller: _code,
-          autofocus: true,
-          enabled: !state.working,
-          textAlign: TextAlign.center,
-          textDirection: TextDirection.ltr,
-          keyboardType: _recovery ? TextInputType.visiblePassword : TextInputType.number,
-          autofillHints: _recovery ? null : const [AutofillHints.oneTimeCode],
-          inputFormatters: _recovery
-              ? [LengthLimitingTextInputFormatter(40)]
-              : [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-          autocorrect: false,
-          enableSuggestions: false,
-          style: _recovery
-              ? theme.textTheme.titleMedium
-              : theme.textTheme.headlineSmall?.copyWith(
-                  letterSpacing: 8,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-          decoration: InputDecoration(
-            labelText: s.t(_recovery ? 'auth.form.recoveryCode' : 'auth.form.code'),
-            floatingLabelAlignment: FloatingLabelAlignment.center,
-            border: const OutlineInputBorder(),
+        if (_recovery)
+          TextField(
+            key: const ValueKey('two-step-true'),
+            controller: _code,
+            autofocus: true,
+            enabled: !state.working,
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+            keyboardType: TextInputType.visiblePassword,
+            inputFormatters: [LengthLimitingTextInputFormatter(40)],
+            autocorrect: false,
+            enableSuggestions: false,
+            style: theme.textTheme.titleMedium,
+            decoration: InputDecoration(
+              labelText: s.t('auth.form.recoveryCode'),
+              floatingLabelAlignment: FloatingLabelAlignment.center,
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _submit(),
+          )
+        else ...[
+          // Six rounded gray boxes, a dash in the middle, no coloured ring (owner, 16 Dec 2026).
+          ExcludeSemantics(
+            child: Text(
+              s.t('auth.form.code'),
+              style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+            ),
           ),
-          onChanged: (value) {
+          const SizedBox(height: 8),
+          CodeBoxes(
+            key: const ValueKey('two-step-false'),
+            controller: _code,
+            label: s.t('auth.form.code'),
+            enabled: !state.working,
             // Six digits are the whole code: no need to reach for the button.
-            if (!_recovery && value.length == 6) _submit();
-          },
-          onSubmitted: (_) => _submit(),
-        ),
+            onChanged: (value) {
+              if (value.length == 6) _submit();
+            },
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
         if (error != null) ...[
           const SizedBox(height: 12),
           _ErrorBox(outcomeText(s, error, retryAfterSeconds: state.retryAfterSeconds)),
