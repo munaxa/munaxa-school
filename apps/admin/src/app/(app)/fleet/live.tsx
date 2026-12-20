@@ -13,7 +13,6 @@ import {
   CardTitle,
   EmptyState,
   Field,
-  Input,
   Select,
   useToast,
 } from '@munaxa/ui';
