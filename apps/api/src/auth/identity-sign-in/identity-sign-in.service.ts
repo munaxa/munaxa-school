@@ -621,6 +621,63 @@ export class IdentitySignInService {
     }
   }
 
+  /**
+   * Ask Identity to remove a school's organisation once its data is deleted (Identity
+   * `POST /api/auth/oidc/organisations/close`, 20 Dec 2026). Identity erases one this client made
+   * and only lets go of a customer's organisation other products share. `not-ours` when another
+   * client serves it: not School's to remove. Never throws.
+   */
+  async closeOrganisation(
+    key: string,
+    deletion: string,
+    approval: string,
+  ): Promise<
+    | { readonly organisation: 'erased' | 'closed' | 'left' | 'gone' }
+    | 'not-ours'
+    | 'approval-refused'
+    | 'refused'
+    | 'unavailable'
+  > {
+    if (!this.servesNewSchools || this.deployment === null) return 'unavailable';
+    if (!ORGANISATION_KEY.test(key)) return 'refused';
+    try {
+      const response = await fetch(`${organisationsEndpoint(this.issuer)}/close`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          authorization: `Basic ${Buffer.from(
+            `${encodeURIComponent(this.deployment.clientId)}:${encodeURIComponent(this.deployment.secret)}`,
+          ).toString('base64')}`,
+        },
+        // Control's signed deletion: Identity closes nothing on the client secret alone (M-1).
+        body: JSON.stringify({ organisation: key, deletion, approval }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: unknown;
+        result?: unknown;
+      };
+      if (response.ok) {
+        const result = body.result;
+        return {
+          organisation:
+            result === 'erased' || result === 'closed' || result === 'left' ? result : 'gone',
+        };
+      }
+      const error = typeof body.error === 'string' ? body.error.slice(0, 64) : 'unknown';
+      this.logger.warn(`Identity organisation close refused: ${response.status} ${error}`);
+      if (error === 'organisation_not_served') return 'not-ours';
+      if (error === 'approval_refused') return 'approval-refused';
+      if (response.status === 400 || response.status === 403) return 'refused';
+      return 'unavailable';
+    } catch (error) {
+      this.logger.warn(`Identity organisations endpoint unreachable: ${(error as Error).name}`);
+      return 'unavailable';
+    }
+  }
+
   /** The client for a sign-in with no school code, or undefined when a code is needed. */
   private withoutCode(): IdentityClient | undefined {
     if (!this.enabled) return undefined;
