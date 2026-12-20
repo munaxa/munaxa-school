@@ -13,7 +13,6 @@ import {
   CardTitle,
   EmptyState,
   Field,
-  Input,
   Select,
   useToast,
 } from '@munaxa/ui';
@@ -26,6 +25,7 @@ import {
 } from '@/lib/bus-live';
 import type { MapFocus, MapStop } from './live-map';
 import type { TransportData } from './lib';
+import { DateValue } from '@/components/calendar/calendar';
 
 // The map library only runs in the browser.
 const LiveMap = dynamic(() => import('./live-map').then((m) => m.LiveMap), {
@@ -448,12 +448,12 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
           </CardHeader>
           <CardContent className="space-y-3">
             <Field label={t('transport.live.day')}>
-              <Input
-                type="date"
+              <DateValue
                 value={day}
                 max={todayValue()}
-                onChange={(e) => {
-                  setDay(e.target.value || todayValue());
+                required
+                onChange={(value) => {
+                  setDay(value || todayValue());
                   setShownTrip(null);
                   setPath(null);
                 }}

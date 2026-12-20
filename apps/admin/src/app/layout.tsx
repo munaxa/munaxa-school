@@ -12,6 +12,7 @@ import {
 import { ConfirmProvider } from '@/components/confirm';
 import { I18nProvider } from '@/components/i18n-provider';
 import { DEFAULT_LOCALE, directionForLocale } from '@/lib/i18n';
+import { SoftLinks } from '@/components/soft-links';
 
 // Munaxa Design System typography: IBM Plex Sans (Latin) + IBM Plex Sans Arabic (RTL),
 // per design-system/tokens/typography.ts. Mono falls back to the reference system stack
@@ -108,6 +109,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </I18nProvider>
           </PostHogProvider>
         </BrandProvider>
+        <SoftLinks />
       </body>
     </html>
   );

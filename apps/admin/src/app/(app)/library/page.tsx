@@ -18,7 +18,6 @@ import {
   CardHeader,
   CardTitle,
   DataGrid,
-  DatePicker,
   EmptyState,
   Field,
   Input,
@@ -27,6 +26,7 @@ import {
   type ColumnDef,
 } from '@munaxa/ui';
 import { LoanStatusBadge } from '@/components/domain';
+import { DateValue } from '@/components/calendar/calendar';
 
 export default function LibraryPage() {
   const { t } = useI18n();
@@ -356,7 +356,7 @@ function Checkout({
         />
       </Field>
       <Field label={t('library.due')} htmlFor="checkout-due">
-        <DatePicker
+        <DateValue
           value={dueDate}
           onChange={(value) => setDueDate(value)}
           id="checkout-due"

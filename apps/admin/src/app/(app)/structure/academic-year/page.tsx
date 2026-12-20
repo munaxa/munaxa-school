@@ -12,7 +12,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Dialog,
   EmptyState,
   Field,
@@ -40,6 +39,7 @@ import {
   type School,
   type Semester,
 } from '@/lib/structure';
+import { DateValue } from '@/components/calendar/calendar';
 
 // ─────────────────────────────────────────────────────────────── helpers
 
@@ -923,13 +923,13 @@ function CreateYearDialog({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('structure.start')}>
-            <DatePicker
+            <DateValue
               value={form.startDate}
               onChange={(value) => setForm({ ...form, startDate: value })}
             />
           </Field>
           <Field label={t('structure.end')}>
-            <DatePicker
+            <DateValue
               value={form.endDate}
               onChange={(value) => setForm({ ...form, endDate: value })}
             />
@@ -940,13 +940,13 @@ function CreateYearDialog({
         </p>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('academicYear.registrationStart')}>
-            <DatePicker
+            <DateValue
               value={form.registrationStartDate}
               onChange={(value) => setForm({ ...form, registrationStartDate: value })}
             />
           </Field>
           <Field label={t('academicYear.registrationEnd')}>
-            <DatePicker
+            <DateValue
               value={form.registrationEndDate}
               onChange={(value) => setForm({ ...form, registrationEndDate: value })}
             />
@@ -1039,13 +1039,13 @@ function EditYearDialog({
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('structure.start')}>
-            <DatePicker
+            <DateValue
               value={form.startDate}
               onChange={(value) => setForm({ ...form, startDate: value })}
             />
           </Field>
           <Field label={t('structure.end')}>
-            <DatePicker
+            <DateValue
               value={form.endDate}
               onChange={(value) => setForm({ ...form, endDate: value })}
             />
@@ -1056,13 +1056,13 @@ function EditYearDialog({
         </p>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('academicYear.registrationStart')}>
-            <DatePicker
+            <DateValue
               value={form.registrationStartDate}
               onChange={(value) => setForm({ ...form, registrationStartDate: value })}
             />
           </Field>
           <Field label={t('academicYear.registrationEnd')}>
-            <DatePicker
+            <DateValue
               value={form.registrationEndDate}
               onChange={(value) => setForm({ ...form, registrationEndDate: value })}
             />
@@ -1206,7 +1206,7 @@ function Semesters({
             />
           </Field>
           <Field label={t('structure.start')}>
-            <DatePicker
+            <DateValue
               value={form.startDate}
               onChange={(value) => setForm({ ...form, startDate: value })}
               className="h-8"
@@ -1214,7 +1214,7 @@ function Semesters({
             />
           </Field>
           <Field label={t('structure.end')}>
-            <DatePicker
+            <DateValue
               value={form.endDate}
               onChange={(value) => setForm({ ...form, endDate: value })}
               className="h-8"
@@ -1293,7 +1293,7 @@ function SemesterEditRow({
         />
       </Field>
       <Field label={t('structure.start')}>
-        <DatePicker
+        <DateValue
           value={form.startDate}
           onChange={(value) => setForm({ ...form, startDate: value })}
           className="h-8"
@@ -1301,7 +1301,7 @@ function SemesterEditRow({
         />
       </Field>
       <Field label={t('structure.end')}>
-        <DatePicker
+        <DateValue
           value={form.endDate}
           onChange={(value) => setForm({ ...form, endDate: value })}
           className="h-8"

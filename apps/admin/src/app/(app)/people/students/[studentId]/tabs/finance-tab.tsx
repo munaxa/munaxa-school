@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   EmptyState,
   Field,
   Input,
@@ -34,6 +33,7 @@ import {
   type Installment,
   type Statement,
 } from '@/lib/finance';
+import { DateValue } from '@/components/calendar/calendar';
 
 const mediumLabel: Record<string, string> = {
   PHONE: 'Phone call',
@@ -523,7 +523,7 @@ export function FinanceTab({
               />
             </Field>
             <Field label="First due date">
-              <DatePicker
+              <DateValue
                 value={planForm.firstDueDate}
                 onChange={(value) => setPlanForm({ ...planForm, firstDueDate: value })}
               />
@@ -1013,7 +1013,7 @@ function CollectionsPanel({
                 />
               </Field>
               <Field label="Expected date">
-                <DatePicker
+                <DateValue
                   value={promiseForm.promiseBy}
                   onChange={(value) => setPromiseForm({ ...promiseForm, promiseBy: value })}
                 />

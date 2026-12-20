@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
   Checkbox,
-  DatePicker,
   EmptyState,
   Field,
   Input,
@@ -39,6 +38,7 @@ import {
 import { schoolsApi, campusesApi, gradesApi, academicYearsApi } from '@/lib/structure';
 import type { AcademicYear, Campus, Grade } from '@/lib/structure';
 import { busApi, type BusRoute } from '@/lib/bus';
+import { DateValue } from '@/components/calendar/calendar';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
 
@@ -296,7 +296,7 @@ function GradeFees({
             />
           </Field>
           <Field label="Effective from">
-            <DatePicker
+            <DateValue
               value={form.effectiveFrom}
               onChange={(value) => setForm({ ...form, effectiveFrom: value })}
             />

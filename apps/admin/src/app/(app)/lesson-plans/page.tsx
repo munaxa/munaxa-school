@@ -26,6 +26,7 @@ import {
   type LessonPlan,
   type TeacherClass,
 } from '@/lib/classroom';
+import { DateValue } from '@/components/calendar/calendar';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -381,11 +382,7 @@ function PlanDialog({
           )}
         </Field>
         <Field label={t('lessonPlans.date')}>
-          <Input
-            type="date"
-            value={form.date}
-            onChange={(e) => setForm({ ...form, date: e.target.value })}
-          />
+          <DateValue value={form.date} onChange={(date) => setForm({ ...form, date })} />
         </Field>
         <Field label={t('lessonPlans.lesson')}>
           <Input

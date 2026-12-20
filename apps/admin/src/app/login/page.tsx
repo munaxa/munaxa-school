@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { login } from '@/lib/auth';
 import { useI18n } from '@/components/i18n-provider';
@@ -43,6 +44,20 @@ const IDENTITY_OUTCOMES: Record<string, string> = {
   'mfa-required': 'auth.identityMfaRequired',
   'unverified-email': 'auth.identityUnverifiedEmail',
 };
+
+/**
+ * Where to go after signing in: the page the person was on when their session ran out (owner test,
+ * 20 Dec 2026: opening the site the next day goes to sign-in, then back to the same page). Only a
+ * path on this site is followed; anything else goes Home.
+ */
+function returnPath(): Route {
+  const next = new URLSearchParams(window.location.search).get('next') ?? '';
+  // Typed routes are generated at build; lint sees a plain string (as in app-shell.tsx).
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+  return (
+    next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/'
+  ) as Route;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -186,7 +201,7 @@ export default function LoginPage() {
       } catch {
         /* ignore storage access errors */
       }
-      router.push(result.mustChangePassword ? '/change-password' : '/');
+      router.push(result.mustChangePassword ? '/change-password' : returnPath());
     } catch (err) {
       // A rejected sign-in counts as a failed attempt for the lockout counter.
       setGuard(recordFailure());

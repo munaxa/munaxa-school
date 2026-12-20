@@ -10,7 +10,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Field,
   PageHeader,
   Table,
@@ -22,6 +21,7 @@ import {
   useToast,
 } from '@munaxa/ui';
 import { attendanceApi, type PayrollPrepResult } from '@/lib/people';
+import { DateValue } from '@/components/calendar/calendar';
 
 /** First and last day of the current month, ISO date. */
 function currentMonthRange(): { from: string; to: string } {
@@ -81,13 +81,13 @@ export default function PayrollPrepPage() {
           <CardContent>
             <div className="flex flex-wrap items-end gap-2">
               <Field label={t('hr.startDate')}>
-                <DatePicker
+                <DateValue
                   value={range.from}
                   onChange={(value) => setRange({ ...range, from: value })}
                 />
               </Field>
               <Field label={t('hr.endDate')}>
-                <DatePicker
+                <DateValue
                   value={range.to}
                   onChange={(value) => setRange({ ...range, to: value })}
                 />

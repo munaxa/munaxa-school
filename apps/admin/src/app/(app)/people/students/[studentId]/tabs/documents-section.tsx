@@ -11,7 +11,6 @@ import {
   CardHeader,
   CardTitle,
   Checkbox,
-  DatePicker,
   Dialog,
   EmptyState,
   Field,
@@ -36,6 +35,7 @@ import {
   type EmailDocumentInput,
   type RegistrationAgreementRow,
 } from '@/lib/documents';
+import { DateValue } from '@/components/calendar/calendar';
 
 const LANGUAGES: DocumentLanguage[] = ['EN', 'AR', 'BILINGUAL'];
 
@@ -730,7 +730,7 @@ export function DocumentsSection({ studentId }: { studentId: string }) {
             />
           </Field>
           <Field label={t('studentProfile.signedDate')}>
-            <DatePicker
+            <DateValue
               value={signForm.signedAt}
               onChange={(value) => setSignForm({ ...signForm, signedAt: value })}
             />

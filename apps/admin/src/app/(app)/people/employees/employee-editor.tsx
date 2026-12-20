@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { Button, Checkbox, DatePicker, Field, Input, Select, useToast } from '@munaxa/ui';
+import { Button, Checkbox, Field, Input, Select, useToast } from '@munaxa/ui';
 import { subjectsApi, type Subject } from '@/lib/scheduling';
 import {
   employeesApi,
@@ -14,6 +14,7 @@ import {
   type Employee,
   type Position,
 } from '@/lib/people';
+import { DateValue } from '@/components/calendar/calendar';
 
 type FormState = {
   firstNameEn: string;
@@ -233,10 +234,7 @@ export function EmployeeEditor({
               </Select>
             </Field>
             <Field label={t('hr.dob')}>
-              <DatePicker
-                value={form.dateOfBirth}
-                onChange={(value) => set('dateOfBirth', value)}
-              />
+              <DateValue value={form.dateOfBirth} onChange={(value) => set('dateOfBirth', value)} />
             </Field>
             <Field label={t('people.nationalId')}>
               <Input value={form.nationalId} onChange={(e) => set('nationalId', e.target.value)} />
@@ -332,10 +330,10 @@ export function EmployeeEditor({
               </Field>
             ) : null}
             <Field label={t('hr.hireDate')}>
-              <DatePicker value={form.hireDate} onChange={(value) => set('hireDate', value)} />
+              <DateValue value={form.hireDate} onChange={(value) => set('hireDate', value)} />
             </Field>
             <Field label={t('hr.probationEnd')}>
-              <DatePicker
+              <DateValue
                 value={form.probationEndDate}
                 onChange={(value) => set('probationEndDate', value)}
               />

@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Field,
   Input,
   Select,
@@ -32,6 +31,7 @@ import {
   type LockScope,
   type Shift,
 } from '@/lib/attendance-ops';
+import { DateRangeValue } from '@/components/calendar/calendar';
 
 const LOCK_SCOPES: LockScope[] = ['DAY', 'WEEK', 'PAYROLL', 'SEMESTER'];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -143,16 +143,13 @@ export default function AttendanceOpsPage() {
                   ))}
                 </Select>
               </Field>
-              <Field label={t('attendanceOps.from')}>
-                <DatePicker
-                  value={lockForm.periodStart}
-                  onChange={(value) => setLockForm({ ...lockForm, periodStart: value })}
-                />
-              </Field>
-              <Field label={t('attendanceOps.to')}>
-                <DatePicker
-                  value={lockForm.periodEnd}
-                  onChange={(value) => setLockForm({ ...lockForm, periodEnd: value })}
+              <Field label={t('attendanceOps.period')}>
+                <DateRangeValue
+                  from={lockForm.periodStart}
+                  to={lockForm.periodEnd}
+                  onChange={(from, to) =>
+                    setLockForm({ ...lockForm, periodStart: from, periodEnd: to })
+                  }
                 />
               </Field>
               <Field label={t('common.note')} className="flex-1 min-w-40">
@@ -387,16 +384,11 @@ export default function AttendanceOpsPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex flex-wrap items-end gap-2">
-              <Field label={t('attendanceOps.from')}>
-                <DatePicker
-                  value={range.from}
-                  onChange={(value) => setRange({ ...range, from: value })}
-                />
-              </Field>
-              <Field label={t('attendanceOps.to')}>
-                <DatePicker
-                  value={range.to}
-                  onChange={(value) => setRange({ ...range, to: value })}
+              <Field label={t('attendanceOps.period')}>
+                <DateRangeValue
+                  from={range.from}
+                  to={range.to}
+                  onChange={(from, to) => setRange({ ...range, from, to })}
                 />
               </Field>
               <Button size="sm" onClick={() => void loadAnalytics()}>

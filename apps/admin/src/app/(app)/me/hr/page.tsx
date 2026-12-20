@@ -10,7 +10,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Field,
   Input,
   PageHeader,
@@ -37,6 +36,7 @@ import {
   leaveApi,
 } from '@/lib/people';
 import { SchoolStat } from '@/components/classroom';
+import { DateValue } from '@/components/calendar/calendar';
 
 const LEAVE_TONE: Record<StaffLeaveStatus, 'default' | 'success' | 'warning' | 'danger' | 'muted'> =
   {
@@ -229,13 +229,13 @@ export default function MyHrPage() {
                 />
               </Field>
               <Field label={t('hr.startDate')}>
-                <DatePicker
+                <DateValue
                   value={form.startDate}
                   onChange={(value) => setForm({ ...form, startDate: value })}
                 />
               </Field>
               <Field label={t('hr.endDate')}>
-                <DatePicker
+                <DateValue
                   value={form.endDate}
                   onChange={(value) => setForm({ ...form, endDate: value })}
                 />
