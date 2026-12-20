@@ -26,7 +26,6 @@ sensitive, so every rule below is enforced by the API, not by the screens.
 | The whole feature is off unless the school turns on `bus_tracking`. | `FeatureFlagGuard` |
 | The whole feature, the Munaxa Driver app included, is off unless the school's plan includes `bus_tracking` (in Control, School Complete), and a school cannot turn it on while its plan leaves it out. | `FeatureFlagGuard` (central, via `MODULE_PLAN_FEATURE`), `PlanFeatureGuard` (`@RequirePlanFeature`), `FeatureFlagService.set` |
 | Trip start and end are written to the audit log. | `writeAudit` |
-
 | When the plan stops allowing bus tracking mid-trip, the server refuses positions (403) and the Driver app stops sharing at once and says bus tracking is not available. | mobile `DriverTripController.flush` |
 
 **Rollout of the plan check (school#67).** Control keeps every subscription on the plan version it
