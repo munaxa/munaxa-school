@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { IdentitySignInService } from '../auth/identity-sign-in/identity-sign-in.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { withPlatform, type TxClient } from '../prisma/tenant.helpers';
 
@@ -10,6 +11,9 @@ import { withPlatform, type TxClient } from '../prisma/tenant.helpers';
  * and 7 days before, and once the date passes lists the deletion for this deployment. Every 30
  * seconds this asks Control, with the deployment's existing credential, and for each school:
  *
+ *   0. asks Identity to remove the school's sign-in organisation, through the deployment's client
+ *      that made it: erased when School made it, only let go of when the customer's organisation is
+ *      shared with other products (School then still deletes its own data);
  *   1. erases its files: every stored version of every object under `tenants/<id>/`;
  *   2. deletes the school in one transaction: first the rows of every table that holds the
  *      school's id without a cascading reference to it (the audit trail, password reset records,
@@ -167,6 +171,7 @@ export class DeletionWorker implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly identity: IdentitySignInService,
     config: ConfigService,
   ) {
     this.enabled =
@@ -219,6 +224,9 @@ export class DeletionWorker implements OnModuleInit, OnModuleDestroy {
   async carryOut(request: DeletionRequest): Promise<Outcome> {
     const prefix = `tenants/${request.tenantId}/`;
     try {
+      // While the school's row still names its organisation.
+      const signIn = await this.closeOrganisation(request);
+      if (signIn !== 'closed') return signIn;
       await this.eraser(prefix);
       const rows = await withPlatform(this.prisma, (tx) => purgeSchool(tx, request.tenantId), {
         maxWait: 30_000,
@@ -235,6 +243,22 @@ export class DeletionWorker implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`School data deletion step failed: ${(error as Error).name}`);
       return this.again(request.id, 'DELETION_UNAVAILABLE');
     }
+  }
+
+  /** Identity's part: `closed` when removed, let go of, not School's, or there is none. */
+  private async closeOrganisation(request: DeletionRequest): Promise<Outcome | 'closed'> {
+    const school = await withPlatform(this.prisma, (tx) =>
+      tx.tenant.findUnique({
+        where: { id: request.tenantId },
+        select: { identityOrganisation: true },
+      }),
+    );
+    const key = school?.identityOrganisation;
+    if (key === null || key === undefined) return 'closed';
+    const answer = await this.identity.closeOrganisation(key, request.id);
+    if (answer === 'closed' || answer === 'not-ours') return 'closed';
+    if (answer === 'refused') return this.refuse(request.id, 'IDENTITY_REFUSED');
+    return this.again(request.id, 'IDENTITY_UNAVAILABLE');
   }
 
   /** Every version and delete marker under the prefix, page by page; nothing without a bucket. */

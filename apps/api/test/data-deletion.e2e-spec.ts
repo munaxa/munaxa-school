@@ -9,6 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { withPlatform } from '../src/prisma/tenant.helpers';
 import { provisionSchool } from '../src/ops/provision-school';
 import { DeletionWorker } from '../src/onboarding/deletion.worker';
+import type { IdentitySignInService } from '../src/auth/identity-sign-in/identity-sign-in.service';
 
 const CONTROL = 'https://control.test.munaxa.com';
 const run = Math.random().toString(36).slice(2, 8);
@@ -22,7 +23,15 @@ describe('Deleting a cancelled school (e2e)', () => {
     CONTROL_PLANE_TOKEN: 'mxc_test_token',
     SCHOOL_ONBOARDING: 'enabled',
   });
-  const worker = new DeletionWorker(prisma, config);
+  const closes: [string, string][] = [];
+  let identityAnswer: 'closed' | 'not-ours' | 'refused' | 'unavailable' = 'closed';
+  const identity = {
+    closeOrganisation: (key: string, deletion: string) => {
+      closes.push([key, deletion]);
+      return Promise.resolve(identityAnswer);
+    },
+  } as unknown as IdentitySignInService;
+  const worker = new DeletionWorker(prisma, identity, config);
   const erased: string[] = [];
   worker.eraser = (prefix) => {
     erased.push(prefix);
@@ -91,6 +100,8 @@ describe('Deleting a cancelled school (e2e)', () => {
   });
   beforeEach(() => {
     reports = [];
+    closes.length = 0;
+    identityAnswer = 'closed';
     global.fetch = jest.fn((input: string, init?: RequestInit) => {
       const url = String(input);
       if ((init?.method ?? 'GET') === 'GET') {
@@ -111,8 +122,13 @@ describe('Deleting a cancelled school (e2e)', () => {
       { id: 'not-a-uuid', tenantId: gone },
     ];
 
+    await withPlatform(prisma, (tx) =>
+      tx.tenant.update({ where: { id: gone }, data: { identityOrganisation: `org-gone-${run}` } }),
+    );
+
     expect(await worker.tick()).toBe(1);
 
+    expect(closes).toEqual([[`org-gone-${run}`, REQUEST_ID]]);
     expect(await rowsOf(gone)).toBe(0);
     expect(await rowsOf(kept)).toBe(keptBefore);
     expect(erased).toEqual([`tenants/${gone}/`, `tenants/${gone}/`]);
@@ -122,6 +138,33 @@ describe('Deleting a cancelled school (e2e)', () => {
         body: { outcome: 'done' },
       },
     ]);
+  });
+
+  it("keeps every row while Identity cannot remove the school's organisation", async () => {
+    const waiting = await make('waiting');
+    await withPlatform(prisma, (tx) =>
+      tx.tenant.update({
+        where: { id: waiting },
+        data: { identityOrganisation: `org-waiting-${run}` },
+      }),
+    );
+    const before = await rowsOf(waiting);
+    identityAnswer = 'unavailable';
+    expect(await worker.carryOut({ id: REQUEST_ID, tenantId: waiting })).toBe('later');
+    identityAnswer = 'refused';
+    const refused = await worker.carryOut({
+      id: '0b9c3f9e-4a1d-4c1e-9a55-0000000000d2',
+      tenantId: waiting,
+    });
+    expect(refused).toEqual({ outcome: 'failed', reason: 'IDENTITY_REFUSED' });
+    expect(await rowsOf(waiting)).toBe(before);
+
+    // Another product's organisation: not School's to remove, and the school's data still goes.
+    identityAnswer = 'not-ours';
+    expect(await worker.carryOut({ id: REQUEST_ID, tenantId: waiting })).toEqual({
+      outcome: 'done',
+    });
+    expect(await rowsOf(waiting)).toBe(0);
   });
 
   it('reports a school already gone as done', async () => {
