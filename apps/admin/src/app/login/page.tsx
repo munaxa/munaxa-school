@@ -52,6 +52,8 @@ const IDENTITY_OUTCOMES: Record<string, string> = {
  */
 function returnPath(): Route {
   const next = new URLSearchParams(window.location.search).get('next') ?? '';
+  // Typed routes are generated at build; lint sees a plain string (as in app-shell.tsx).
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
   return (
     next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/'
   ) as Route;
