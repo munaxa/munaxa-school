@@ -5,7 +5,12 @@ import { authFetch } from './auth';
 export interface FeatureFlag {
   key: string;
   enabled: boolean;
+  /** `false` when the school's plan leaves this module out: it then cannot work or be switched on. */
+  includedInPlan?: boolean;
 }
+
+/** Whether a module actually works: switched on and allowed by the plan. */
+export const moduleIsOn = (f: FeatureFlag): boolean => f.enabled && f.includedInPlan !== false;
 
 export interface AdvancedModuleDef {
   key: string;

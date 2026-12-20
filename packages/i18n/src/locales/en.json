@@ -979,6 +979,7 @@
     "subtitle": "Optional modules are disabled by default. Enable one to expose its API and screens for this school.",
     "enabled": "Enabled",
     "disabled": "Disabled",
+    "notInPlan": "Not included in your school's plan. Ask Munaxa to add it to your plan.",
     "busRoutes": "Bus routes",
     "libraryBooks": "Library books",
     "inventoryItems": "Inventory items",

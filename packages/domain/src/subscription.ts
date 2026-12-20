@@ -106,6 +106,12 @@ export const PlanFeature = {
   ENTERPRISE_SECURITY: 'enterprise_security',
   ENTERPRISE_AI: 'enterprise_ai',
   BRANDING: 'branding',
+  /**
+   * Live bus tracking: buses, routes and stops, the Munaxa Driver app, the office's live map and
+   * the parents' and students' Bus tab. It is also an optional module the school switches on
+   * itself; the plan decides whether the school may switch it on at all.
+   */
+  BUS_TRACKING: 'bus_tracking',
 } as const;
 export type PlanFeature = (typeof PlanFeature)[keyof typeof PlanFeature];
 
@@ -125,6 +131,7 @@ export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
   [PlanFeature.ENTERPRISE_SECURITY]: 'Enterprise security',
   [PlanFeature.ENTERPRISE_AI]: 'Enterprise AI',
   [PlanFeature.BRANDING]: 'Custom branding',
+  [PlanFeature.BUS_TRACKING]: 'Bus tracking and driver app',
 };
 
 /** A catalog entry: the metadata behind a feature code (seeds the `FeatureCatalog` table). */
@@ -161,7 +168,25 @@ const FEATURE_CATEGORY: Record<string, string> = {
   [PlanFeature.WHITE_LABEL]: 'branding',
   [PlanFeature.BRANDING]: 'branding',
   [PlanFeature.DEDICATED_SUPPORT]: 'support',
+  [PlanFeature.BUS_TRACKING]: 'transport',
 };
+
+/**
+ * Optional modules (per-school switches, see the API's `FeatureFlagKey`) that a plan must also
+ * include. A module listed here works only when the school has switched it on AND its plan
+ * includes the paired capability; the API checks both, and a school cannot switch it on while
+ * its plan leaves it out.
+ */
+export const MODULE_PLAN_FEATURE: Readonly<Record<string, PlanFeature>> = {
+  bus_tracking: PlanFeature.BUS_TRACKING,
+};
+
+/** The plan capability a module also needs, or `undefined` when the plan does not decide it. */
+export function modulePlanFeature(moduleKey: string): PlanFeature | undefined {
+  return Object.prototype.hasOwnProperty.call(MODULE_PLAN_FEATURE, moduleKey)
+    ? MODULE_PLAN_FEATURE[moduleKey]
+    : undefined;
+}
 
 /**
  * The full Feature Catalog: CORE School OS modules (always enabled, never gated) plus every paid
@@ -246,7 +271,7 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     tier: PlanTier.PROFESSIONAL,
     name: 'Professional',
     description:
-      'Up to 5 campuses and 1,500 students, unlimited staff. Advanced reports, API, AI Assistant, SSO and JoFotara.',
+      'Up to 5 campuses and 1,500 students, unlimited staff. Advanced reports, API, AI Assistant, SSO, JoFotara and bus tracking.',
     sortOrder: 2,
     priceMonthly: 14900,
     priceYearly: 149000,
@@ -260,6 +285,7 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
       PlanFeature.JOFOTARA,
       PlanFeature.AUTOMATION,
       PlanFeature.BRANDING,
+      PlanFeature.BUS_TRACKING,
     ],
   },
   [PlanTier.ENTERPRISE]: {
@@ -280,6 +306,7 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
       PlanFeature.JOFOTARA,
       PlanFeature.AUTOMATION,
       PlanFeature.BRANDING,
+      PlanFeature.BUS_TRACKING,
       PlanFeature.WHITE_LABEL,
       PlanFeature.CUSTOM_INTEGRATIONS,
       PlanFeature.DEDICATED_SUPPORT,

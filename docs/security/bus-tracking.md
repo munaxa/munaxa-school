@@ -24,6 +24,7 @@ sensitive, so every rule below is enforced by the API, not by the screens.
 | Stored points are deleted after 30 days (when the school next starts a trip). The live position is overwritten with each upload. | `startTrip` retention |
 | Each school sees only its own trips and points (row-level security on `BusTrip` and `BusTripPoint`). | migration |
 | The whole feature is off unless the school turns on `bus_tracking`. | `FeatureFlagGuard` |
+| The whole feature, the Munaxa Driver app included, is off unless the school's plan includes `bus_tracking` (in Control, School Complete), and a school cannot turn it on while its plan leaves it out. | `PlanFeatureGuard` (`@RequirePlanFeature`), `FeatureFlagService.set` |
 | Trip start and end are written to the audit log. | `writeAudit` |
 
 Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) and

@@ -20,7 +20,7 @@ import {
 } from '@munaxa/ui';
 import { displayOf, logout, type Principal } from '@/lib/auth';
 import { clearPrincipalCache } from '@/lib/session';
-import { advancedApi } from '@/lib/advanced';
+import { advancedApi, moduleIsOn } from '@/lib/advanced';
 import { useCurrentYear } from './current-year-provider';
 import { ThemeLocaleToggle } from './theme-locale-toggle';
 import { GlobalSearch } from './global-search';
@@ -341,7 +341,7 @@ export function AppShell({
   useEffect(() => {
     advancedApi
       .flags()
-      .then((list) => setFlags(Object.fromEntries(list.map((f) => [f.key, f.enabled]))))
+      .then((list) => setFlags(Object.fromEntries(list.map((f) => [f.key, moduleIsOn(f)]))))
       .catch(() => setFlags({}));
   }, []);
 
