@@ -12,13 +12,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { Permission } from '@school/domain';
+import { Permission, PlanFeature } from '@school/domain';
 import {
   RequireAnyPermission,
   RequirePermissions,
 } from '../../auth/decorators/require-permissions.decorator';
 import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
 import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
+import { RequirePlanFeature } from '../../subscription/require-plan-feature.decorator';
 import { BusService } from './bus.service';
 import {
   AssignStudentDto,
@@ -35,6 +36,7 @@ import {
 @Controller({ path: 'bus', version: '1' })
 @UseGuards(FeatureFlagGuard)
 @RequireFeature(FeatureFlagKey.BUS_TRACKING)
+@RequirePlanFeature(PlanFeature.BUS_TRACKING)
 export class BusController {
   constructor(private readonly service: BusService) {}
 

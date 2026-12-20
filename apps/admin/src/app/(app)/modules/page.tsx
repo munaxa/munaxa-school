@@ -9,6 +9,8 @@ import { Button, Card, CardContent, Page, PageHeader, Stack } from '@munaxa/ui';
 export default function ModulesPage() {
   const { t } = useI18n();
   const [flags, setFlags] = useState<Record<string, boolean>>({});
+  // Modules the school's plan leaves out: shown, but they cannot be switched on.
+  const [notInPlan, setNotInPlan] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -19,6 +21,7 @@ export default function ModulesPage() {
       const map: Record<string, boolean> = {};
       for (const f of list) map[f.key] = f.enabled;
       setFlags(map);
+      setNotInPlan(new Set(list.filter((f) => f.includedInPlan === false).map((f) => f.key)));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load');
     } finally {
@@ -63,7 +66,8 @@ export default function ModulesPage() {
 
         <Stack as="ul" gap={3}>
           {ADVANCED_MODULES.map((m) => {
-            const on = flags[m.key] ?? false;
+            const outsidePlan = notInPlan.has(m.key);
+            const on = !outsidePlan && (flags[m.key] ?? false);
             return (
               <li key={m.key}>
                 <Card>
@@ -71,12 +75,16 @@ export default function ModulesPage() {
                     <div>
                       <p className="font-medium">{m.label}</p>
                       <p className="text-sm text-muted-foreground">{m.description}</p>
+                      {outsidePlan ? (
+                        <p className="text-sm text-muted-foreground">{t('modules.notInPlan')}</p>
+                      ) : null}
                     </div>
                     <Button
                       size="sm"
                       variant={on ? 'default' : 'outline'}
                       onClick={() => void toggle(m.key)}
                       aria-pressed={on}
+                      disabled={outsidePlan}
                     >
                       {on ? t('modules.enabled') : t('modules.disabled')}
                     </Button>

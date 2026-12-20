@@ -10,13 +10,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { Permission } from '@school/domain';
+import { Permission, PlanFeature } from '@school/domain';
 import {
   RequireAnyPermission,
   RequirePermissions,
 } from '../../auth/decorators/require-permissions.decorator';
 import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
 import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
+import { RequirePlanFeature } from '../../subscription/require-plan-feature.decorator';
 import { BusTripService } from './bus-trip.service';
 import { StartTripDto, TripPointsDto } from './bus-trip.dto';
 
@@ -29,6 +30,7 @@ import { StartTripDto, TripPointsDto } from './bus-trip.dto';
 @Controller({ path: 'driver', version: '1' })
 @UseGuards(FeatureFlagGuard)
 @RequireFeature(FeatureFlagKey.BUS_TRACKING)
+@RequirePlanFeature(PlanFeature.BUS_TRACKING)
 @RequirePermissions(Permission.BUS_DRIVE)
 export class DriverController {
   constructor(private readonly service: BusTripService) {}
@@ -66,6 +68,7 @@ export class DriverController {
 @Controller({ path: 'parent/bus', version: '1' })
 @UseGuards(FeatureFlagGuard)
 @RequireFeature(FeatureFlagKey.BUS_TRACKING)
+@RequirePlanFeature(PlanFeature.BUS_TRACKING)
 @RequireAnyPermission(Permission.TRANSPORT_READ)
 export class ParentBusController {
   constructor(private readonly service: BusTripService) {}
@@ -84,6 +87,7 @@ export class ParentBusController {
 @Controller({ path: 'me/bus', version: '1' })
 @UseGuards(FeatureFlagGuard)
 @RequireFeature(FeatureFlagKey.BUS_TRACKING)
+@RequirePlanFeature(PlanFeature.BUS_TRACKING)
 @RequireAnyPermission(Permission.TIMETABLE_READ)
 export class StudentBusController {
   constructor(private readonly service: BusTripService) {}
@@ -101,6 +105,7 @@ export class StudentBusController {
 @Controller({ path: 'bus', version: '1' })
 @UseGuards(FeatureFlagGuard)
 @RequireFeature(FeatureFlagKey.BUS_TRACKING)
+@RequirePlanFeature(PlanFeature.BUS_TRACKING)
 export class BusLiveController {
   constructor(private readonly service: BusTripService) {}
 

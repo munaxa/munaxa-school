@@ -24,7 +24,19 @@ sensitive, so every rule below is enforced by the API, not by the screens.
 | Stored points are deleted after 30 days (when the school next starts a trip). The live position is overwritten with each upload. | `startTrip` retention |
 | Each school sees only its own trips and points (row-level security on `BusTrip` and `BusTripPoint`). | migration |
 | The whole feature is off unless the school turns on `bus_tracking`. | `FeatureFlagGuard` |
+| The whole feature, the Munaxa Driver app included, is off unless the school's plan includes `bus_tracking` (in Control, School Complete), and a school cannot turn it on while its plan leaves it out. | `FeatureFlagGuard` (central, via `MODULE_PLAN_FEATURE`), `PlanFeatureGuard` (`@RequirePlanFeature`), `FeatureFlagService.set` |
 | Trip start and end are written to the audit log. | `writeAudit` |
+| When the plan stops allowing bus tracking mid-trip, the server refuses positions (403) and the Driver app stops sharing at once and says bus tracking is not available. | mobile `DriverTripController.flush` |
+
+**Rollout of the plan check (school#67).** Control keeps every subscription on the plan version it
+bought: ticking Bus tracking on a plan in Control makes a new version, and existing subscriptions
+do not get it. So BEFORE an image with this check reaches an environment, for every existing
+School subscription that should keep buses (the Testing school included), either use "Change plan"
+in Control to move it to the new version that includes Bus tracking, or add a `bus_tracking`
+override. Otherwise its buses, Driver app and parents' Bus tab stop, even mid-trip. In local
+(DATABASE) mode the seeded Starter plan has no bus tracking (Professional and Enterprise do); a
+school with no subscription at all stays permissive. Plan changes take up to about 90 seconds to
+apply because of caches.
 
 Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) and
 `apps/api/test/bus-trips.e2e-spec.ts` (access rules against PostgreSQL with RLS).

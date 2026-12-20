@@ -721,6 +721,10 @@ const Map<String, Map<String, String>> _catalog = {
     'en': 'The trip was ended by the school office or after 3 hours. Sharing stopped.',
     'ar': 'أنهت إدارة المدرسة الرحلة أو انتهت بعد 3 ساعات. توقفت المشاركة.',
   },
+  'driver.unavailable': {
+    'en': 'Bus tracking is not available at your school. Sharing stopped.',
+    'ar': 'تتبّع الحافلات غير متاح في مدرستك. توقفت المشاركة.',
+  },
   'driver.startFailed': {
     'en': 'Could not start the trip. Check your internet and try again.',
     'ar': 'تعذّر بدء الرحلة. تحقّق من الإنترنت وحاول مرة أخرى.',

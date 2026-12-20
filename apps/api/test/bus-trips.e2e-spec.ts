@@ -12,6 +12,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { PasswordService } from '../src/auth/services/password.service';
 import { RbacService } from '../src/auth/services/rbac.service';
 import { withPlatform } from '../src/prisma/tenant.helpers';
+import { SubscriptionService } from '../src/subscription/subscription.service';
 import { RoleKey } from '@school/domain';
 
 const TENANT = 'b0b0b0b0-7777-4777-8777-b0b0b0b0b0b0';
@@ -29,6 +30,7 @@ describe('Live bus trips (e2e)', () => {
   let strangerChild: string; // parent2's child: no bus
   let tripId: string;
   let stopId: string; // the route's stop (Gate 3)
+  let subscriptions: SubscriptionService;
 
   const auth = (who: string) => ({ Authorization: `Bearer ${tokens[who]}` });
   const http = () => request(app.getHttpServer());
@@ -49,6 +51,7 @@ describe('Live bus trips (e2e)', () => {
     await app.init();
 
     prisma = moduleRef.get(PrismaService);
+    subscriptions = moduleRef.get(SubscriptionService);
     const passwords = moduleRef.get(PasswordService);
     const rbac = moduleRef.get(RbacService);
     const hash = await passwords.hash(PASSWORD);
@@ -460,5 +463,48 @@ describe('Live bus trips (e2e)', () => {
       .set(auth('admin'))
       .expect(200);
     expect(ended.body.endReason).toBe('OFFICE');
+  });
+
+  it('turns bus tracking and the driver app off when the plan leaves bus tracking out', async () => {
+    // The school's plan says no to bus tracking (a per-school plan override stands in for a plan
+    // without it). The module switch stays on: the plan alone must close every bus door.
+    await withPlatform(prisma, (tx) =>
+      tx.tenantFeatureOverride.create({
+        data: { tenantId: TENANT, key: 'bus_tracking', enabled: false },
+      }),
+    );
+    subscriptions.invalidate(TENANT);
+    try {
+      await http().get('/api/v1/driver/me').set(auth('d1')).expect(403);
+      await http().post('/api/v1/driver/trips').set(auth('d1')).send({ busId }).expect(403);
+      await http().get(`/api/v1/parent/bus?studentId=${childOnBus}`).set(auth('p1')).expect(403);
+      await http().get('/api/v1/bus/live').set(auth('admin')).expect(403);
+      await http().get('/api/v1/bus/routes').set(auth('admin')).expect(403);
+
+      // The school cannot switch it on while the plan leaves it out, but can switch it off.
+      const flags = await http().get('/api/v1/feature-flags').set(auth('admin')).expect(200);
+      const bus = (flags.body as Array<{ key: string; includedInPlan: boolean }>).find(
+        (f) => f.key === 'bus_tracking',
+      );
+      expect(bus?.includedInPlan).toBe(false);
+      await http()
+        .put('/api/v1/feature-flags/bus_tracking')
+        .set(auth('admin'))
+        .send({ enabled: true })
+        .expect(403);
+    } finally {
+      await withPlatform(prisma, (tx) =>
+        tx.tenantFeatureOverride.deleteMany({ where: { tenantId: TENANT, key: 'bus_tracking' } }),
+      );
+      subscriptions.invalidate(TENANT);
+    }
+
+    // Back on the plan: the same doors open again.
+    await http().get('/api/v1/driver/me').set(auth('d1')).expect(200);
+    const flags = await http().get('/api/v1/feature-flags').set(auth('admin')).expect(200);
+    const bus = (flags.body as Array<{ key: string; includedInPlan: boolean }>).find(
+      (f) => f.key === 'bus_tracking',
+    );
+    expect(bus?.includedInPlan).toBe(true);
   });
 });

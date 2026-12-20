@@ -535,6 +535,7 @@ class _NoticeCard extends ConsumerWidget {
       DriverNotice.startFailed => (s.t('driver.startFailed'), null, false),
       DriverNotice.endedByServer => (s.t('driver.endedByServer'), null, false),
       DriverNotice.busy => (s.t('driver.busy'), null, false),
+      DriverNotice.unavailable => (s.t('driver.unavailable'), null, false),
       DriverNotice.none => ('', null, false),
     };
     return Card(
