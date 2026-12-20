@@ -116,6 +116,13 @@ export const envSchema = z
      * LICENSING_MODE=CONTROL_PLANE and IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT). Default `disabled`.
      */
     SCHOOL_ONBOARDING: z.enum(['enabled', 'disabled']).default('disabled'),
+    /**
+     * Deleting cancelled cloud schools once Munaxa Control's 90 days run out (20 Dec 2026): `enabled`
+     * ONLY in the one deletion task (`node dist/deletion.js`), which holds the storage rights to
+     * erase every version of a school's files; never in the API (security review 20 Dec, M-2).
+     * Needs what `SCHOOL_ONBOARDING` needs. Default `disabled`.
+     */
+    SCHOOL_DELETION: z.enum(['enabled', 'disabled']).default('disabled'),
     /** A secret: `client-id=<secret>,...`. Never logged. */
     IDENTITY_SIGN_IN_CLIENT_SECRETS: z.string().optional(),
     /** JSON `[{"kid":"…","publicKey":"-----BEGIN PUBLIC KEY-----…"}]`. Identity's public keys only. */
@@ -182,18 +189,19 @@ export const envSchema = z
           'staff sign in with Munaxa unless STAFF_PASSWORD_SIGN_IN=enabled, so IDENTITY_SIGN_IN must be enabled',
       });
     }
-    if (env.SCHOOL_ONBOARDING === 'enabled') {
+    for (const name of ['SCHOOL_ONBOARDING', 'SCHOOL_DELETION'] as const) {
+      if (env[name] !== 'enabled') continue;
       if (env.LICENSING_MODE !== 'CONTROL_PLANE') {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['SCHOOL_ONBOARDING'],
+          path: [name],
           message: 'needs LICENSING_MODE=CONTROL_PLANE: the requests come from Munaxa Control',
         });
       }
       if (env.IDENTITY_SIGN_IN !== 'enabled' || !env.IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['SCHOOL_ONBOARDING'],
+          path: [name],
           message:
             "needs IDENTITY_SIGN_IN=enabled and IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: each new school gets its own Munaxa organisation through the deployment's client",
         });

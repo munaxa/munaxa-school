@@ -630,7 +630,14 @@ export class IdentitySignInService {
   async closeOrganisation(
     key: string,
     deletion: string,
-  ): Promise<'closed' | 'not-ours' | 'refused' | 'unavailable'> {
+    approval: string,
+  ): Promise<
+    | { readonly organisation: 'erased' | 'closed' | 'left' | 'gone' }
+    | 'not-ours'
+    | 'approval-refused'
+    | 'refused'
+    | 'unavailable'
+  > {
     if (!this.servesNewSchools || this.deployment === null) return 'unavailable';
     if (!ORGANISATION_KEY.test(key)) return 'refused';
     try {
@@ -643,15 +650,26 @@ export class IdentitySignInService {
             `${encodeURIComponent(this.deployment.clientId)}:${encodeURIComponent(this.deployment.secret)}`,
           ).toString('base64')}`,
         },
-        body: JSON.stringify({ organisation: key, deletion }),
+        // Control's signed deletion: Identity closes nothing on the client secret alone (M-1).
+        body: JSON.stringify({ organisation: key, deletion, approval }),
         redirect: 'error',
         signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
       });
-      if (response.ok) return 'closed';
-      const body = (await response.json().catch(() => ({}))) as { error?: unknown };
+      const body = (await response.json().catch(() => ({}))) as {
+        error?: unknown;
+        result?: unknown;
+      };
+      if (response.ok) {
+        const result = body.result;
+        return {
+          organisation:
+            result === 'erased' || result === 'closed' || result === 'left' ? result : 'gone',
+        };
+      }
       const error = typeof body.error === 'string' ? body.error.slice(0, 64) : 'unknown';
       this.logger.warn(`Identity organisation close refused: ${response.status} ${error}`);
       if (error === 'organisation_not_served') return 'not-ours';
+      if (error === 'approval_refused') return 'approval-refused';
       if (response.status === 400 || response.status === 403) return 'refused';
       return 'unavailable';
     } catch (error) {
