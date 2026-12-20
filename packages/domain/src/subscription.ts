@@ -107,8 +107,9 @@ export const PlanFeature = {
   ENTERPRISE_AI: 'enterprise_ai',
   BRANDING: 'branding',
   /**
-   * Live bus tracking: buses, routes and stops, the Munaxa Driver app, the office's live map and
-   * the parents' and students' Bus tab. It is also an optional module the school switches on
+   * Live bus tracking: the office's bus, route and stop pages under `/bus`, the Munaxa Driver app,
+   * the office's live map and the parents' and students' Bus tab. Fares, admissions transport
+   * choices, Areas and NFC transport events (`/transport/events`) are not part of it. It is also an optional module the school switches on
    * itself; the plan decides whether the school may switch it on at all.
    */
   BUS_TRACKING: 'bus_tracking',

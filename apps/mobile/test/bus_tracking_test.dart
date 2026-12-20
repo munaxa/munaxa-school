@@ -115,6 +115,20 @@ void main() {
       expect(location.stopped, isTrue);
     });
 
+    test('stops sharing when bus tracking is no longer allowed', () async {
+      final trip = container.read(driverTripProvider.notifier);
+      await trip.start('bus-7');
+      pointsStatus = 403;
+      location.emit(_p(0));
+      await _settle();
+      await trip.flush();
+      await _settle();
+      final state = container.read(driverTripProvider);
+      expect(state.onTrip, isFalse);
+      expect(state.notice, DriverNotice.unavailable);
+      expect(location.stopped, isTrue);
+    });
+
     test('signing out ends the trip on the server and stops sharing', () async {
       final c = ProviderContainer(
         overrides: [

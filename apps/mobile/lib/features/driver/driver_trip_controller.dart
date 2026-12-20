@@ -17,6 +17,9 @@ enum DriverNotice {
   startFailed,
   endedByServer,
   busy,
+
+  /// Bus tracking is not (or no longer) allowed at this school: sharing stopped.
+  unavailable,
 }
 
 /// The trip as the driver's phone sees it.
@@ -121,7 +124,11 @@ class DriverTripController extends Notifier<DriverTripState> {
       trip = await _api.startTrip(busId, tripRound: tripRound);
     } on DioException catch (e) {
       state = DriverTripState(
-        notice: e.response?.statusCode == 409 ? DriverNotice.busy : DriverNotice.startFailed,
+        notice: switch (e.response?.statusCode) {
+          409 => DriverNotice.busy,
+          403 => DriverNotice.unavailable,
+          _ => DriverNotice.startFailed,
+        },
       );
       return;
     } catch (_) {
@@ -169,6 +176,10 @@ class DriverTripController extends Notifier<DriverTripState> {
     } on TripEndedException {
       await _stopSharing();
       state = const DriverTripState(notice: DriverNotice.endedByServer);
+    } on BusTrackingUnavailable {
+      // Refused, not offline: keeping GPS on would share nothing and drain the battery.
+      await _stopSharing();
+      state = const DriverTripState(notice: DriverNotice.unavailable);
     } on DioException catch (e) {
       // The server refused this batch as malformed (it never will be accepted): drop it so the
       // rest can go. Anything else (no signal, server busy) keeps the positions for the next tick.

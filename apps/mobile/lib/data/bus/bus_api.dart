@@ -314,6 +314,8 @@ class BusApi {
     } on DioException catch (e) {
       final code = e.response?.statusCode;
       if (code == 409 || code == 404) throw const TripEndedException();
+      // Bus tracking is no longer allowed (the school's plan, its switch, or this driver's role).
+      if (code == 403) throw const BusTrackingUnavailable();
       rethrow;
     }
   }
