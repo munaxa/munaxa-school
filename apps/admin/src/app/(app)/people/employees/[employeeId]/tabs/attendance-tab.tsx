@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Field,
   Input,
   Select,
@@ -27,6 +26,7 @@ import {
   type StaffAttendance,
   type StaffAttendanceStatus,
 } from '@/lib/people';
+import { DateValue } from '@/components/calendar/calendar';
 
 const STATUS_TONE: Record<
   StaffAttendanceStatus,
@@ -107,7 +107,7 @@ export function AttendanceTab({
           <CardContent>
             <div className="flex flex-wrap items-end gap-2">
               <Field label={t('hr.date')}>
-                <DatePicker
+                <DateValue
                   value={form.date}
                   onChange={(value) => setForm({ ...form, date: value })}
                 />

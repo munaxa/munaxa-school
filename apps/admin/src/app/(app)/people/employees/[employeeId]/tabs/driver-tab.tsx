@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Field,
   Input,
   Select,
@@ -22,6 +21,7 @@ import {
   type DriverProfile,
   type UpsertDriverProfileInput,
 } from '@/lib/people';
+import { DateValue } from '@/components/calendar/calendar';
 
 export function DriverTab({ employeeId, canManage }: { employeeId: string; canManage: boolean }) {
   const { t } = useI18n();
@@ -161,14 +161,14 @@ function ProfileCard({
             />
           </Field>
           <Field label={t('hr.licenseExpiry')}>
-            <DatePicker
+            <DateValue
               value={form.licenseExpiry}
               onChange={(value) => set({ licenseExpiry: value })}
               disabled={!canManage}
             />
           </Field>
           <Field label={t('hr.medicalCertExpiry')}>
-            <DatePicker
+            <DateValue
               value={form.medicalCertExpiry}
               onChange={(value) => set({ medicalCertExpiry: value })}
               disabled={!canManage}
@@ -265,7 +265,7 @@ function InfractionsCard({
         {canManage ? (
           <div className="grid gap-2 sm:grid-cols-2">
             <Field label={t('hr.date')}>
-              <DatePicker
+              <DateValue
                 value={form.date}
                 onChange={(value) => setForm({ ...form, date: value })}
               />

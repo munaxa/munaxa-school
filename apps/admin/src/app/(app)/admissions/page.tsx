@@ -12,7 +12,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   EntityPicker,
   Field,
   Input,
@@ -41,6 +40,7 @@ import { familiesApi } from '@/lib/families';
 import { schoolsApi, campusesApi, gradesApi, academicYearsApi, sectionsApi } from '@/lib/structure';
 import type { AcademicYear, Campus, Grade, Section } from '@/lib/structure';
 import { areasApi, type Area } from '@/lib/areas';
+import { DateValue } from '@/components/calendar/calendar';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
 const DIRECTIONS: TransportDirection[] = ['NONE', 'ONE_WAY', 'TWO_WAY'];
@@ -463,7 +463,7 @@ export default function AdmissionPage() {
                   </Field>
                 )}
                 <Field label="First due date">
-                  <DatePicker value={firstDueDate} onChange={(value) => setFirstDueDate(value)} />
+                  <DateValue value={firstDueDate} onChange={(value) => setFirstDueDate(value)} />
                 </Field>
               </div>
 
@@ -796,10 +796,9 @@ function StudentCard({
               />
             </Field>
             <Field label="Date of birth">
-              <Input
-                type="date"
+              <DateValue
                 value={s.dateOfBirth}
-                onChange={(e) => onChange({ dateOfBirth: e.target.value })}
+                onChange={(dateOfBirth) => onChange({ dateOfBirth })}
               />
             </Field>
             <Field label="Gender">

@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   CardContent,
-  DatePicker,
   EntityPicker,
   Field,
   PageHeader,
@@ -24,6 +23,7 @@ import { useI18n } from '@/components/i18n-provider';
 import { loadSectionOptions } from '@/lib/pickers';
 import { attendanceApi } from '@/lib/attendance';
 import { studentsApi, fullNameEn, fullNameAr, type Student } from '@/lib/people';
+import { DateValue } from '@/components/calendar/calendar';
 
 type Status = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED';
 const STATUSES: Status[] = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'];
@@ -113,7 +113,7 @@ export default function AttendancePage() {
             />
           </Field>
           <Field label={t('attendance.date')}>
-            <DatePicker value={date} onChange={(value) => setDate(value)} />
+            <DateValue value={date} onChange={(value) => setDate(value)} />
           </Field>
           <Field label={t('attendance.period')}>
             <Select

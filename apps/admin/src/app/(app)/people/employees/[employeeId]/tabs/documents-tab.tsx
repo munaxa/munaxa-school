@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Field,
   Input,
   Select,
@@ -22,6 +21,7 @@ import {
   type EmployeeDocument,
   type EmployeeDocumentType,
 } from '@/lib/people';
+import { DateValue } from '@/components/calendar/calendar';
 
 export function DocumentsTab({
   employeeId,
@@ -135,7 +135,7 @@ export function DocumentsTab({
               />
             </Field>
             <Field label={t('hr.expiryDate')}>
-              <DatePicker value={expiryDate} onChange={(value) => setExpiryDate(value)} />
+              <DateValue value={expiryDate} onChange={(value) => setExpiryDate(value)} />
             </Field>
             <Field label={t('hr.file')}>
               <input

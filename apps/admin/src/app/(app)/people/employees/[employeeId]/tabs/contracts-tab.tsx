@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Field,
   Input,
   Select,
@@ -25,6 +24,7 @@ import {
   type ContractInput,
   type ContractStatus,
 } from '@/lib/people';
+import { DateValue } from '@/components/calendar/calendar';
 
 const STATUS_TONE: Record<ContractStatus, 'default' | 'success' | 'warning' | 'muted' | 'danger'> =
   {
@@ -284,10 +284,10 @@ function ContractEditor({
             <Input value={form.title} onChange={(e) => set({ title: e.target.value })} />
           </Field>
           <Field label={t('hr.startDate')}>
-            <DatePicker value={form.startDate} onChange={(value) => set({ startDate: value })} />
+            <DateValue value={form.startDate} onChange={(value) => set({ startDate: value })} />
           </Field>
           <Field label={t('hr.endDate')}>
-            <DatePicker value={form.endDate} onChange={(value) => set({ endDate: value })} />
+            <DateValue value={form.endDate} onChange={(value) => set({ endDate: value })} />
           </Field>
           {canSeeSalary ? (
             <>

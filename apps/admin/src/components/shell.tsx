@@ -103,7 +103,12 @@ function ShellGuard({ children }: { children: React.ReactNode }) {
         }
         setPrincipal(p);
       })
-      .catch(() => router.replace('/login'))
+      // Straight to sign-in, and back to this page afterwards (owner test, 20 Dec 2026).
+      .catch(() =>
+        router.replace(
+          `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+        ),
+      )
       .finally(() => setLoading(false));
   }, [router]);
 

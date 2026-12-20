@@ -44,6 +44,16 @@ const IDENTITY_OUTCOMES: Record<string, string> = {
   'unverified-email': 'auth.identityUnverifiedEmail',
 };
 
+/**
+ * Where to go after signing in: the page the person was on when their session ran out (owner test,
+ * 20 Dec 2026: opening the site the next day goes to sign-in, then back to the same page). Only a
+ * path on this site is followed; anything else goes Home.
+ */
+function returnPath(): string {
+  const next = new URLSearchParams(window.location.search).get('next') ?? '';
+  return next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/';
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { t } = useI18n();
@@ -186,7 +196,7 @@ export default function LoginPage() {
       } catch {
         /* ignore storage access errors */
       }
-      router.push(result.mustChangePassword ? '/change-password' : '/');
+      router.push(result.mustChangePassword ? '/change-password' : returnPath());
     } catch (err) {
       // A rejected sign-in counts as a failed attempt for the lockout counter.
       setGuard(recordFailure());

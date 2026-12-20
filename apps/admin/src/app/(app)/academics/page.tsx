@@ -18,7 +18,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   EmptyState,
   EntityPicker,
   Field,
@@ -37,6 +36,7 @@ import {
 import { useI18n } from '@/components/i18n-provider';
 import { useConfirm } from '@/components/confirm';
 import { loadSectionOptions, loadStudentOptions } from '@/lib/pickers';
+import { DateValue } from '@/components/calendar/calendar';
 
 export default function AcademicsPage() {
   const { t } = useI18n();
@@ -114,7 +114,7 @@ function HomeworkSection() {
             />
           </Field>
           <Field label={t('academics.due')}>
-            <DatePicker
+            <DateValue
               value={form.dueDate}
               onChange={(value) => setForm({ ...form, dueDate: value })}
               required
@@ -357,7 +357,7 @@ function BehaviorSection() {
             />
           </Field>
           <Field label={t('academics.date')}>
-            <DatePicker
+            <DateValue
               value={form.date}
               onChange={(value) => setForm({ ...form, date: value })}
               required

@@ -12,7 +12,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DatePicker,
   Field,
   Input,
   PageHeader,
@@ -26,6 +25,7 @@ import {
   type PerformanceCycle,
   type PerformanceCycleStatus,
 } from '@/lib/people';
+import { DateValue } from '@/components/calendar/calendar';
 
 const TONE: Record<PerformanceCycleStatus, 'default' | 'success' | 'muted'> = {
   DRAFT: 'muted',
@@ -141,13 +141,13 @@ export default function PerformanceCyclesPage() {
                 {!editingId ? (
                   <>
                     <Field label={t('hr.startDate')}>
-                      <DatePicker
+                      <DateValue
                         value={form.startDate}
                         onChange={(value) => setForm({ ...form, startDate: value })}
                       />
                     </Field>
                     <Field label={t('hr.endDate')}>
-                      <DatePicker
+                      <DateValue
                         value={form.endDate}
                         onChange={(value) => setForm({ ...form, endDate: value })}
                       />

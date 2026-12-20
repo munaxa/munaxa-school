@@ -13,7 +13,6 @@ import {
   Button,
   Card,
   CardContent,
-  DatePicker,
   EntityPicker,
   Field,
   PageHeader,
@@ -27,6 +26,7 @@ import {
 import { Shell } from '@/components/shell';
 import { loadSectionOptions } from '@/lib/pickers';
 import { useI18n } from '@/components/i18n-provider';
+import { DateRangeValue } from '@/components/calendar/calendar';
 
 /**
  * Open the report in a print-friendly window and hand off to the OS print dialog, which
@@ -157,14 +157,15 @@ export default function ReportsPage() {
                 placeholder="All classrooms"
               />
             </Field>
-            <Field label="From">
-              <DatePicker
-                value={filters.from ?? ''}
-                onChange={(value) => setField('from', value)}
+            <Field label={t('common.period')}>
+              <DateRangeValue
+                from={filters.from ?? ''}
+                to={filters.to ?? ''}
+                onChange={(from, to) => {
+                  setField('from', from);
+                  setField('to', to);
+                }}
               />
-            </Field>
-            <Field label="To">
-              <DatePicker value={filters.to ?? ''} onChange={(value) => setField('to', value)} />
             </Field>
             <Button disabled={busy} onClick={() => void run()}>
               {busy ? t('common.loading') : t('reports.run')}

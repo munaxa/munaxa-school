@@ -64,7 +64,8 @@
     "done": "Done",
     "back": "Back",
     "approve": "Approve",
-    "reject": "Reject"
+    "reject": "Reject",
+    "period": "Period"
   },
   "grid": {
     "search": "Search",
