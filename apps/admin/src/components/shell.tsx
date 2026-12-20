@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { IDLE_TIMEOUT_MS, logout, type Principal } from '@/lib/auth';
 import { clearPrincipalCache, loadPrincipal } from '@/lib/session';
@@ -106,7 +107,7 @@ function ShellGuard({ children }: { children: React.ReactNode }) {
       // Straight to sign-in, and back to this page afterwards (owner test, 20 Dec 2026).
       .catch(() =>
         router.replace(
-          `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+          `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}` as Route,
         ),
       )
       .finally(() => setLoading(false));

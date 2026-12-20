@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { login } from '@/lib/auth';
 import { useI18n } from '@/components/i18n-provider';
@@ -49,9 +50,11 @@ const IDENTITY_OUTCOMES: Record<string, string> = {
  * 20 Dec 2026: opening the site the next day goes to sign-in, then back to the same page). Only a
  * path on this site is followed; anything else goes Home.
  */
-function returnPath(): string {
+function returnPath(): Route {
   const next = new URLSearchParams(window.location.search).get('next') ?? '';
-  return next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/';
+  return (
+    next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/'
+  ) as Route;
 }
 
 export default function LoginPage() {
