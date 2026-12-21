@@ -484,17 +484,16 @@
   > [role='tablist']
   > :is([role='tab'][aria-selected='true'], .school-tab-more[data-active='true']) {
   z-index: 1;
-  margin-bottom: -1px;
-  padding-bottom: calc(0.875rem + 1px);
-  border-color: color-mix(in oklch, var(--primary-500) 14%, transparent);
-  background: color-mix(in oklch, var(--primary-500) 5%, var(--card));
-  color: var(--primary-800);
+  border-color: var(--primary-800);
+  background: var(--primary-800);
+  color: #fff;
 }
 .dark
   .school-tabs
   > [role='tablist']
   > :is([role='tab'][aria-selected='true'], .school-tab-more[data-active='true']) {
-  color: var(--foreground);
+  border-color: var(--primary-600);
+  background: var(--primary-600);
 }
 .school-tab-more {
   display: inline-flex;
@@ -508,11 +507,22 @@
   margin-top: 0;
   padding: 1.25rem;
   border: 1px solid color-mix(in oklch, var(--primary-500) 14%, transparent);
+  border-top: 4px solid var(--primary-800);
   border-start-start-radius: 0;
   border-start-end-radius: 1.25rem;
   border-end-start-radius: 1.25rem;
   border-end-end-radius: 1.25rem;
   background: color-mix(in oklch, var(--primary-500) 5%, var(--card));
+}
+/* The picked tab sits on the teal top edge of its page (owner, 21 Dec 2026). */
+.school-tabs:has(+ .school-tabpanel) {
+  margin-bottom: 0;
+}
+.school-tabs + .school-tabpanel {
+  margin-top: 0;
+}
+.dark .school-tabpanel {
+  border-top-color: var(--primary-600);
 }
 .school-tabpanel > :not(.grid) > * + * {
   margin-top: 1.25rem;
