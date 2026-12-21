@@ -1,7 +1,7 @@
 'use client';
 
 import type { Route } from 'next';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import Link from 'next/link';
 import { cn } from '@munaxa/ui';
 
@@ -70,7 +70,7 @@ export function StatLead({
   action?: { label: string; href: Route };
 }) {
   return (
-    <div className="school-lead flex h-full min-h-48 flex-col justify-between gap-4 p-6">
+    <div className="school-lead flex h-full min-h-48 flex-col justify-center gap-5 p-6">
       <div className="flex flex-col gap-2">
         <span className="font-display text-5xl leading-none font-semibold tabular-nums">
           <bdi>{value}</bdi>
@@ -93,12 +93,23 @@ export function StatLead({
   );
 }
 
-/** The big card beside the other cards, two to a row. */
+/**
+ * The big card beside the other cards, two to a row. With more than four cards they go three to
+ * a row on wide screens, so the big card stays short and its text and button sit together.
+ */
 export function StatBoard({ lead, children }: { lead: ReactNode; children: ReactNode }) {
+  const many = Children.count(children) > 4;
   return (
-    <section className="grid gap-4 lg:grid-cols-[1.25fr_2fr]">
+    <section
+      className={cn(
+        'grid gap-4',
+        many ? 'lg:grid-cols-[1fr_2fr] xl:grid-cols-[1fr_3fr]' : 'lg:grid-cols-[1.25fr_2fr]',
+      )}
+    >
       {lead}
-      <div className="grid content-start gap-4 sm:grid-cols-2">{children}</div>
+      <div className={cn('grid content-start gap-4 sm:grid-cols-2', many && 'xl:grid-cols-3')}>
+        {children}
+      </div>
     </section>
   );
 }
