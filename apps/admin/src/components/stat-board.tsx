@@ -122,7 +122,7 @@ export function StatBoard({ lead, children }: { lead: ReactNode; children: React
       )}
     >
       {lead}
-      <div className={cn('grid content-start gap-4 sm:grid-cols-2', many && 'xl:grid-cols-3')}>
+      <div className={cn('grid gap-4 sm:grid-cols-2', many && 'xl:grid-cols-3')}>
         {children}
       </div>
     </section>
