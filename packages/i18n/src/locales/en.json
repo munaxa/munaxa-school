@@ -1663,7 +1663,10 @@
     "noTransport": "No transport assignment.",
     "lastPayment": "Last payment",
     "cashier": "Cashier",
-    "jofotara": "JoFotara"
+    "jofotara": "JoFotara",
+    "ofFees": "Of {total} JOD fees",
+    "since": "Since",
+    "moreTabs": "More"
   },
   "notFound": {
     "code": "404",
@@ -2388,6 +2391,7 @@
     "job": "Job",
     "family": "Family",
     "showing": "Showing {from}–{to} of {total}",
-    "pages": "Pages"
+    "pages": "Pages",
+    "actions": "Actions"
   }
 }

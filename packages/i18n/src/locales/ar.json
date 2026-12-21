@@ -1663,7 +1663,10 @@
     "noTransport": "لا يوجد تخصيص نقل.",
     "lastPayment": "آخر دفعة",
     "cashier": "أمين الصندوق",
-    "jofotara": "جوفوترة"
+    "jofotara": "جوفوترة",
+    "ofFees": "من رسوم {total} دينار",
+    "since": "منذ",
+    "moreTabs": "المزيد"
   },
   "notFound": {
     "code": "404",
@@ -2388,6 +2391,7 @@
     "job": "الوظيفة",
     "family": "العائلة",
     "showing": "عرض {from}–{to} من {total}",
-    "pages": "الصفحات"
+    "pages": "الصفحات",
+    "actions": "الإجراءات"
   }
 }
