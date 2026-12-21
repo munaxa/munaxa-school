@@ -137,19 +137,19 @@ export default function ClassPage() {
               />
             </StatBoard>
 
-            <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="space-y-4">
+            <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="school-tabs">
               <TabsList>
                 <TabsTrigger value="overview">{t('classroom.tabs.overview')}</TabsTrigger>
                 <TabsTrigger value="students">{t('classroom.tabs.students')}</TabsTrigger>
                 <TabsTrigger value="grades">{t('classroom.tabs.grades')}</TabsTrigger>
               </TabsList>
-              <TabsContent value="overview">
+              <TabsContent value="overview" className="school-tabpanel">
                 <OverviewTab overview={overview} />
               </TabsContent>
-              <TabsContent value="students">
+              <TabsContent value="students" className="school-tabpanel">
                 {tab === 'students' ? <StudentsTab sectionId={sectionId} /> : null}
               </TabsContent>
-              <TabsContent value="grades">
+              <TabsContent value="grades" className="school-tabpanel">
                 {tab === 'grades' ? <GradesTab sectionId={sectionId} /> : null}
               </TabsContent>
             </Tabs>

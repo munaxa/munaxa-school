@@ -91,8 +91,8 @@ function Transport() {
         />
       ) : null}
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex-wrap">
+      <Tabs value={tab} onValueChange={setTab} className="school-tabs">
+        <TabsList>
           <TabsTrigger value="dashboard">{t('transport.tabs.dashboard')}</TabsTrigger>
           <TabsTrigger value="live">{t('transport.tabs.live')}</TabsTrigger>
           <TabsTrigger value="areas">{t('transport.tabs.areas')}</TabsTrigger>
@@ -101,14 +101,14 @@ function Transport() {
           <TabsTrigger value="setup">{t('transport.tabs.setup')}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="dashboard" className="pt-4">
+        <TabsContent value="dashboard" className="school-tabpanel">
           {data.loading ? (
             <CardSkeleton />
           ) : (
             <RouteDashboard data={data} onManage={setActiveRoute} />
           )}
         </TabsContent>
-        <TabsContent value="live" className="pt-4">
+        <TabsContent value="live" className="school-tabpanel">
           {/* Mounted only while open: it asks for positions every 10 seconds. */}
           {tab === 'live' ? (
             data.loading ? (
@@ -118,20 +118,20 @@ function Transport() {
             )
           ) : null}
         </TabsContent>
-        <TabsContent value="areas" className="pt-4">
+        <TabsContent value="areas" className="school-tabpanel">
           {data.loading ? <CardSkeleton /> : <AreaPlanning data={data} onManage={setActiveRoute} />}
         </TabsContent>
-        <TabsContent value="unassigned" className="pt-4">
+        <TabsContent value="unassigned" className="school-tabpanel">
           {data.loading ? (
             <CardSkeleton cards={1} />
           ) : (
             <UnassignedStudents data={data} canAssign={canAssign} />
           )}
         </TabsContent>
-        <TabsContent value="import" className="pt-4">
+        <TabsContent value="import" className="school-tabpanel">
           <BulkImport data={data} canAssign={canAssign} />
         </TabsContent>
-        <TabsContent value="setup" className="pt-4">
+        <TabsContent value="setup" className="school-tabpanel">
           <Setup data={data} canManage={canManage} />
         </TabsContent>
       </Tabs>

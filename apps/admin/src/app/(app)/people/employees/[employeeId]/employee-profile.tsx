@@ -12,6 +12,10 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Field,
   Input,
   Select,
@@ -22,6 +26,7 @@ import {
   TabsTrigger,
   useToast,
 } from '@munaxa/ui';
+import { ChevronDown } from '@munaxa/platform/icons';
 import { RecordHeader } from '@/components/domain';
 import { AppAccessButton } from '@/components/app-access';
 import { employmentStatusLabel } from '@/components/status-badge';
@@ -146,8 +151,30 @@ export function EmployeeProfile() {
   const initials = `${e.firstNameEn[0] ?? ''}${e.lastNameEn[0] ?? ''}`.toUpperCase();
   const tone = STATUS_TONE[e.status as keyof typeof STATUS_TONE] ?? 'default';
 
+  const tabItems = [
+    { key: 'overview', label: t('hr.tabOverview'), show: true },
+    { key: 'personal', label: t('hr.tabPersonal'), show: true },
+    { key: 'employment', label: t('hr.tabEmployment'), show: true },
+    { key: 'org', label: t('hr.tabOrg'), show: true },
+    { key: 'contracts', label: t('hr.contracts'), show: canContractRead },
+    { key: 'documents', label: t('hr.documents'), show: canDocumentRead },
+    { key: 'family', label: t('hr.tabFamily'), show: true },
+    { key: 'qualifications', label: t('hr.tabQualifications'), show: true },
+    { key: 'bank', label: t('hr.tabBank'), show: canSensitive },
+    { key: 'driver', label: t('hr.tabDriver'), show: canDriverRead },
+    { key: 'leave', label: t('hr.tabLeave'), show: canLeaveRead },
+    { key: 'attendance', label: t('hr.tabAttendance'), show: canAttendanceRead },
+    { key: 'performance', label: t('hr.tabPerformance'), show: canPerformanceRead },
+    { key: 'training', label: t('hr.tabTraining'), show: canTrainingRead },
+    { key: 'assets', label: t('hr.tabAssets'), show: canAssetRead },
+    { key: 'history', label: t('hr.tabHistory'), show: true },
+  ].filter((item) => item.show);
+  const mainTabs = tabItems.slice(0, 6);
+  const moreTabs = tabItems.slice(6);
+  const activeMore = moreTabs.find((item) => item.key === tab);
+
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="mx-auto w-full max-w-7xl space-y-5">
       <Link
         href="/people/employees"
         className="text-sm text-muted-foreground hover:text-primary-strong"
@@ -196,37 +223,35 @@ export function EmployeeProfile() {
 
       {canLifecycle ? <StatusChanger employee={e} onChanged={setEmployee} /> : null}
 
-      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+      <Tabs value={tab} onValueChange={setTab} className="school-tabs">
         <TabsList>
-          <TabsTrigger value="overview">{t('hr.tabOverview')}</TabsTrigger>
-          <TabsTrigger value="personal">{t('hr.tabPersonal')}</TabsTrigger>
-          <TabsTrigger value="employment">{t('hr.tabEmployment')}</TabsTrigger>
-          <TabsTrigger value="org">{t('hr.tabOrg')}</TabsTrigger>
-          {canContractRead ? (
-            <TabsTrigger value="contracts">{t('hr.contracts')}</TabsTrigger>
+          {mainTabs.map((item) => (
+            <TabsTrigger key={item.key} value={item.key}>
+              {item.label}
+            </TabsTrigger>
+          ))}
+          {/* Six folder tabs in view, the rest under More (owner, 21 Dec 2026). */}
+          {moreTabs.length > 0 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="school-tab-more"
+                data-active={activeMore ? 'true' : undefined}
+              >
+                {activeMore ? activeMore.label : t('studentProfile.moreTabs')}
+                <ChevronDown aria-hidden className="h-4 w-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {moreTabs.map((item) => (
+                  <DropdownMenuItem key={item.key} onSelect={() => setTab(item.key)}>
+                    {item.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
-          {canDocumentRead ? (
-            <TabsTrigger value="documents">{t('hr.documents')}</TabsTrigger>
-          ) : null}
-          <TabsTrigger value="family">{t('hr.tabFamily')}</TabsTrigger>
-          <TabsTrigger value="qualifications">{t('hr.tabQualifications')}</TabsTrigger>
-          {canSensitive ? <TabsTrigger value="bank">{t('hr.tabBank')}</TabsTrigger> : null}
-          {canDriverRead ? <TabsTrigger value="driver">{t('hr.tabDriver')}</TabsTrigger> : null}
-          {canLeaveRead ? <TabsTrigger value="leave">{t('hr.tabLeave')}</TabsTrigger> : null}
-          {canAttendanceRead ? (
-            <TabsTrigger value="attendance">{t('hr.tabAttendance')}</TabsTrigger>
-          ) : null}
-          {canPerformanceRead ? (
-            <TabsTrigger value="performance">{t('hr.tabPerformance')}</TabsTrigger>
-          ) : null}
-          {canTrainingRead ? (
-            <TabsTrigger value="training">{t('hr.tabTraining')}</TabsTrigger>
-          ) : null}
-          {canAssetRead ? <TabsTrigger value="assets">{t('hr.tabAssets')}</TabsTrigger> : null}
-          <TabsTrigger value="history">{t('hr.tabHistory')}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview">
+        <TabsContent value="overview" className="school-tabpanel">
           <DetailCard title={t('hr.tabOverview')}>
             <Detail label={t('people.employeeNumber')} value={e.employeeNumber} />
             <Detail label={t('people.jobTitle')} value={e.jobTitle} />
@@ -259,7 +284,7 @@ export function EmployeeProfile() {
           </DetailCard>
         </TabsContent>
 
-        <TabsContent value="personal">
+        <TabsContent value="personal" className="school-tabpanel">
           <DetailCard title={t('hr.tabPersonal')}>
             {!canSensitive ? (
               <p className="col-span-full text-sm text-muted-foreground">
@@ -286,7 +311,7 @@ export function EmployeeProfile() {
           </DetailCard>
         </TabsContent>
 
-        <TabsContent value="employment">
+        <TabsContent value="employment" className="school-tabpanel">
           <DetailCard title={t('hr.tabEmployment')}>
             <Detail
               label={t('hr.employmentType')}
@@ -303,7 +328,7 @@ export function EmployeeProfile() {
           </DetailCard>
         </TabsContent>
 
-        <TabsContent value="org">
+        <TabsContent value="org" className="school-tabpanel">
           <DetailCard title={t('hr.orgPlacement')}>
             <Detail label={t('people.department')} value={e.department?.name} />
             <Detail label={t('hr.position')} value={e.position?.title} />
@@ -316,7 +341,7 @@ export function EmployeeProfile() {
         </TabsContent>
 
         {canContractRead ? (
-          <TabsContent value="contracts">
+          <TabsContent value="contracts" className="school-tabpanel">
             <ContractsTab
               employeeId={e.id}
               canManage={canContractManage}
@@ -326,19 +351,19 @@ export function EmployeeProfile() {
         ) : null}
 
         {canDocumentRead ? (
-          <TabsContent value="documents">
+          <TabsContent value="documents" className="school-tabpanel">
             <DocumentsTab employeeId={e.id} canManage={canDocumentManage} />
           </TabsContent>
         ) : null}
 
-        <TabsContent value="family">
+        <TabsContent value="family" className="school-tabpanel">
           <div className="space-y-4">
             <EmergencyContactsCard employeeId={e.id} canManage={canManage} />
             <DependentsCard employeeId={e.id} canManage={canManage} />
           </div>
         </TabsContent>
 
-        <TabsContent value="qualifications">
+        <TabsContent value="qualifications" className="school-tabpanel">
           <div className="space-y-4">
             <EducationCard employeeId={e.id} canManage={canManage} />
             <CertificatesCard employeeId={e.id} canManage={canManage} />
@@ -346,48 +371,48 @@ export function EmployeeProfile() {
         </TabsContent>
 
         {canSensitive ? (
-          <TabsContent value="bank">
+          <TabsContent value="bank" className="school-tabpanel">
             <BankAccountsCard employeeId={e.id} canManage={canManage} />
           </TabsContent>
         ) : null}
 
         {canDriverRead ? (
-          <TabsContent value="driver">
+          <TabsContent value="driver" className="school-tabpanel">
             <DriverTab employeeId={e.id} canManage={canDriverManage} />
           </TabsContent>
         ) : null}
 
         {canLeaveRead ? (
-          <TabsContent value="leave">
+          <TabsContent value="leave" className="school-tabpanel">
             <LeaveTab employeeId={e.id} canRequest={canLeaveRequest} canApprove={canLeaveApprove} />
           </TabsContent>
         ) : null}
 
         {canAttendanceRead ? (
-          <TabsContent value="attendance">
+          <TabsContent value="attendance" className="school-tabpanel">
             <AttendanceTab employeeId={e.id} canManage={canAttendanceManage} />
           </TabsContent>
         ) : null}
 
         {canPerformanceRead ? (
-          <TabsContent value="performance">
+          <TabsContent value="performance" className="school-tabpanel">
             <PerformanceTab employeeId={e.id} canManage={canPerformanceManage} />
           </TabsContent>
         ) : null}
 
         {canTrainingRead ? (
-          <TabsContent value="training">
+          <TabsContent value="training" className="school-tabpanel">
             <TrainingTab employeeId={e.id} canManage={canTrainingManage} />
           </TabsContent>
         ) : null}
 
         {canAssetRead ? (
-          <TabsContent value="assets">
+          <TabsContent value="assets" className="school-tabpanel">
             <AssetsTab employeeId={e.id} canManage={canAssetManage} />
           </TabsContent>
         ) : null}
 
-        <TabsContent value="history">
+        <TabsContent value="history" className="school-tabpanel">
           <StatusHistory employee={e} />
         </TabsContent>
       </Tabs>
@@ -536,7 +561,7 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
 function Detail({ label, value }: { label: string; value?: ReactNode }) {
   return (
     <div>
-      <dt className="text-xs uppercase tracking-wide text-muted-foreground">{label}</dt>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="mt-0.5 text-sm">
         {value ? value : <span className="text-muted-foreground">—</span>}
       </dd>

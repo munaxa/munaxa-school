@@ -143,7 +143,7 @@ export default function FeeConfigPage() {
           </Field>
         </div>
 
-        <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+        <Tabs value={tab} onValueChange={setTab} className="school-tabs">
           <TabsList>
             <TabsTrigger value="grade">Grade fees</TabsTrigger>
             <TabsTrigger value="transport">Transport fares</TabsTrigger>
@@ -151,16 +151,16 @@ export default function FeeConfigPage() {
             <TabsTrigger value="policy">Policy</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="grade">
+          <TabsContent value="grade" className="school-tabpanel">
             <GradeFees yearId={yearId} grades={grades} gradeName={gradeName} />
           </TabsContent>
-          <TabsContent value="transport">
+          <TabsContent value="transport" className="school-tabpanel">
             <TransportFares yearId={yearId} />
           </TabsContent>
-          <TabsContent value="discounts">
+          <TabsContent value="discounts" className="school-tabpanel">
             <DiscountRules />
           </TabsContent>
-          <TabsContent value="policy">
+          <TabsContent value="policy" className="school-tabpanel">
             <PolicyForm />
           </TabsContent>
         </Tabs>
