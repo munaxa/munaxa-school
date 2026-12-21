@@ -65,6 +65,14 @@ export const academicsApi = {
     authFetch('/homework', { method: 'POST', body: JSON.stringify(data) }).then((r) =>
       json<Homework>(r),
     ),
+  updateHomework: (
+    id: string,
+    data: Partial<{ subject: string; title: string; dueDate: string }>,
+  ) =>
+    authFetch(`/homework/${id}`, { method: 'PATCH', body: JSON.stringify(data) }).then((r) =>
+      json<Homework>(r),
+    ),
+  removeHomework: (id: string) => del(`/homework/${id}`),
   importGrades: (csv: string) =>
     authFetch('/grade-records/import', { method: 'POST', body: JSON.stringify({ csv }) }).then(
       (r) => json<{ imported: number; failed: Array<{ row: number; error: string }> }>(r),
