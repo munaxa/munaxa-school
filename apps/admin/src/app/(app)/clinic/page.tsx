@@ -10,7 +10,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DataGrid,
   EmptyState,
   EntityPicker,
   Field,
@@ -30,6 +29,7 @@ import {
   type MedicalRecord,
 } from '@/lib/advanced';
 import { ClinicOutcomeBadge } from '@/components/domain';
+import { SchoolGrid } from '@/components/school-grid';
 
 export default function ClinicPage() {
   const { t } = useI18n();
@@ -142,7 +142,7 @@ export default function ClinicPage() {
 
         <section className="space-y-2">
           <h2 className="font-display text-lg font-medium">{t('clinic.recentVisits')}</h2>
-          <DataGrid
+          <SchoolGrid
             rows={visits}
             columns={visitColumns}
             getRowId={(v) => v.id}

@@ -8,13 +8,13 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DataGrid,
   EmptyState,
   Select,
   useToast,
   type ColumnDef,
 } from '@munaxa/ui';
 import { admissionsApi, type FeeModificationRow } from '@/lib/admissions';
+import { SchoolGrid } from '@/components/school-grid';
 
 /** The student the modification belongs to — what the row sorts by and is announced as. */
 function studentName(row: FeeModificationRow): string {
@@ -159,7 +159,7 @@ export default function ApprovalsPage() {
           ) : rows.length === 0 ? (
             <EmptyState title="Nothing here" description="No fee modifications for this status." />
           ) : (
-            <DataGrid
+            <SchoolGrid
               rows={rows}
               columns={columns}
               getRowId={(m) => m.id}

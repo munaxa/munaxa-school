@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DataGrid,
   Field,
   Input,
   Select,
@@ -24,6 +23,7 @@ import {
   type EInvoiceSettings,
 } from '@/lib/einvoicing';
 import { humanStatus } from '@/lib/table-format';
+import { SchoolGrid } from '@/components/school-grid';
 
 const STATUS_TONE: Record<string, 'default' | 'success' | 'warning' | 'danger' | 'muted'> = {
   DRAFT: 'muted',
@@ -682,7 +682,7 @@ export default function JoFotaraPage() {
             {docs.length === 0 ? (
               <p className="text-sm text-muted-foreground">No e-invoices yet.</p>
             ) : (
-              <DataGrid
+              <SchoolGrid
                 rows={docs}
                 columns={docColumns}
                 getRowId={(d) => d.id}

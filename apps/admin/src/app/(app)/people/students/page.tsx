@@ -12,7 +12,6 @@ import {
   Button,
   Card,
   CardContent,
-  DataGrid,
   Dialog,
   EmptyState,
   Field,
@@ -36,6 +35,7 @@ import {
   initialsOf,
   shortDate,
 } from '@/components/table-parts';
+import { SchoolGrid } from '@/components/school-grid';
 
 const STATUS_TONE: Record<string, 'success' | 'muted' | 'warning' | 'danger'> = {
   ACTIVE: 'success',
@@ -374,7 +374,7 @@ export default function StudentsPage() {
           School's is a debounced *server* query, which the grid's client-side toolbar search is
           not, so `searchable` is off and the grid is handed already-filtered rows.
         */}
-        <DataGrid
+        <SchoolGrid
           rows={filtered}
           columns={columns}
           getRowId={(s) => s.id}

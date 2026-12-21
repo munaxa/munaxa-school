@@ -10,7 +10,7 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
-import { ArrowRight, MoreHorizontal } from '@munaxa/platform/icons';
+import { MoreHorizontal } from '@munaxa/platform/icons';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,7 +66,7 @@ export function PersonCell({
   );
 }
 
-/** The one way into a row: an "Open →" button (owner, 21 Dec). */
+/** The one way into a row: an "Open" button, words only (owner, 21 Dec). */
 export function OpenLink({
   label,
   href,
@@ -76,14 +76,9 @@ export function OpenLink({
   href?: Route;
   onClick?: () => void;
 }) {
-  const body = (
-    <>
-      {label}
-      <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
-    </>
-  );
+  const body = label;
   const className =
-    'inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 px-3 text-sm font-semibold text-primary-strong transition-colors hover:bg-primary/10';
+    'inline-flex h-8 items-center rounded-lg border border-primary/25 bg-primary/5 px-3 text-sm font-semibold text-primary-strong transition-colors hover:bg-primary/10';
   return href ? (
     <Link href={href} className={className}>
       {body}

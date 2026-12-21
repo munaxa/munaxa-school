@@ -15,13 +15,13 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DataGrid,
   EmptyState,
   Field,
   Input,
   PageHeader,
   type ColumnDef,
 } from '@munaxa/ui';
+import { SchoolGrid } from '@/components/school-grid';
 
 const EMPTY: CreateParentInput = {
   firstNameEn: '',
@@ -167,7 +167,7 @@ export default function ParentsPage() {
           </CardContent>
         </Card>
 
-        <DataGrid
+        <SchoolGrid
           rows={parents}
           columns={columns}
           getRowId={(p) => p.id}

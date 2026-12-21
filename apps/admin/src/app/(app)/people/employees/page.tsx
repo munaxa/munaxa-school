@@ -18,19 +18,11 @@ import {
   type Employee,
   type Position,
 } from '@/lib/people';
-import {
-  Button,
-  DataGrid,
-  EmptyState,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  type ColumnDef,
-} from '@munaxa/ui';
+import { Button, EmptyState, Field, Input, PageHeader, Select, type ColumnDef } from '@munaxa/ui';
 import { EmployeeEditor } from './employee-editor';
 import { SchoolStat } from '@/components/classroom';
 import { OpenLink, PersonCell, RowEnd, RowMenu, initialsOf } from '@/components/table-parts';
+import { SchoolGrid } from '@/components/school-grid';
 
 /** The row's Latin name — what it sorts by, and what its selection checkbox is called. */
 function personName(employee: Employee): string {
@@ -246,7 +238,7 @@ export default function EmployeesPage() {
           the free-text box searches the Arabic name without folding accents, which the grid's own
           search does. So `searchable` is off and the grid renders the rows School selected.
         */}
-        <DataGrid
+        <SchoolGrid
           rows={rows}
           columns={columns}
           getRowId={(e) => e.id}

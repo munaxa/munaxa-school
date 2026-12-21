@@ -2347,6 +2347,8 @@
     "parent": "Parent",
     "class": "Class",
     "job": "Job",
-    "family": "Family"
+    "family": "Family",
+    "showing": "Showing {from}–{to} of {total}",
+    "pages": "Pages"
   }
 }
