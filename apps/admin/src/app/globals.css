@@ -446,6 +446,20 @@
   box-shadow: 0 8px 24px -12px rgb(8 48 54 / 0.18);
 }
 
+/* A page's pickers in one white bar, and a white side panel (Attendance, Academics: 21 Dec 2026). */
+.school-bar,
+.school-panel {
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in oklch, var(--primary-500) 12%, transparent);
+  background: var(--card);
+  box-shadow:
+    0 8px 24px -12px rgb(8 48 54 / 0.18),
+    0 1px 3px rgb(8 48 54 / 0.06);
+}
+.school-bar {
+  padding: 0.875rem 1.125rem;
+}
+
 /* Column widths a person drags, like Work's (owner, 21 Dec 2026): components/column-resize.tsx. */
 .school-page table > thead > tr > th {
   position: relative;

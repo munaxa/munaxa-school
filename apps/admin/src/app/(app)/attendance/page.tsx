@@ -3,10 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Shell } from '@/components/shell';
 import {
-  Badge,
   Button,
-  Card,
-  CardContent,
   EntityPicker,
   Field,
   PageHeader,
@@ -17,8 +14,11 @@ import {
   TH,
   THead,
   TR,
+  cn,
   useToast,
 } from '@munaxa/ui';
+import { StatBoard, StatCard, StatLead, leadButtonClass } from '@/components/stat-board';
+import { PersonCell, initialsOf } from '@/components/table-parts';
 import { useI18n } from '@/components/i18n-provider';
 import { loadSectionOptions } from '@/lib/pickers';
 import { attendanceApi } from '@/lib/attendance';
@@ -27,11 +27,18 @@ import { DateValue } from '@/components/calendar/calendar';
 
 type Status = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED';
 const STATUSES: Status[] = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'];
+/** A chosen status is a soft pill in its own colour; the others stay plain (owner mockup, 21 Dec). */
 const TONE: Record<Status, string> = {
-  PRESENT: 'bg-accent-cool text-ink-900',
-  LATE: 'bg-accent-warm text-ink-900',
-  ABSENT: 'bg-destructive text-destructive-foreground',
-  EXCUSED: 'bg-primary text-primary-foreground',
+  PRESENT: 'border-success/30 bg-success/15 text-success-strong',
+  LATE: 'border-warning/30 bg-warning/15 text-warning-strong',
+  ABSENT: 'border-destructive/30 bg-destructive/15 text-destructive-strong',
+  EXCUSED: 'border-primary/30 bg-primary/15 text-primary-strong',
+};
+const LABEL_KEY: Record<Status, string> = {
+  PRESENT: 'attendance.present',
+  LATE: 'attendance.late',
+  ABSENT: 'attendance.absent',
+  EXCUSED: 'attendance.excused',
 };
 const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -98,13 +105,15 @@ export default function AttendancePage() {
     }
   }
 
+  const left = roster.length - marked;
+
   return (
     <Shell>
-      <div className="mx-auto max-w-4xl space-y-6">
-        <PageHeader title={t('nav.attendance')} />
+      <div className="mx-auto max-w-6xl space-y-6">
+        <PageHeader title={t('nav.attendance')} description={t('attendance.pageHint')} />
 
-        <div className="flex flex-wrap items-end gap-2">
-          <Field label={t('attendance.section')} className="flex-1">
+        <div className="school-bar flex flex-wrap items-end gap-3">
+          <Field label={t('attendance.section')} className="min-w-64 flex-1">
             <EntityPicker
               value={sectionId}
               onChange={setSectionId}
@@ -133,78 +142,101 @@ export default function AttendancePage() {
         </div>
 
         {roster.length > 0 ? (
-          <Card>
-            <CardContent className="space-y-4 pt-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <Badge tone="success">
-                    {t('attendance.present')} {counts.PRESENT}
-                  </Badge>
-                  <Badge tone="warning">
-                    {t('attendance.late')} {counts.LATE}
-                  </Badge>
-                  <Badge tone="danger">
-                    {t('attendance.absent')} {counts.ABSENT}
-                  </Badge>
-                  <Badge tone="default">
-                    {t('attendance.excused')} {counts.EXCUSED}
-                  </Badge>
-                  <span className="text-muted-foreground">
-                    {marked}/{roster.length} {t('attendance.markedSuffix')}
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" onClick={() => setAll('PRESENT')}>
+          <>
+            <StatBoard
+              lead={
+                <StatLead
+                  value={
+                    <>
+                      {marked}
+                      <span className="text-2xl opacity-80"> / {roster.length}</span>
+                    </>
+                  }
+                  label={t('attendance.studentsMarked')}
+                  hint={
+                    left > 0
+                      ? t('attendance.stillToMark').replace('{n}', String(left))
+                      : t('attendance.allMarked')
+                  }
+                >
+                  <button
+                    type="button"
+                    className={leadButtonClass}
+                    onClick={() => setAll('PRESENT')}
+                  >
                     {t('attendance.markAllPresent')}
-                  </Button>
-                  <Button size="sm" onClick={() => void save()} disabled={saving}>
-                    {saving ? t('common.saving') : t('attendance.saveAttendance')}
-                  </Button>
-                </div>
-              </div>
+                  </button>
+                </StatLead>
+              }
+            >
+              {STATUSES.map((st) => (
+                <StatCard key={st} label={t(LABEL_KEY[st])} value={counts[st]} />
+              ))}
+            </StatBoard>
 
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>{t('attendance.student')}</TH>
-                    <TH className="text-end">{t('common.status')}</TH>
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{t('attendance.student')}</TH>
+                  <TH className="text-end">{t('common.status')}</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {roster.map((s) => (
+                  <TR key={s.id}>
+                    <TD>
+                      <PersonCell
+                        initials={initialsOf(s.firstNameEn, s.lastNameEn)}
+                        name={fullNameEn(s)}
+                        sub={fullNameAr(s)}
+                        subDir="rtl"
+                      />
+                    </TD>
+                    <TD className="text-end">
+                      <span
+                        role="radiogroup"
+                        aria-label={fullNameEn(s)}
+                        className="inline-flex flex-wrap justify-end gap-1.5"
+                      >
+                        {STATUSES.map((st) => {
+                          const active = marks[s.id] === st;
+                          return (
+                            <button
+                              key={st}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              onClick={() => setMarks((m) => ({ ...m, [s.id]: st }))}
+                              className={cn(
+                                'min-h-8 rounded-full border px-3 text-xs font-semibold transition-colors',
+                                active
+                                  ? TONE[st]
+                                  : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                              )}
+                            >
+                              {t(LABEL_KEY[st])}
+                            </button>
+                          );
+                        })}
+                      </span>
+                    </TD>
                   </TR>
-                </THead>
-                <TBody>
-                  {roster.map((s) => (
-                    <TR key={s.id}>
-                      <TD>
-                        {fullNameEn(s)}
-                        <span className="block text-xs text-muted-foreground" dir="rtl">
-                          {fullNameAr(s)}
-                        </span>
-                      </TD>
-                      <TD className="text-end">
-                        <span className="inline-flex overflow-hidden rounded-md border border-border">
-                          {STATUSES.map((st) => {
-                            const active = marks[s.id] === st;
-                            return (
-                              <button
-                                key={st}
-                                type="button"
-                                aria-label={`${fullNameEn(s)} ${st}`}
-                                onClick={() => setMarks((m) => ({ ...m, [s.id]: st }))}
-                                className={`min-h-9 min-w-9 px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                                  active ? TONE[st] : 'text-muted-foreground hover:text-foreground'
-                                }`}
-                              >
-                                {st[0]}
-                              </button>
-                            );
-                          })}
-                        </span>
-                      </TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            </CardContent>
-          </Card>
+                ))}
+              </TBody>
+            </Table>
+
+            <div className="school-savebar flex items-center gap-4 border border-border bg-card py-2 ps-5 pe-2">
+              <span className="text-sm text-muted-foreground">
+                {left > 0
+                  ? t('attendance.notMarkedYet').replace('{n}', String(left))
+                  : t('attendance.allMarked')}
+              </span>
+              <Button className="rounded-full" onClick={() => void save()} disabled={saving}>
+                {saving ? t('common.saving') : t('attendance.saveAttendance')}
+              </Button>
+            </div>
+            <div aria-hidden className="h-16" />
+          </>
         ) : (
           <p className="text-sm text-muted-foreground">{t('attendance.emptyHint')}</p>
         )}

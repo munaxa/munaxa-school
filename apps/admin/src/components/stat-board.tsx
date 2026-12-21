@@ -62,15 +62,25 @@ export function StatLead({
   hint,
   value,
   action,
+  children,
+  className,
 }: {
   label: ReactNode;
   hint?: ReactNode;
   value: ReactNode;
   /** The button on the card, when the page has somewhere to send the user. */
   action?: { label: string; href: Route };
+  /** A button that acts on the page itself (Attendance: "Mark all present"). */
+  children?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="school-lead flex h-full min-h-48 flex-col justify-center gap-5 p-6">
+    <div
+      className={cn(
+        'school-lead flex h-full min-h-48 flex-col justify-center gap-5 p-6',
+        className,
+      )}
+    >
       <div className="flex flex-col gap-2">
         <span className="font-display text-5xl leading-none font-semibold tabular-nums">
           <bdi>{value}</bdi>
@@ -89,9 +99,14 @@ export function StatLead({
           </span>
         </Link>
       ) : null}
+      {children}
     </div>
   );
 }
+
+/** The white button on the big card, for an action on the page. */
+export const leadButtonClass =
+  'text-primary-800 inline-flex w-fit items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-semibold hover:bg-white/90 disabled:opacity-60';
 
 /**
  * The big card beside the other cards, two to a row. With more than four cards they go three to
