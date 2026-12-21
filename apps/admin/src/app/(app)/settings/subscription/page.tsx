@@ -27,6 +27,7 @@ import {
   type SubscriptionSummary,
   type UpgradeRequest,
 } from '@/lib/subscription';
+import { humanStatus } from '@/lib/table-format';
 
 const LIMIT_LABEL: Record<string, string> = {
   students: 'Students',
@@ -107,7 +108,9 @@ export default function SubscriptionSettingsPage() {
                 {summary.plan?.name ?? 'No plan assigned'}{' '}
                 {summary.isTrial ? <Badge tone="default">Trial</Badge> : null}
               </CardTitle>
-              <Badge tone={STATUS_TONE[summary.status] ?? 'muted'}>{summary.status}</Badge>
+              <Badge tone={STATUS_TONE[summary.status] ?? 'muted'}>
+                {humanStatus(summary.status)}
+              </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">

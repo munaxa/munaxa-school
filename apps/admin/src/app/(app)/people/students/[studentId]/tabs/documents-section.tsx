@@ -36,6 +36,7 @@ import {
   type RegistrationAgreementRow,
 } from '@/lib/documents';
 import { DateValue } from '@/components/calendar/calendar';
+import { humanStatus } from '@/lib/table-format';
 
 const LANGUAGES: DocumentLanguage[] = ['EN', 'AR', 'BILINGUAL'];
 
@@ -677,7 +678,9 @@ export function DocumentsSection({ studentId }: { studentId: string }) {
                 <TR key={h.id}>
                   <TD>{h.action}</TD>
                   <TD>
-                    <Badge tone={h.status === 'SUCCESS' ? 'success' : 'danger'}>{h.status}</Badge>
+                    <Badge tone={h.status === 'SUCCESS' ? 'success' : 'danger'}>
+                      {humanStatus(h.status)}
+                    </Badge>
                   </TD>
                   <TD className="whitespace-nowrap font-mono text-xs">
                     {new Date(h.createdAt).toLocaleString('en-GB')}

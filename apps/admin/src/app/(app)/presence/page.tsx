@@ -11,7 +11,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DataGrid,
   EmptyState,
   EntityPicker,
   Field,
@@ -31,6 +30,7 @@ import {
   type PresenceEventType,
   type PresenceMethod,
 } from '@/lib/presence';
+import { SchoolGrid } from '@/components/school-grid';
 
 const TYPE_TONE: Record<PresenceEventType, 'success' | 'muted'> = {
   GATE_IN: 'success',
@@ -138,7 +138,7 @@ export default function PresencePage() {
 
         <section className="space-y-2">
           <h2 className="font-display text-lg font-medium">{t('presence.recentEvents')}</h2>
-          <DataGrid
+          <SchoolGrid
             rows={events}
             columns={eventColumns}
             getRowId={(ev) => ev.id}

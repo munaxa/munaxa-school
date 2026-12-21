@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/components/i18n-provider';
 import { financeApi, type ParentStudent } from '@/lib/finance';
@@ -34,11 +34,14 @@ export function ParentProfileDialog({
   contextStudent,
   onClose,
   onEdit,
+  extraActions,
 }: {
   parent: Parent;
   contextStudent?: Student | undefined;
   onClose: () => void;
   onEdit?: (() => void) | undefined;
+  /** More of the parent's own actions (app access, delete), beside Edit. */
+  extraActions?: ReactNode;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -97,6 +100,7 @@ export function ParentProfileDialog({
                   {t('people.edit')}
                 </Button>
               ) : null}
+              {extraActions}
               <Button variant="ghost" size="sm" onClick={onClose} aria-label={t('common.cancel')}>
                 ✕
               </Button>

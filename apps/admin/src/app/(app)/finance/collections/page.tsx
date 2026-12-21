@@ -24,6 +24,7 @@ import {
 } from '@munaxa/ui';
 import { financeApi, type AgingReport, type PushOutstandingInput } from '@/lib/finance';
 import { SchoolStat } from '@/components/classroom';
+import { StatBoard, StatLead } from '@/components/stat-board';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
 
@@ -94,11 +95,10 @@ export default function CollectionsPage() {
         />
 
         {report ? (
-          <div className="grid gap-4 sm:grid-cols-3">
+          <StatBoard lead={<StatLead label="Overdue 90+ days" value={jod(t!.d90plus)} />}>
             <Stat label="Total outstanding" value={jod(t!.total)} />
-            <Stat label="Overdue 90+ days" value={jod(t!.d90plus)} tone="text-warning" />
-            <Stat label="Collected" value={`${report.collectedPct}%`} tone="text-success" />
-          </div>
+            <Stat label="Collected" value={`${report.collectedPct}%`} />
+          </StatBoard>
         ) : null}
 
         <Card>
@@ -172,14 +172,8 @@ export default function CollectionsPage() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <SchoolStat
-      label={label}
-      value={value}
-      tone={tone === 'text-warning' ? 'sand' : tone === 'text-success' ? 'sky' : 'teal'}
-    />
-  );
+function Stat({ label, value }: { label: string; value: string }) {
+  return <SchoolStat label={label} value={value} />;
 }
 
 /**

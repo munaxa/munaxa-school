@@ -17,7 +17,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DataGrid,
   EmptyState,
   Field,
   Input,
@@ -27,6 +26,7 @@ import {
 } from '@munaxa/ui';
 import { LoanStatusBadge } from '@/components/domain';
 import { DateValue } from '@/components/calendar/calendar';
+import { SchoolGrid } from '@/components/school-grid';
 
 export default function LibraryPage() {
   const { t } = useI18n();
@@ -181,7 +181,7 @@ export default function LibraryPage() {
 
         <section className="space-y-2">
           <h2 className="font-display text-lg font-medium">{t('library.catalogue')}</h2>
-          <DataGrid
+          <SchoolGrid
             rows={books}
             columns={bookColumns}
             getRowId={(b) => b.id}
@@ -194,7 +194,7 @@ export default function LibraryPage() {
 
         <section className="space-y-2">
           <h2 className="font-display text-lg font-medium">{t('library.loans')}</h2>
-          <DataGrid
+          <SchoolGrid
             rows={loans}
             columns={loanColumns}
             getRowId={(l) => l.id}

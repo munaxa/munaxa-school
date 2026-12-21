@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import type { Route } from 'next';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { useGridLabels } from '@/components/grid-labels';
@@ -17,18 +18,11 @@ import {
   type Employee,
   type Position,
 } from '@/lib/people';
-import {
-  Button,
-  DataGrid,
-  EmptyState,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  type ColumnDef,
-} from '@munaxa/ui';
+import { Button, EmptyState, Field, Input, PageHeader, Select, type ColumnDef } from '@munaxa/ui';
 import { EmployeeEditor } from './employee-editor';
 import { SchoolStat } from '@/components/classroom';
+import { OpenLink, PersonCell, RowEnd, RowMenu, initialsOf } from '@/components/table-parts';
+import { SchoolGrid } from '@/components/school-grid';
 
 /** The row's Latin name — what it sorts by, and what its selection checkbox is called. */
 function personName(employee: Employee): string {
@@ -108,37 +102,43 @@ export default function EmployeesPage() {
     () => [
       {
         id: 'name',
-        header: t('common.name'),
+        header: t('table.employee'),
         value: personName,
         sortable: true,
         rowHeader: true,
+        multiline: true,
+        width: 300,
         cell: (e) => (
-          <Link
-            href={`/people/employees/${e.id}`}
-            className="font-medium text-foreground hover:text-primary-strong hover:underline"
-          >
-            {e.firstNameEn} {e.lastNameEn}
-          </Link>
+          <PersonCell
+            initials={initialsOf(e.firstNameEn, e.lastNameEn)}
+            name={personName(e)}
+            sub={
+              <>
+                {e.employeeNumber ? <span dir="ltr">{e.employeeNumber} · </span> : null}
+                <span dir="rtl">
+                  {e.firstNameAr} {e.lastNameAr}
+                </span>
+              </>
+            }
+            href={`/people/employees/${e.id}` as Route}
+          />
         ),
       },
       {
-        id: 'nameAr',
-        header: t('common.arabicName'),
-        value: (e) => `${e.firstNameAr} ${e.lastNameAr}`,
+        id: 'role',
+        header: t('table.job'),
+        value: (e) => e.jobTitle,
         sortable: true,
+        multiline: true,
         cell: (e) => (
-          <span dir="rtl">
-            {e.firstNameAr} {e.lastNameAr}
+          <span className="block min-w-0">
+            <span className="block truncate">{e.jobTitle}</span>
+            {e.department ? (
+              <span className="block truncate text-xs text-muted-foreground">
+                {e.department.name}
+              </span>
+            ) : null}
           </span>
-        ),
-      },
-      {
-        id: 'employeeNumber',
-        header: t('people.employeeNumber'),
-        value: (e) => e.employeeNumber ?? '',
-        sortable: true,
-        cell: (e) => (
-          <span className="font-mono text-xs text-muted-foreground">{e.employeeNumber || '—'}</span>
         ),
       },
       {
@@ -146,20 +146,6 @@ export default function EmployeesPage() {
         header: t('people.type'),
         value: (e) => (e.teacher ? t('people.typeTeacher') : t('people.typeStaff')),
         sortable: true,
-      },
-      {
-        id: 'role',
-        header: t('people.role'),
-        value: (e) => e.jobTitle,
-        sortable: true,
-        cell: (e) => (
-          <>
-            {e.jobTitle}
-            {e.department ? (
-              <span className="text-muted-foreground"> · {e.department.name}</span>
-            ) : null}
-          </>
-        ),
       },
       {
         id: 'status',
@@ -213,7 +199,7 @@ export default function EmployeesPage() {
           <Kpi label={t('people.kpiStaff')} value={employees.length} />
           <Kpi label={t('people.kpiTeachers')} value={teachingCount} />
           <Kpi label={t('people.kpiEmployees')} value={employees.length - teachingCount} />
-          <Kpi label={t('people.kpiActive')} value={activeCount} tone="text-accent-cool" />
+          <Kpi label={t('people.kpiActive')} value={activeCount} />
         </section>
 
         {/* Filters */}
@@ -252,35 +238,33 @@ export default function EmployeesPage() {
           the free-text box searches the Arabic name without folding accents, which the grid's own
           search does. So `searchable` is off and the grid renders the rows School selected.
         */}
-        <DataGrid
+        <SchoolGrid
           rows={rows}
           columns={columns}
           getRowId={(e) => e.id}
           getRowLabel={(e) => personName(e)}
           labels={labels}
           searchable={false}
-          rowActionsWidth={canManage ? 132 : 88}
+          rowHeight={60}
+          rowActionsWidth={canManage ? 150 : 108}
           aria-label={t('nav.hr')}
           emptyState={<EmptyState title={t('people.noStaff')} />}
           rowActions={(e) => (
-            <span className="flex items-center justify-end gap-1">
-              <Link
-                href={`/people/employees/${e.id}`}
-                className="text-sm text-primary-strong hover:underline"
-              >
-                {t('people.view')}
-              </Link>
+            <RowEnd>
+              <OpenLink label={t('table.open')} href={`/people/employees/${e.id}` as Route} />
               {canManage ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive"
-                  onClick={() => void remove(e.id)}
-                >
-                  {t('common.delete')}
-                </Button>
+                <RowMenu
+                  label={t('table.more')}
+                  items={[
+                    {
+                      label: t('common.delete'),
+                      onSelect: () => void remove(e.id),
+                      destructive: true,
+                    },
+                  ]}
+                />
               ) : null}
-            </span>
+            </RowEnd>
           )}
         />
         <p className="text-xs text-muted-foreground">{t('people.addTeacherHint')}</p>
@@ -302,6 +286,6 @@ export default function EmployeesPage() {
   );
 }
 
-function Kpi({ label, value, tone }: { label: string; value: number; tone?: string }) {
-  return <SchoolStat label={label} value={value} {...(tone ? { tone: 'sky' as const } : {})} />;
+function Kpi({ label, value }: { label: string; value: number }) {
+  return <SchoolStat label={label} value={value} />;
 }

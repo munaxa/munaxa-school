@@ -1,0 +1,115 @@
+'use client';
+
+import type { Route } from 'next';
+import { Children, type ReactNode } from 'react';
+import Link from 'next/link';
+import { cn } from '@munaxa/ui';
+
+/**
+ * School's number cards (owner, 21 Dec 2026: "redesign the School cards as we did in Work, to not
+ * be as AI created"; picked the big card with very light teal, shadowed cards). One colour only:
+ * one big dark teal card for the figure that needs doing, and light teal shadowed cards with a
+ * thin bar for the rest. Every figure is the caller's; nothing is worked out here.
+ */
+
+/** One light teal card: label (and a short second line) on one side, the figure on the other. */
+export function StatCard({
+  label,
+  hint,
+  value,
+  loading,
+  className,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  value: ReactNode;
+  loading?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'school-stat flex h-full min-h-[5.25rem] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4',
+        className,
+      )}
+    >
+      <span className="flex min-w-[9rem] flex-1 items-center gap-3">
+        <span aria-hidden className="school-stat-bar h-9 w-1 shrink-0 rounded-full" />
+        <span className="flex min-w-0 flex-col">
+          <span className="text-[15px] leading-snug font-semibold">{label}</span>
+          {hint ? <span className="text-muted-foreground text-[13px]">{hint}</span> : null}
+        </span>
+      </span>
+      {loading ? (
+        <span className="bg-secondary/60 h-8 w-14 shrink-0 animate-pulse rounded" aria-hidden />
+      ) : (
+        <span
+          className={cn(
+            'school-stat-value font-display ms-auto shrink-0 font-semibold whitespace-nowrap tabular-nums',
+            typeof value === 'string' && value.length > 8 ? 'text-2xl' : 'text-3xl',
+          )}
+        >
+          {value}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The big dark teal card, for the one figure that needs doing on the page. */
+export function StatLead({
+  label,
+  hint,
+  value,
+  action,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  value: ReactNode;
+  /** The button on the card, when the page has somewhere to send the user. */
+  action?: { label: string; href: Route };
+}) {
+  return (
+    <div className="school-lead flex h-full min-h-48 flex-col justify-center gap-5 p-6">
+      <div className="flex flex-col gap-2">
+        <span className="font-display text-5xl leading-none font-semibold tabular-nums">
+          <bdi>{value}</bdi>
+        </span>
+        <span className="text-lg font-semibold">{label}</span>
+        {hint ? <span className="text-sm text-white/80">{hint}</span> : null}
+      </div>
+      {action ? (
+        <Link
+          href={action.href}
+          className="text-primary-800 inline-flex w-fit items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-[15px] font-semibold hover:bg-white/90"
+        >
+          {action.label}
+          <span aria-hidden className="inline-block rtl:-scale-x-100">
+            →
+          </span>
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The big card beside the other cards, two to a row. With more than four cards they go three to
+ * a row on wide screens, so the big card stays short and its text and button sit together.
+ */
+export function StatBoard({ lead, children }: { lead: ReactNode; children: ReactNode }) {
+  const many = Children.count(children) > 4;
+  return (
+    <section
+      className={cn(
+        'grid gap-4',
+        many ? 'lg:grid-cols-[1fr_2fr] xl:grid-cols-[1fr_3fr]' : 'lg:grid-cols-[1.25fr_2fr]',
+      )}
+    >
+      {lead}
+      <div className={cn('grid content-start gap-4 sm:grid-cols-2', many && 'xl:grid-cols-3')}>
+        {children}
+      </div>
+    </section>
+  );
+}

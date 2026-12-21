@@ -1,4 +1,5 @@
 import { Badge } from '@munaxa/ui';
+import { humanStatus } from '@/lib/table-format';
 
 /**
  * Finance domain component: renders a payment/transaction status as a toned Badge.
@@ -11,5 +12,5 @@ const TXN_TONE: Record<string, 'success' | 'warning' | 'danger' | 'muted'> = {
 };
 
 export function TransactionStatusBadge({ status }: { status: string }) {
-  return <Badge tone={TXN_TONE[status] ?? 'muted'}>{status}</Badge>;
+  return <Badge tone={TXN_TONE[status] ?? 'muted'}>{humanStatus(status)}</Badge>;
 }

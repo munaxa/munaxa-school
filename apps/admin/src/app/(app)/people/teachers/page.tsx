@@ -8,15 +8,8 @@ import { useGridLabels } from '@/components/grid-labels';
 import { useConfirm } from '@/components/confirm';
 import { StatusBadge } from '@/components/status-badge';
 import { teachersApi, teacherSubjects, type Teacher } from '@/lib/people';
-import {
-  Button,
-  Card,
-  CardContent,
-  DataGrid,
-  EmptyState,
-  PageHeader,
-  type ColumnDef,
-} from '@munaxa/ui';
+import { Button, Card, CardContent, EmptyState, PageHeader, type ColumnDef } from '@munaxa/ui';
+import { SchoolGrid } from '@/components/school-grid';
 
 /**
  * The teaching staff of the school — a view of HR, not a second directory.
@@ -183,7 +176,7 @@ export default function TeachersPage() {
           </CardContent>
         </Card>
 
-        <DataGrid
+        <SchoolGrid
           rows={teachers}
           columns={columns}
           getRowId={(tch) => tch.id}

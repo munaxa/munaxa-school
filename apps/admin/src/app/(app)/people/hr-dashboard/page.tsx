@@ -16,6 +16,7 @@ import {
 } from '@munaxa/ui';
 import { hrDashboardApi, type HrAlert, type HrDashboard } from '@/lib/people';
 import { SchoolStat } from '@/components/classroom';
+import { StatBoard, StatLead } from '@/components/stat-board';
 
 export default function HrDashboardPage() {
   const { t } = useI18n();
@@ -88,16 +89,23 @@ export default function HrDashboardPage() {
           }
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatBoard
+          lead={
+            <StatLead
+              label={t('hr.pendingApprovals')}
+              value={data.leave.pendingApprovals}
+              action={{ label: t('nav.leave'), href: '/people/leave' }}
+            />
+          }
+        >
           <Stat label={t('hr.headcount')} value={data.headcount.total} />
-          <Stat label={t('hr.pendingApprovals')} value={data.leave.pendingApprovals} />
           <Stat label={t('hr.openPostings')} value={data.recruitment.openPostings} />
           <Stat label={t('hr.reviewsAwaitingAck')} value={data.performance.reviewsAwaitingAck} />
           <Stat label={t('hr.assetsAssigned')} value={data.assets.assigned} />
           <Stat label={t('hr.assetsAvailable')} value={data.assets.available} />
           <Stat label={t('hr.activeApplicants')} value={data.recruitment.activeApplicants} />
           <Stat label={t('hr.activeCycles')} value={data.performance.activeCycles} />
-        </div>
+        </StatBoard>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>

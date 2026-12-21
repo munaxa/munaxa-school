@@ -21,7 +21,8 @@ import {
 } from '@munaxa/ui';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
-import { StatTile, TileIcon } from '@/components/classroom';
+import { StatTile } from '@/components/classroom';
+import { StatBoard, StatLead } from '@/components/stat-board';
 import {
   ApiError,
   classroomApi,
@@ -34,6 +35,7 @@ import {
   type GradeRecordRow,
   type TeacherClass,
 } from '@/lib/classroom';
+import { humanStatus } from '@/lib/table-format';
 
 type Tab = 'overview' | 'students' | 'grades';
 
@@ -107,41 +109,33 @@ export default function ClassPage() {
               </div>
             </header>
 
-            <section className="school-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatBoard
+              lead={
+                <StatLead
+                  label={t('classroom.missing')}
+                  value={overview.missingHandIns}
+                  hint={t('classroom.missingHint')}
+                />
+              }
+            >
+              <StatTile label={t('classroom.students')} value={overview.studentCount} />
               <StatTile
-                tone="teal"
-                label={t('classroom.students')}
-                value={overview.studentCount}
-                icon={<TileIcon name="students" />}
-              />
-              <StatTile
-                tone="sky"
                 label={t('classroom.attendance')}
                 value={overview.attendanceRate}
                 suffix="%"
                 decimals={1}
                 hint={t('classroom.attendanceHint')}
                 empty={t('classroom.notYet')}
-                icon={<TileIcon name="attendance" />}
               />
               <StatTile
-                tone="sand"
                 label={t('classroom.average')}
                 value={overview.averagePercent}
                 suffix="%"
                 decimals={1}
                 hint={t('classroom.averageHint')}
                 empty={t('classroom.notYet')}
-                icon={<TileIcon name="average" />}
               />
-              <StatTile
-                tone="rose"
-                label={t('classroom.missing')}
-                value={overview.missingHandIns}
-                hint={t('classroom.missingHint')}
-                icon={<TileIcon name="missing" />}
-              />
-            </section>
+            </StatBoard>
 
             <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="space-y-4">
               <TabsList>
@@ -245,7 +239,9 @@ function StudentsTab({ sectionId }: { sectionId: string }) {
                 </span>
               </TD>
               <TD>
-                <Badge tone={s.status === 'ACTIVE' ? 'success' : 'muted'}>{s.status}</Badge>
+                <Badge tone={s.status === 'ACTIVE' ? 'success' : 'muted'}>
+                  {humanStatus(s.status)}
+                </Badge>
               </TD>
             </TR>
           ))}

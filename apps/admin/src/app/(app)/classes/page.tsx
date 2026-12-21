@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Badge, EmptyState, PageHeader, Skeleton } from '@munaxa/ui';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
-import { StatTile, TileIcon } from '@/components/classroom';
+import { StatTile } from '@/components/classroom';
+import { StatBoard, StatLead } from '@/components/stat-board';
 import {
   ApiError,
   classroomApi,
@@ -85,37 +86,26 @@ function ClassesView({ rows }: { rows: Row[] }) {
   const missing = rows.reduce((n, r) => n + (r.overview?.missingHandIns ?? 0), 0);
   return (
     <>
-      <section className="school-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatBoard
+        lead={
+          <StatLead
+            label={t('classroom.missing')}
+            value={missing}
+            hint={t('classroom.missingHint')}
+          />
+        }
+      >
+        <StatTile label={t('classroom.classes')} value={rows.length} />
+        <StatTile label={t('classroom.students')} value={students} />
         <StatTile
-          tone="teal"
-          label={t('classroom.classes')}
-          value={rows.length}
-          icon={<TileIcon name="classes" />}
-        />
-        <StatTile
-          tone="sky"
-          label={t('classroom.students')}
-          value={students}
-          icon={<TileIcon name="students" />}
-        />
-        <StatTile
-          tone="sand"
           label={t('classroom.attendance')}
           value={average(rows.map((r) => r.overview?.attendanceRate))}
           suffix="%"
           decimals={1}
           hint={t('classroom.attendanceHint')}
           empty={t('classroom.notYet')}
-          icon={<TileIcon name="attendance" />}
         />
-        <StatTile
-          tone="rose"
-          label={t('classroom.missing')}
-          value={missing}
-          hint={t('classroom.missingHint')}
-          icon={<TileIcon name="missing" />}
-        />
-      </section>
+      </StatBoard>
 
       <section className="school-stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {rows.map(({ cls, overview }) => (

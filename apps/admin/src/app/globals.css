@@ -155,42 +155,38 @@
 
 /*
  * Classroom look (2 Dec 2026, from the owner's school-dashboard reference; ideas only, nothing
- * copied). Soft tinted number tiles, rounded cards and a floating save bar, all built from the
+ * copied). Rounded cards and a floating save bar, all built from the
  * School theme tokens so light, dark and the teal palette follow automatically.
  */
 @layer components {
-  .school-tile {
+  /* Number cards (owner, 21 Dec 2026, like Work's 13 Dec rule "coloured cards are AI typical
+     design"): one colour only. One big dark teal card for what needs doing, and very light teal
+     cards with a soft shadow for the other figures. Built from the School palette tokens. */
+  .school-stat {
     border-radius: 1.25rem;
-    border: 1px solid color-mix(in oklch, var(--tile-tone) 22%, transparent);
-    background: color-mix(in oklch, var(--tile-tone) 11%, var(--card));
+    border: 1px solid color-mix(in oklch, var(--primary-500) 18%, transparent);
+    background: color-mix(in oklch, var(--primary-500) 7%, var(--card));
     color: var(--card-foreground);
+    box-shadow:
+      0 6px 18px -4px rgb(8 48 54 / 0.14),
+      0 1px 3px rgb(8 48 54 / 0.08);
   }
-  .school-tile-icon {
-    background: color-mix(in oklch, var(--tile-tone) 20%, var(--card));
-    color: color-mix(in oklch, var(--tile-tone) 85%, var(--foreground));
+  .school-stat-bar {
+    background: var(--primary-400);
   }
-  .school-tile--teal {
-    --tile-tone: var(--primary-500);
+  .school-stat-value {
+    color: var(--primary-strong);
   }
-  .school-tile--sky {
-    --tile-tone: var(--info);
+  .dark .school-stat {
+    box-shadow:
+      0 6px 18px -4px rgb(0 0 0 / 0.45),
+      0 1px 3px rgb(0 0 0 / 0.3);
   }
-  .school-tile--rose {
-    --tile-tone: var(--destructive);
-  }
-  .school-tile--sand {
-    --tile-tone: var(--warning);
-  }
-  /* A tile with no tone of its own takes the next colour in its row: teal, sky, sand. Rose is kept
-     for figures that mean trouble, so it is never picked automatically. */
-  .school-tile--auto {
-    --tile-tone: var(--primary-500);
-  }
-  .school-tile--auto:nth-child(3n + 2) {
-    --tile-tone: var(--info);
-  }
-  .school-tile--auto:nth-child(3n + 3) {
-    --tile-tone: var(--warning);
+  .school-lead {
+    border-radius: 1.25rem;
+    background: var(--primary-800);
+    color: #fff;
+    box-shadow: 0 8px 24px -8px rgb(8 48 54 / 0.35);
   }
   .school-card {
     border-radius: 1.25rem;
@@ -200,9 +196,6 @@
     border-radius: 1.25rem;
     border-color: color-mix(in oklch, var(--border) 75%, transparent);
     box-shadow: 0 10px 30px -22px color-mix(in oklch, var(--foreground) 40%, transparent);
-  }
-  .school-page thead {
-    background: color-mix(in oklch, var(--primary-500) 7%, var(--card));
   }
   .school-savebar {
     position: fixed;
@@ -319,9 +312,184 @@
   }
 }
 
+/*
+ * One table look on every screen (owner, 21 Dec 2026, like Work): a white rounded panel with a soft
+ * shadow, a light teal header band with rounded ends, soft lines between rows, quiet hover.
+ * Unlayered on purpose, so it wins over the utility classes the shared Table and DataGrid carry.
+ * Separate borders, because a collapsed table ignores the header's rounded corners; the row lines
+ * are therefore drawn on the cells.
+ */
+.school-page table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.school-page :is(div.overflow-x-auto, div.overflow-auto).rounded-xl.border:has(> table) {
+  border-radius: 1.25rem;
+  border-color: color-mix(in oklch, var(--primary-500) 12%, transparent);
+  background: var(--card);
+  padding: 0.5rem 0.5rem 0.25rem;
+  box-shadow:
+    0 8px 24px -12px rgb(8 48 54 / 0.18),
+    0 1px 3px rgb(8 48 54 / 0.06);
+}
+/* A table already inside a card keeps the card as its panel. */
+.school-page .bg-card :is(div.overflow-x-auto, div.overflow-auto).rounded-xl.border:has(> table) {
+  border-color: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.school-page thead {
+  background: transparent;
+}
+.school-page thead th {
+  background: color-mix(in oklch, var(--primary-500) 13%, var(--card));
+  color: var(--primary-800);
+  font-weight: 600;
+  border: 0;
+}
+.dark .school-page thead th {
+  background: color-mix(in oklch, var(--primary-500) 22%, var(--card));
+  color: var(--primary-100);
+}
+.school-page thead th:first-child {
+  border-start-start-radius: 0.75rem;
+  border-end-start-radius: 0.75rem;
+}
+.school-page thead th:last-child {
+  border-start-end-radius: 0.75rem;
+  border-end-end-radius: 0.75rem;
+}
+.school-page tbody > tr > :is(td, th) {
+  border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+}
+.school-page tbody > tr:first-child > :is(td, th) {
+  border-top-color: transparent;
+}
+/* Numbers and dates read in the page's own font, not a code font. */
+.school-page tbody .font-mono {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+/* A status in a row is a soft pill. */
+.school-page tbody :is(td, th) span.inline-flex.rounded-md.border.text-xs {
+  border-radius: 9999px;
+  border-color: transparent;
+  font-weight: 600;
+}
+.school-initials {
+  display: flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--primary-500) 12%, var(--card));
+  color: var(--primary-800);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dark .school-initials {
+  color: var(--primary-100);
+}
+
+/*
+ * Work's table specs (owner, 21 Dec 2026: "copy the work's tables specs"): roomy header and rows,
+ * the header stays in view while a long table scrolls inside its panel, and a list's page numbers
+ * sit at the foot of the same panel (components/school-grid.tsx).
+ */
+.school-page thead th {
+  padding-block: 0.75rem;
+  padding-inline: 1rem;
+}
+.school-page tbody > tr > td {
+  padding-inline: 1rem;
+}
+.school-page table:not([role='grid']) > tbody > tr > td {
+  padding-block: 0.8rem;
+}
+@media screen {
+  .school-page :is(div, section):has(> table) {
+    max-height: 75vh;
+    overflow: auto;
+  }
+  .school-page table > thead > tr > th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    /* Covers the panel's top padding, so rows scrolled up never peek out above the header. */
+    box-shadow: 0 -0.5rem 0 var(--card);
+  }
+}
+/* The grid's own count and Previous/Next give way to the footer below. */
+.school-grid > div > div:last-child:not(:has(table)) {
+  display: none;
+}
+.school-grid:has(> .school-pager) div.overflow-auto.rounded-xl.border:has(> table) {
+  border-bottom: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+  box-shadow: none;
+}
+.school-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--card);
+  border: 1px solid color-mix(in oklch, var(--primary-500) 12%, transparent);
+  border-top-color: color-mix(in oklch, var(--border) 70%, transparent);
+  border-end-start-radius: 1.25rem;
+  border-end-end-radius: 1.25rem;
+  box-shadow: 0 8px 24px -12px rgb(8 48 54 / 0.18);
+}
+
+/* Column widths a person drags, like Work's (owner, 21 Dec 2026): components/column-resize.tsx. */
+.school-page table > thead > tr > th {
+  position: relative;
+}
+.school-col-handle {
+  position: absolute;
+  inset-block: 0.35rem;
+  inset-inline-end: -4px;
+  z-index: 1;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.school-col-handle::after {
+  content: '';
+  position: absolute;
+  inset-block: 0.2rem;
+  inset-inline-start: 4px;
+  width: 1px;
+  background: color-mix(in oklch, var(--primary-800) 22%, transparent);
+}
+.dark .school-col-handle::after {
+  background: color-mix(in oklch, var(--primary-100) 25%, transparent);
+}
+.school-col-handle:hover::after,
+.school-col-resizing .school-col-handle::after {
+  width: 3px;
+  inset-inline-start: 3px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.school-col-resizing,
+.school-col-resizing * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+/* Once a column has been dragged, words wrap inside their column; one too long is cut, never spills. */
+.school-page table[data-columns-fixed='true'] :is(th, td) {
+  overflow: hidden;
+}
+
 /* Table rows answer the pointer on every screen. */
 .school-page tbody tr:hover {
-  background-color: color-mix(in oklch, var(--muted) 60%, transparent);
+  background-color: color-mix(in oklch, var(--primary-500) 4%, transparent);
 }
 
 /* Respect users who prefer reduced motion (WCAG 2.3.3): neutralize animations,

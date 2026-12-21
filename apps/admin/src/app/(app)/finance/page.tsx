@@ -37,14 +37,16 @@ import {
   type PaymentMethod,
 } from '@/lib/families';
 import { SchoolStat } from '@/components/classroom';
+import { StatBoard, StatLead } from '@/components/stat-board';
+import { OpenLink, PersonCell, humanStatus, initialsOf, shortDate } from '@/components/table-parts';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
-const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-GB') : '—');
+const dateStr = (v?: string | null) => shortDate(v);
 
 const METHODS: PaymentMethod[] = ['CASH', 'CLIQ', 'EWALLET', 'BANK_TRANSFER', 'CHEQUE', 'CARD'];
 
 const COLLECTION_TONE: Record<string, 'success' | 'warning' | 'danger' | 'muted'> = {
-  NONE: 'success',
+  NONE: 'muted',
   FINANCIAL_ISSUE: 'warning',
   LEGAL: 'danger',
 };
@@ -333,7 +335,9 @@ function FinanceWorkspace() {
               />
               <MetricNode label="Collection status">
                 <Badge tone={COLLECTION_TONE[dashboard.summary.collectionStatus] ?? 'muted'}>
-                  {dashboard.summary.collectionStatus.replace('_', ' ')}
+                  {dashboard.summary.collectionStatus === 'NONE'
+                    ? 'Normal'
+                    : humanStatus(dashboard.summary.collectionStatus)}
                 </Badge>
               </MetricNode>
               <Metric label="Students" value={String(dashboard.summary.childrenCount)} />
@@ -500,7 +504,7 @@ function FragmentRow({
         <TD>{jod(row.paid)}</TD>
         <TD>{jod(row.balance)}</TD>
         <TD>
-          <Badge tone={SCHEDULE_TONE[row.status]}>{row.status}</Badge>
+          <Badge tone={SCHEDULE_TONE[row.status]}>{humanStatus(row.status)}</Badge>
         </TD>
       </TR>
       {isOpen &&
@@ -513,7 +517,7 @@ function FragmentRow({
             <TD className="text-sm">{jod(l.paid)}</TD>
             <TD className="text-sm">{jod(l.balance)}</TD>
             <TD>
-              <Badge tone={SCHEDULE_TONE[l.status]}>{l.status}</Badge>
+              <Badge tone={SCHEDULE_TONE[l.status]}>{humanStatus(l.status)}</Badge>
             </TD>
           </TR>
         ))}
@@ -536,18 +540,22 @@ function FinanceDashboardPanel({
   const k = overview.kpis;
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <StatBoard
+        lead={
+          <StatLead
+            label="Overdue accounts"
+            value={String(k.overdueAccounts)}
+            hint="past an installment date"
+            action={{ label: 'Collections', href: '/finance/collections' }}
+          />
+        }
+      >
         <Metric label="Total outstanding" value={jod(k.totalOutstanding)} />
-        <Metric label="Collected today" value={jod(k.collectedToday)} />
-        <Metric label="Collected this month" value={jod(k.collectedThisMonth)} />
-        <Metric
-          label="Overdue accounts"
-          value={String(k.overdueAccounts)}
-          alert={k.overdueAccounts > 0}
-        />
         <Metric label="Pending installments" value={String(k.pendingInstallments)} />
+        <Metric label="Collected today" value={jod(k.collectedToday)} />
         <Metric label="Active payment plans" value={String(k.activePaymentPlans)} />
-      </div>
+        <Metric label="Collected this month" value={jod(k.collectedThisMonth)} />
+      </StatBoard>
 
       <Card>
         <CardHeader>
@@ -564,22 +572,34 @@ function FinanceDashboardPanel({
                   <TH>Outstanding</TH>
                   <TH>Next due</TH>
                   <TH>Collection</TH>
+                  <TH>
+                    <span className="sr-only">Open</span>
+                  </TH>
                 </TR>
               </THead>
               <TBody>
                 {overview.largestOutstandingAccounts.map((a) => (
                   <TR key={a.payerId} className="cursor-pointer" onClick={() => onOpen(a.payerId)}>
-                    <TD>{a.name}</TD>
-                    <TD>{jod(a.outstanding)}</TD>
-                    <TD>
+                    <TD className="py-3">
+                      <PersonCell
+                        initials={initialsOf(a.name.replace(/ family$/i, ''))}
+                        name={a.name}
+                        sub="Account"
+                      />
+                    </TD>
+                    <TD className="font-semibold tabular-nums">{jod(a.outstanding)}</TD>
+                    <TD className="tabular-nums">
                       {a.nextDueDate
-                        ? `${jod(a.nextDueAmount ?? 0)} · ${dateStr(a.nextDueDate)}`
+                        ? `${jod(a.nextDueAmount ?? 0)} on ${dateStr(a.nextDueDate)}`
                         : '—'}
                     </TD>
                     <TD>
                       <Badge tone={COLLECTION_TONE[a.collectionStatus] ?? 'muted'}>
-                        {a.collectionStatus.replace('_', ' ')}
+                        {a.collectionStatus === 'NONE' ? 'Normal' : humanStatus(a.collectionStatus)}
                       </Badge>
+                    </TD>
+                    <TD className="text-end">
+                      <OpenLink label="Open" onClick={() => onOpen(a.payerId)} />
                     </TD>
                   </TR>
                 ))}
@@ -664,8 +684,8 @@ function FinanceDashboardPanel({
   );
 }
 
-function Metric({ label, value, alert }: { label: string; value: string; alert?: boolean }) {
-  return <SchoolStat label={label} value={value} {...(alert ? { tone: 'rose' as const } : {})} />;
+function Metric({ label, value }: { label: string; value: string }) {
+  return <SchoolStat label={label} value={value} />;
 }
 
 function MetricNode({ label, children }: { label: string; children: React.ReactNode }) {

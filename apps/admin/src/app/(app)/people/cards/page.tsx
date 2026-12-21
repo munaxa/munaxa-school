@@ -26,6 +26,7 @@ import { useI18n } from '@/components/i18n-provider';
 import { useConfirm } from '@/components/confirm';
 import { loadStudentOptions } from '@/lib/pickers';
 import { cardsApi, type CardStatus, type CardType, type StudentCard } from '@/lib/cards';
+import { humanStatus } from '@/lib/table-format';
 
 const STATUS_TONE: Record<CardStatus, 'success' | 'warning' | 'danger' | 'muted'> = {
   ACTIVE: 'success',
@@ -115,7 +116,7 @@ export default function StudentCardsPage() {
                       <TD>{c.type}</TD>
                       <TD className="text-muted-foreground">{c.label ?? '—'}</TD>
                       <TD>
-                        <Badge tone={STATUS_TONE[c.status]}>{c.status}</Badge>
+                        <Badge tone={STATUS_TONE[c.status]}>{humanStatus(c.status)}</Badge>
                       </TD>
                       <TD className="text-end">
                         <span className="flex items-center justify-end gap-2">

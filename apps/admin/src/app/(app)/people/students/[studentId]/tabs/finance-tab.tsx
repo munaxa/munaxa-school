@@ -34,6 +34,7 @@ import {
   type Statement,
 } from '@/lib/finance';
 import { DateValue } from '@/components/calendar/calendar';
+import { humanStatus } from '@/lib/table-format';
 
 const mediumLabel: Record<string, string> = {
   PHONE: 'Phone call',
@@ -837,7 +838,9 @@ export function FinanceTab({
                   <TD>{num(a.amount)}</TD>
                   <TD>{a.reason}</TD>
                   <TD>
-                    <Badge tone={a.status === 'APPLIED' ? 'success' : 'muted'}>{a.status}</Badge>
+                    <Badge tone={a.status === 'APPLIED' ? 'success' : 'muted'}>
+                      {humanStatus(a.status)}
+                    </Badge>
                   </TD>
                   <TD>
                     {!readOnly && a.status === 'APPLIED' && (
@@ -1050,7 +1053,7 @@ function CollectionsPanel({
                     <TD>{dateStr(p.promiseBy)}</TD>
                     <TD>{p.note ?? '—'}</TD>
                     <TD>
-                      <Badge tone={promiseTone(p.status)}>{p.status}</Badge>
+                      <Badge tone={promiseTone(p.status)}>{humanStatus(p.status)}</Badge>
                     </TD>
                     <TD>
                       {!readOnly && (p.status === 'OPEN' || p.status === 'OVERDUE') && (
@@ -1304,7 +1307,7 @@ function ChargeNode({
                 history.map((h) => (
                   <div key={h.id} className="mt-3">
                     <div className="mb-1 flex items-center gap-2 text-sm">
-                      <Badge tone="muted">{h.status}</Badge>
+                      <Badge tone="muted">{humanStatus(h.status)}</Badge>
                       <span className="text-muted-foreground">
                         {h.cadence} × {h.count} · paid {num(h.paid)} of {num(h.scheduled)}
                       </span>
@@ -1329,7 +1332,7 @@ function ChargeNode({
                             <TD>{num(inst.paid)}</TD>
                             <TD>{num(inst.balance)}</TD>
                             <TD>
-                              <Badge tone={installmentTone(inst)}>{inst.status}</Badge>
+                              <Badge tone={installmentTone(inst)}>{humanStatus(inst.status)}</Badge>
                             </TD>
                           </TR>
                         ))}

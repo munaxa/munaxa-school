@@ -20,7 +20,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  DataGrid,
   EmptyState,
   Field,
   Input,
@@ -28,6 +27,7 @@ import {
   Select,
   type ColumnDef,
 } from '@munaxa/ui';
+import { SchoolGrid } from '@/components/school-grid';
 
 export default function InventoryPage() {
   const { t } = useI18n();
@@ -200,7 +200,7 @@ export default function InventoryPage() {
 
         <section className="space-y-2">
           <h2 className="font-display text-lg font-medium">{t('inventory.items')}</h2>
-          <DataGrid
+          <SchoolGrid
             rows={items}
             columns={itemColumns}
             getRowId={(i) => i.id}
@@ -213,7 +213,7 @@ export default function InventoryPage() {
 
         <section className="space-y-2">
           <h2 className="font-display text-lg font-medium">{t('inventory.recentMovements')}</h2>
-          <DataGrid
+          <SchoolGrid
             rows={txns}
             columns={txnColumns}
             getRowId={(tx) => tx.id}

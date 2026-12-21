@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { ColumnResize } from './column-resize';
 import {
   AppShell as PlatformAppShell,
   AppShellProvider,
@@ -530,6 +531,7 @@ export function AppShell({
         }
       >
         <div className="school-page p-6">{children}</div>
+        <ColumnResize pathname={pathname} />
       </PlatformAppShell>
 
       <GlobalSearch open={searchOpen} onClose={() => setSearchOpen(false)} principal={principal} />
