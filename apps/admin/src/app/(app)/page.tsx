@@ -78,8 +78,11 @@ function Dashboard() {
     .map((d) => d.rate)
     .filter((r): r is number => r !== null);
   const [prevRate, lastRate] = markedRates.slice(-2);
+  // Rounded to one decimal so a fractional rate never shows as 0.40000000000000057%.
   const attendanceDelta =
-    prevRate !== undefined && lastRate !== undefined ? lastRate - prevRate : null;
+    prevRate !== undefined && lastRate !== undefined
+      ? Math.round((lastRate - prevRate) * 10) / 10
+      : null;
 
   const greetingKey = greetingFor(new Date());
   const dateLabel = new Intl.DateTimeFormat(locale === 'ar' ? 'ar-JO' : 'en-GB', {
