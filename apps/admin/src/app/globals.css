@@ -197,9 +197,6 @@
     border-color: color-mix(in oklch, var(--border) 75%, transparent);
     box-shadow: 0 10px 30px -22px color-mix(in oklch, var(--foreground) 40%, transparent);
   }
-  .school-page thead {
-    background: color-mix(in oklch, var(--primary-500) 7%, var(--card));
-  }
   .school-savebar {
     position: fixed;
     inset-inline-start: 50%;
@@ -315,9 +312,90 @@
   }
 }
 
+/*
+ * One table look on every screen (owner, 21 Dec 2026, like Work): a white rounded panel with a soft
+ * shadow, a light teal header band with rounded ends, soft lines between rows, quiet hover.
+ * Unlayered on purpose, so it wins over the utility classes the shared Table and DataGrid carry.
+ * Separate borders, because a collapsed table ignores the header's rounded corners; the row lines
+ * are therefore drawn on the cells.
+ */
+.school-page table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.school-page :is(div.overflow-x-auto, div.overflow-auto).rounded-xl.border:has(> table) {
+  border-radius: 1.25rem;
+  border-color: color-mix(in oklch, var(--primary-500) 12%, transparent);
+  background: var(--card);
+  padding: 0.5rem 0.5rem 0.25rem;
+  box-shadow:
+    0 8px 24px -12px rgb(8 48 54 / 0.18),
+    0 1px 3px rgb(8 48 54 / 0.06);
+}
+/* A table already inside a card keeps the card as its panel. */
+.school-page .bg-card :is(div.overflow-x-auto, div.overflow-auto).rounded-xl.border:has(> table) {
+  border-color: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.school-page thead {
+  background: transparent;
+}
+.school-page thead th {
+  background: color-mix(in oklch, var(--primary-500) 13%, var(--card));
+  color: var(--primary-800);
+  font-weight: 600;
+  border: 0;
+}
+.dark .school-page thead th {
+  background: color-mix(in oklch, var(--primary-500) 22%, var(--card));
+  color: var(--primary-100);
+}
+.school-page thead th:first-child {
+  border-start-start-radius: 0.75rem;
+  border-end-start-radius: 0.75rem;
+}
+.school-page thead th:last-child {
+  border-start-end-radius: 0.75rem;
+  border-end-end-radius: 0.75rem;
+}
+.school-page tbody > tr > :is(td, th) {
+  border-top: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+}
+.school-page tbody > tr:first-child > :is(td, th) {
+  border-top-color: transparent;
+}
+/* Numbers and dates read in the page's own font, not a code font. */
+.school-page tbody .font-mono {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+/* A status in a row is a soft pill. */
+.school-page tbody :is(td, th) span.inline-flex.rounded-md.border.text-xs {
+  border-radius: 9999px;
+  border-color: transparent;
+  font-weight: 600;
+}
+.school-initials {
+  display: flex;
+  height: 2.25rem;
+  width: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--primary-500) 12%, var(--card));
+  color: var(--primary-800);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.dark .school-initials {
+  color: var(--primary-100);
+}
+
 /* Table rows answer the pointer on every screen. */
 .school-page tbody tr:hover {
-  background-color: color-mix(in oklch, var(--muted) 60%, transparent);
+  background-color: color-mix(in oklch, var(--primary-500) 4%, transparent);
 }
 
 /* Respect users who prefer reduced motion (WCAG 2.3.3): neutralize animations,

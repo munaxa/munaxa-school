@@ -8,6 +8,7 @@ import { useConfirm } from '@/components/confirm';
 import { AppAccessButton } from '@/components/app-access';
 import { parentsApi, type CreateParentInput, type Parent } from '@/lib/people';
 import { ParentProfileDialog, ParentEditDialog } from '@/components/domain';
+import { OpenLink, PersonCell, RowEnd, initialsOf } from '@/components/table-parts';
 import {
   Button,
   Card,
@@ -72,29 +73,20 @@ export default function ParentsPage() {
     () => [
       {
         id: 'name',
-        header: t('common.name'),
+        header: t('table.parent'),
         value: (p) => `${p.firstNameEn} ${p.lastNameEn}`,
         sortable: true,
         rowHeader: true,
+        multiline: true,
+        width: 240,
         cell: (p) => (
-          <button
-            type="button"
-            className="text-start font-medium text-foreground hover:text-primary-strong hover:underline"
-            onClick={() => setViewing(p)}
-          >
-            {p.firstNameEn} {p.lastNameEn}
-          </button>
-        ),
-      },
-      {
-        id: 'nameAr',
-        header: t('common.arabicName'),
-        value: (p) => `${p.firstNameAr} ${p.lastNameAr}`,
-        sortable: true,
-        cell: (p) => (
-          <span dir="rtl">
-            {p.firstNameAr} {p.lastNameAr}
-          </span>
+          <PersonCell
+            initials={initialsOf(p.firstNameEn, p.lastNameEn)}
+            name={`${p.firstNameEn} ${p.lastNameEn}`}
+            sub={`${p.firstNameAr} ${p.lastNameAr}`}
+            subDir="rtl"
+            onOpen={() => setViewing(p)}
+          />
         ),
       },
       {
@@ -103,7 +95,7 @@ export default function ParentsPage() {
         value: (p) => p.phone ?? '',
         sortable: true,
         cell: (p) => (
-          <span className="font-mono text-xs" dir="ltr">
+          <span className="tabular-nums" dir="ltr">
             {p.phone || '—'}
           </span>
         ),
@@ -114,7 +106,7 @@ export default function ParentsPage() {
         value: (p) => p.phoneAlt ?? '',
         sortable: true,
         cell: (p) => (
-          <span className="font-mono text-xs" dir="ltr">
+          <span className="tabular-nums" dir="ltr">
             {p.phoneAlt || '—'}
           </span>
         ),
@@ -125,7 +117,7 @@ export default function ParentsPage() {
         value: (p) => p.email ?? '',
         sortable: true,
         cell: (p) => (
-          <span className="font-mono text-xs" dir="ltr">
+          <span className="tabular-nums" dir="ltr">
             {p.email || '—'}
           </span>
         ),
@@ -135,9 +127,7 @@ export default function ParentsPage() {
         header: t('people.nationalId'),
         value: (p) => p.nationalId ?? '',
         sortable: true,
-        cell: (p) => (
-          <span className="font-mono text-xs text-muted-foreground">{p.nationalId || '—'}</span>
-        ),
+        cell: (p) => <span className="tabular-nums">{p.nationalId || '—'}</span>,
       },
       {
         id: 'occupation',
@@ -160,7 +150,7 @@ export default function ParentsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="mx-auto max-w-5xl space-y-6">
         <PageHeader title={t('nav.parents')} />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
@@ -185,21 +175,12 @@ export default function ParentsPage() {
           labels={labels}
           aria-label={t('nav.parents')}
           emptyState={<EmptyState title={t('people.noParents')} />}
+          rowHeight={56}
+          rowActionsWidth={88}
           rowActions={(p) => (
-            <span className="flex items-center justify-end gap-1">
-              <AppAccessButton
-                kind="parents"
-                recordId={p.id}
-                hasAccess={Boolean(p.userId)}
-                defaultEmail={p.email}
-              />
-              <Button variant="ghost" size="sm" onClick={() => setEditing(p)}>
-                {t('people.edit')}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => void remove(p.id)}>
-                {t('common.delete')}
-              </Button>
-            </span>
+            <RowEnd>
+              <OpenLink label={t('table.open')} onClick={() => setViewing(p)} />
+            </RowEnd>
           )}
         />
       </div>
@@ -211,6 +192,28 @@ export default function ParentsPage() {
             setEditing(viewing);
             setViewing(null);
           }}
+          extraActions={
+            <>
+              <AppAccessButton
+                kind="parents"
+                recordId={viewing.id}
+                hasAccess={Boolean(viewing.userId)}
+                defaultEmail={viewing.email}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive"
+                onClick={() => {
+                  const id = viewing.id;
+                  setViewing(null);
+                  void remove(id);
+                }}
+              >
+                {t('common.delete')}
+              </Button>
+            </>
+          }
         />
       ) : null}
       {editing ? (

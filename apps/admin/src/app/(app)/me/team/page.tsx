@@ -20,6 +20,7 @@ import {
   useToast,
 } from '@munaxa/ui';
 import { teamApi, type LeaveRequest, type TeamMember } from '@/lib/people';
+import { humanStatus } from '@/lib/table-format';
 
 export default function MyTeamPage() {
   const { t } = useI18n();
@@ -140,7 +141,7 @@ export default function MyTeamPage() {
                       <TD>{m.jobTitle}</TD>
                       <TD className="text-muted-foreground">{m.department?.name ?? '—'}</TD>
                       <TD>
-                        <Badge tone="muted">{m.status}</Badge>
+                        <Badge tone="muted">{humanStatus(m.status)}</Badge>
                       </TD>
                     </TR>
                   ))}

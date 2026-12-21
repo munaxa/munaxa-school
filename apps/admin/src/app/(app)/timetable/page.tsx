@@ -43,6 +43,7 @@ import {
   type SchedulePlan,
   type Subject,
 } from '@/lib/scheduling';
+import { humanStatus } from '@/lib/table-format';
 
 // Jordan working week.
 const DAYS: DayOfWeek[] = ['SUN', 'MON', 'TUE', 'WED', 'THU'];
@@ -397,7 +398,9 @@ function TimetableWorkspace() {
         <PageHeader
           title="Scheduling Workspace"
           align="center"
-          actions={plan ? <Badge tone={STATUS_TONE[plan.status]}>{plan.status}</Badge> : null}
+          actions={
+            plan ? <Badge tone={STATUS_TONE[plan.status]}>{humanStatus(plan.status)}</Badge> : null
+          }
         />
 
         {/* Selectors */}

@@ -32,6 +32,7 @@ import {
   type Shift,
 } from '@/lib/attendance-ops';
 import { DateRangeValue } from '@/components/calendar/calendar';
+import { humanStatus } from '@/lib/table-format';
 
 const LOCK_SCOPES: LockScope[] = ['DAY', 'WEEK', 'PAYROLL', 'SEMESTER'];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -199,7 +200,9 @@ export default function AttendanceOpsPage() {
                         {l.periodStart.slice(0, 10)} → {l.periodEnd.slice(0, 10)}
                       </TD>
                       <TD>
-                        <Badge tone={l.status === 'ACTIVE' ? 'warning' : 'muted'}>{l.status}</Badge>
+                        <Badge tone={l.status === 'ACTIVE' ? 'warning' : 'muted'}>
+                          {humanStatus(l.status)}
+                        </Badge>
                       </TD>
                       <TD className="text-muted-foreground">{l.reason ?? ''}</TD>
                       <TD className="text-end">
@@ -262,7 +265,7 @@ export default function AttendanceOpsPage() {
                       <TD>
                         <span className="text-muted-foreground">{c.previousStatus ?? '—'}</span>
                         {' → '}
-                        <Badge tone="default">{c.requestedStatus}</Badge>
+                        <Badge tone="default">{humanStatus(c.requestedStatus)}</Badge>
                       </TD>
                       <TD className="max-w-60 truncate text-muted-foreground">{c.reason}</TD>
                       <TD className="font-mono text-xs">

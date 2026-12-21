@@ -19,7 +19,6 @@ import {
   Input,
   Select,
   Textarea,
-  cn,
   useToast,
   type ColumnDef,
 } from '@munaxa/ui';
@@ -28,6 +27,15 @@ import { studentsApi, type ImportResult, type Student } from '@/lib/people';
 import { sectionsApi, type Section } from '@/lib/structure';
 import { StudentEditor, STUDENT_STATUSES, GENDERS } from './student-editor';
 import { SchoolStat } from '@/components/classroom';
+import {
+  OpenLink,
+  PersonCell,
+  RowEnd,
+  RowMenu,
+  humanStatus,
+  initialsOf,
+  shortDate,
+} from '@/components/table-parts';
 
 const STATUS_TONE: Record<string, 'success' | 'muted' | 'warning' | 'danger'> = {
   ACTIVE: 'success',
@@ -98,83 +106,68 @@ export default function StudentsPage() {
     [sections],
   );
 
+  const studentStatus = useCallback(
+    (status: string) => {
+      const label = t(`people.studentStatus.${status}`);
+      return label.startsWith('people.') ? humanStatus(status) : label;
+    },
+    [t],
+  );
+
   const columns = useMemo<ColumnDef<Student>[]>(
     () => [
+      {
+        id: 'name',
+        header: t('table.student'),
+        value: (s) => `${s.firstNameEn} ${s.lastNameEn}`,
+        sortable: true,
+        rowHeader: true,
+        width: 260,
+        // Initials beside a name over its Arabic form — a block, not a line of text.
+        multiline: true,
+        cell: (s) => (
+          <PersonCell
+            initials={initialsOf(s.firstNameEn, s.lastNameEn)}
+            name={`${s.firstNameEn} ${s.lastNameEn}`}
+            sub={`${s.firstNameAr} ${s.lastNameAr}`}
+            subDir="rtl"
+            onOpen={() => openProfile(s)}
+          />
+        ),
+      },
       {
         id: 'studentNo',
         header: t('people.studentNo'),
         value: (s) => s.moeStudentNumber ?? '',
         sortable: true,
-        width: 120,
-        cell: (s) => (
-          <span className="font-mono text-xs text-muted-foreground">
-            {s.moeStudentNumber || '—'}
-          </span>
-        ),
+        cell: (s) => <span className="tabular-nums">{s.moeStudentNumber || '—'}</span>,
       },
       {
-        id: 'name',
-        header: t('common.name'),
-        value: (s) => `${s.firstNameEn} ${s.lastNameEn}`,
+        id: 'class',
+        header: t('table.class'),
+        value: (s) => `${gradeName(s.sectionId)} ${sectionName(s.sectionId)}`,
         sortable: true,
-        rowHeader: true,
-        // An avatar beside a name over its Arabic form — a block, not a line of text.
-        multiline: true,
-        cell: (s) => (
-          <span className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary-strong"
-            >
-              {(s.firstNameEn.trim()[0] ?? '?').toUpperCase()}
-            </span>
-            <span className="min-w-0">
-              <button
-                type="button"
-                className="block truncate text-start font-medium text-foreground hover:text-primary-strong hover:underline"
-                onClick={() => openProfile(s)}
-              >
-                {s.firstNameEn} {s.lastNameEn}
-              </button>
-              <span className="block truncate text-xs text-muted-foreground" dir="rtl">
-                {s.firstNameAr} {s.lastNameAr}
-              </span>
-            </span>
-          </span>
-        ),
-      },
-      {
-        id: 'grade',
-        header: t('structure.grade'),
-        value: (s) => gradeName(s.sectionId),
-        sortable: true,
-      },
-      {
-        id: 'section',
-        header: t('structure.section'),
-        value: (s) => sectionName(s.sectionId),
-        sortable: true,
+        cell: (s) =>
+          s.sectionId ? `${gradeName(s.sectionId)} · ${sectionName(s.sectionId)}` : '—',
       },
       {
         id: 'admitted',
         header: t('people.admitted'),
         value: (s) => s.enrollmentDate ?? '',
         sortable: true,
-        cell: (s) => (
-          <span className="font-mono text-xs">
-            {s.enrollmentDate ? s.enrollmentDate.slice(0, 10) : '—'}
-          </span>
-        ),
+        cell: (s) => shortDate(s.enrollmentDate, locale),
       },
       {
         id: 'status',
         header: t('common.status'),
         value: (s) => s.status,
         sortable: true,
-        cell: (s) => <Badge tone={STATUS_TONE[s.status] ?? 'muted'}>{s.status}</Badge>,
+        cell: (s) => (
+          <Badge tone={STATUS_TONE[s.status] ?? 'muted'}>{studentStatus(s.status)}</Badge>
+        ),
       },
     ],
-    [t, gradeName, sectionName, openProfile],
+    [t, locale, gradeName, sectionName, openProfile, studentStatus],
   );
 
   // Grades + sections for the filter dropdowns (derived from the sections master list).
@@ -321,7 +314,7 @@ export default function StudentsPage() {
                 <option value="">{t('people.allStatuses')}</option>
                 {STUDENT_STATUSES.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {studentStatus(s)}
                   </option>
                 ))}
               </Select>
@@ -389,7 +382,7 @@ export default function StudentsPage() {
           labels={labels}
           searchable={false}
           rowHeight={56}
-          rowActionsWidth={132}
+          rowActionsWidth={120}
           aria-label={t('nav.students')}
           emptyState={
             <EmptyState
@@ -397,17 +390,20 @@ export default function StudentsPage() {
             />
           }
           rowActions={(s) => (
-            <div className="flex items-center justify-end gap-1">
-              <IconButton label={t('people.view')} onClick={() => openProfile(s)}>
-                <EyeIcon />
-              </IconButton>
-              <IconButton label={t('people.edit')} onClick={() => setEditing(s)}>
-                <PencilIcon />
-              </IconButton>
-              <IconButton label={t('common.delete')} onClick={() => void remove(s)} danger>
-                <TrashIcon />
-              </IconButton>
-            </div>
+            <RowEnd>
+              <OpenLink label={t('table.open')} onClick={() => openProfile(s)} />
+              <RowMenu
+                label={t('table.more')}
+                items={[
+                  { label: t('people.edit'), onSelect: () => setEditing(s) },
+                  {
+                    label: t('common.delete'),
+                    onSelect: () => void remove(s),
+                    destructive: true,
+                  },
+                ]}
+              />
+            </RowEnd>
           )}
         />
 
@@ -467,34 +463,6 @@ function StatCard({ label, value, loading }: { label: string; value: number; loa
   return <SchoolStat label={label} value={value.toLocaleString('en-GB')} loading={loading} />;
 }
 
-/** Square icon action button used in the directory row. */
-function IconButton({
-  label,
-  onClick,
-  danger,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  danger?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={cn(
-        'flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent',
-        danger ? 'hover:text-destructive' : 'hover:text-foreground',
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
 function iconProps(size = 16) {
   return {
     width: size,
@@ -507,32 +475,6 @@ function iconProps(size = 16) {
     strokeLinejoin: 'round' as const,
     'aria-hidden': true,
   };
-}
-
-function EyeIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  );
-}
-
-function PencilIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16v4Z" />
-      <path d="m13.5 6.5 4 4" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg {...iconProps()}>
-      <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13" />
-    </svg>
-  );
 }
 
 function PlusIcon() {

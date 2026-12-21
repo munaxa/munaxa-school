@@ -35,6 +35,7 @@ import {
   type GradeRecordRow,
   type TeacherClass,
 } from '@/lib/classroom';
+import { humanStatus } from '@/lib/table-format';
 
 type Tab = 'overview' | 'students' | 'grades';
 
@@ -238,7 +239,9 @@ function StudentsTab({ sectionId }: { sectionId: string }) {
                 </span>
               </TD>
               <TD>
-                <Badge tone={s.status === 'ACTIVE' ? 'success' : 'muted'}>{s.status}</Badge>
+                <Badge tone={s.status === 'ACTIVE' ? 'success' : 'muted'}>
+                  {humanStatus(s.status)}
+                </Badge>
               </TD>
             </TR>
           ))}

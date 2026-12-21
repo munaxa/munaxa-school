@@ -632,7 +632,13 @@
     "subjectsTaught": "Subjects taught",
     "noSubjects": "No subjects yet",
     "stopTeaching": "Stop teaching",
-    "stopTeachingConfirm": "Take this person off the teaching staff? Their employee record and the lessons they have already taught are kept — they simply stop appearing here and in the timetable’s teacher picker."
+    "stopTeachingConfirm": "Take this person off the teaching staff? Their employee record and the lessons they have already taught are kept — they simply stop appearing here and in the timetable’s teacher picker.",
+    "studentStatus": {
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive",
+      "GRADUATED": "Graduated",
+      "WITHDRAWN": "Withdrawn"
+    }
   },
   "cards": {
     "title": "Student cards",
@@ -2332,5 +2338,15 @@
     "saveFailed": "Could not save the sign-in setting",
     "ownPasskeys": "My own passkeys",
     "passkeys": "Passkeys"
+  },
+  "table": {
+    "open": "Open",
+    "more": "More actions",
+    "student": "Student",
+    "employee": "Employee",
+    "parent": "Parent",
+    "class": "Class",
+    "job": "Job",
+    "family": "Family"
   }
 }
