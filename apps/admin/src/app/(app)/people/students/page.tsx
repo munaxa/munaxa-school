@@ -18,10 +18,8 @@ import {
   Input,
   Select,
   Textarea,
-  useToast,
   type ColumnDef,
 } from '@munaxa/ui';
-import { useConfirm } from '@/components/confirm';
 import { studentsApi, type ImportResult, type Student } from '@/lib/people';
 import { sectionsApi, type Section } from '@/lib/structure';
 import { StudentEditor, STUDENT_STATUSES, GENDERS } from './student-editor';
@@ -46,8 +44,6 @@ const STATUS_TONE: Record<string, 'success' | 'muted' | 'warning' | 'danger'> = 
 
 export default function StudentsPage() {
   const { t, locale } = useI18n();
-  const toast = useToast();
-  const confirm = useConfirm();
   const router = useRouter();
   const labels = useGridLabels();
   const [students, setStudents] = useState<Student[]>([]);
@@ -246,17 +242,6 @@ export default function StudentsPage() {
     URL.revokeObjectURL(url);
   }
 
-  async function remove(student: Student) {
-    if (!(await confirm())) return;
-    try {
-      await studentsApi.remove(student.id);
-      toast.success(t('people.studentDeleted'));
-      await load(search.trim() || undefined);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Delete failed');
-    }
-  }
-
   return (
     <Shell>
       <div className="mx-auto w-full max-w-7xl space-y-6">
@@ -395,12 +380,9 @@ export default function StudentsPage() {
               <RowMenu
                 label={t('table.more')}
                 items={[
+                  // Delete lives in the student's profile, shown only for a record entered by
+                  // mistake (owner, 21 Dec 2026); a student who leaves is withdrawn instead.
                   { label: t('people.edit'), onSelect: () => setEditing(s) },
-                  {
-                    label: t('common.delete'),
-                    onSelect: () => void remove(s),
-                    destructive: true,
-                  },
                 ]}
               />
             </RowEnd>
