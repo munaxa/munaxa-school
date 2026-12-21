@@ -6,10 +6,6 @@ import { useI18n } from '@/components/i18n-provider';
 import { useGridLabels } from '@/components/grid-labels';
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   EmptyState,
   EntityPicker,
   Field,
@@ -113,45 +109,39 @@ export default function ClinicPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
-        <PageHeader title={t('nav.clinic')} />
+      <div className="mx-auto max-w-7xl space-y-6">
+        <PageHeader title={t('nav.clinic')} description={t('clinic.pageHint')} />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('clinic.recordVisit')}</CardTitle>
-            </CardHeader>
-            <CardContent>
+        {/* The visits on the left, the forms at the side (owner's School look, 21 Dec 2026). */}
+        <div className="grid items-start gap-5 lg:grid-cols-[1fr_22rem]">
+          <section className="min-w-0 space-y-3">
+            <h2 className="text-[17px] font-semibold">{t('clinic.recentVisits')}</h2>
+            <SchoolGrid
+              rows={visits}
+              columns={visitColumns}
+              getRowId={(v) => v.id}
+              getRowLabel={(v) => nameById.get(v.studentId) ?? v.studentId}
+              labels={labels}
+              aria-label={t('clinic.recentVisits')}
+              emptyState={<EmptyState title={t('clinic.noVisits')} />}
+            />
+          </section>
+          <aside className="space-y-5">
+            <section className="school-panel p-5">
+              <h3 className="mb-4 text-[17px] font-semibold">{t('clinic.recordVisit')}</h3>
               <CreateVisit onDone={load} onError={setError} />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('clinic.medicalRecord')}</CardTitle>
-            </CardHeader>
-            <CardContent>
+            </section>
+            <section className="school-panel p-5">
+              <h3 className="mb-4 text-[17px] font-semibold">{t('clinic.medicalRecord')}</h3>
               <RecordEditor onError={setError} />
-            </CardContent>
-          </Card>
+            </section>
+          </aside>
         </div>
-
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-medium">{t('clinic.recentVisits')}</h2>
-          <SchoolGrid
-            rows={visits}
-            columns={visitColumns}
-            getRowId={(v) => v.id}
-            getRowLabel={(v) => nameById.get(v.studentId) ?? v.studentId}
-            labels={labels}
-            aria-label={t('clinic.recentVisits')}
-            emptyState={<EmptyState title={t('clinic.noVisits')} />}
-          />
-        </section>
       </div>
     </Shell>
   );
@@ -201,7 +191,7 @@ function CreateVisit({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="grid gap-2">
+    <form onSubmit={(e) => void submit(e)} className="grid gap-3">
       <Field label={t('clinic.student')}>
         <EntityPicker value={studentId} onChange={setStudentId} load={loadStudentOptions} />
       </Field>
@@ -315,7 +305,7 @@ function RecordEditor({ onError }: { onError: (m: string) => void }) {
   }
 
   return (
-    <form onSubmit={(e) => void save(e)} className="grid gap-2">
+    <form onSubmit={(e) => void save(e)} className="grid gap-3">
       <Field label={t('clinic.student')}>
         <EntityPicker
           value={studentId}

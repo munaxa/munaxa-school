@@ -7,10 +7,6 @@ import { useGridLabels } from '@/components/grid-labels';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   EmptyState,
   EntityPicker,
   Field,
@@ -119,35 +115,32 @@ export default function PresencePage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-4xl space-y-6">
-        <PageHeader title={t('nav.presence')} />
+      <div className="mx-auto max-w-7xl space-y-6">
+        <PageHeader title={t('nav.presence')} description={t('presence.pageHint')} />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('presence.recordEvent')}</CardTitle>
-          </CardHeader>
-          <CardContent>
+        {/* The events on the left, the form at the side (owner's School look, 21 Dec 2026). */}
+        <div className="grid items-start gap-5 lg:grid-cols-[1fr_22rem]">
+          <section className="min-w-0 space-y-3">
+            <h2 className="text-[17px] font-semibold">{t('presence.recentEvents')}</h2>
+            <SchoolGrid
+              rows={events}
+              columns={eventColumns}
+              getRowId={(ev) => ev.id}
+              getRowLabel={(ev) => nameById.get(ev.studentId) ?? ev.studentId}
+              labels={labels}
+              aria-label={t('presence.recentEvents')}
+              emptyState={<EmptyState title={t('presence.noEvents')} />}
+            />
+          </section>
+          <section className="school-panel p-5">
+            <h3 className="mb-4 text-[17px] font-semibold">{t('presence.recordEvent')}</h3>
             <RecordEvent onDone={load} onError={setError} />
-          </CardContent>
-        </Card>
-
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-medium">{t('presence.recentEvents')}</h2>
-          <SchoolGrid
-            rows={events}
-            columns={eventColumns}
-            getRowId={(ev) => ev.id}
-            getRowLabel={(ev) => nameById.get(ev.studentId) ?? ev.studentId}
-            labels={labels}
-            aria-label={t('presence.recentEvents')}
-            emptyState={<EmptyState title={t('presence.noEvents')} />}
-          />
-        </section>
+          </section>
+        </div>
       </div>
     </Shell>
   );
@@ -190,7 +183,7 @@ function RecordEvent({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="grid gap-2 sm:grid-cols-2">
+    <form onSubmit={(e) => void submit(e)} className="grid gap-3">
       <Field label={t('presence.student')} className="sm:col-span-2">
         <EntityPicker value={studentId} onChange={setStudentId} load={loadStudentOptions} />
       </Field>

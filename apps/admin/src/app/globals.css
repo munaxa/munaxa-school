@@ -447,6 +447,16 @@
 }
 
 /* A page's pickers in one white bar, and a white side panel (Attendance, Academics: 21 Dec 2026). */
+/* Calm field labels: sentence case, not small CAPS (owner, 21 Dec 2026). */
+.school-page label.font-mono.uppercase,
+.school-page .font-mono.uppercase.tracking-wide:is(.text-xs, .text-\[10px\], .text-\[11px\]) {
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 /* Folder tabs: the picked tab joins the page under it (owner, 21 Dec 2026). */
 .school-tabs > [role='tablist'] {
   display: flex;
@@ -504,7 +514,7 @@
   border-end-end-radius: 1.25rem;
   background: color-mix(in oklch, var(--primary-500) 5%, var(--card));
 }
-.school-tabpanel > * > * + * {
+.school-tabpanel > :not(.grid) > * + * {
   margin-top: 1.25rem;
 }
 
