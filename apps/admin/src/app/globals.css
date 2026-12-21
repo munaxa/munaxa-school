@@ -447,6 +447,54 @@
 }
 
 /* A page's pickers in one white bar, and a white side panel (Attendance, Academics: 21 Dec 2026). */
+/* Folder tabs: the picked tab joins the page under it (owner, 21 Dec 2026). */
+.school-tabs > [role='tablist'] {
+  display: flex;
+  height: auto;
+  gap: 0.25rem;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.school-tabs > [role='tablist'] > [role='tab'] {
+  position: relative;
+  flex: none;
+  padding: 0.875rem 2rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 1rem 1rem 0 0;
+  background: color-mix(in oklch, var(--primary-500) 7%, transparent);
+  color: var(--muted-foreground);
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+.school-tabs > [role='tablist'] > [role='tab'][aria-selected='true'] {
+  z-index: 1;
+  margin-bottom: -1px;
+  padding-bottom: calc(0.875rem + 1px);
+  border-color: color-mix(in oklch, var(--primary-500) 14%, transparent);
+  background: color-mix(in oklch, var(--primary-500) 5%, var(--card));
+  color: var(--primary-800);
+}
+.dark .school-tabs > [role='tablist'] > [role='tab'][aria-selected='true'] {
+  color: var(--foreground);
+}
+.school-tabpanel {
+  margin-top: 0;
+  padding: 1.25rem;
+  border: 1px solid color-mix(in oklch, var(--primary-500) 14%, transparent);
+  border-start-start-radius: 0;
+  border-start-end-radius: 1.25rem;
+  border-end-start-radius: 1.25rem;
+  border-end-end-radius: 1.25rem;
+  background: color-mix(in oklch, var(--primary-500) 5%, var(--card));
+}
+.school-tabpanel > * > * + * {
+  margin-top: 1.25rem;
+}
+
 .school-bar,
 .school-panel {
   border-radius: 1.25rem;

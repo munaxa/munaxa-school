@@ -29,19 +29,19 @@ export default function AcademicsPage() {
             </Button>
           }
         />
-        <Tabs value={tab} onValueChange={setTab}>
+        <Tabs value={tab} onValueChange={setTab} className="school-tabs">
           <TabsList>
             <TabsTrigger value="homework">{t('academics.homework')}</TabsTrigger>
             <TabsTrigger value="grades">{t('academics.grades')}</TabsTrigger>
             <TabsTrigger value="behaviour">{t('academics.behavior')}</TabsTrigger>
           </TabsList>
-          <TabsContent value="homework" className="pt-4">
+          <TabsContent value="homework" className="school-tabpanel">
             <HomeworkTab />
           </TabsContent>
-          <TabsContent value="grades" className="pt-4">
+          <TabsContent value="grades" className="school-tabpanel">
             <GradesTab />
           </TabsContent>
-          <TabsContent value="behaviour" className="pt-4">
+          <TabsContent value="behaviour" className="school-tabpanel">
             <BehaviourTab />
           </TabsContent>
         </Tabs>
