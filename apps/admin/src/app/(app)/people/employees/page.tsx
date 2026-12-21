@@ -254,7 +254,7 @@ export default function EmployeesPage() {
           labels={labels}
           searchable={false}
           rowHeight={60}
-          rowActionsWidth={canManage ? 120 : 88}
+          rowActionsWidth={canManage ? 150 : 108}
           aria-label={t('nav.hr')}
           emptyState={<EmptyState title={t('people.noStaff')} />}
           rowActions={(e) => (

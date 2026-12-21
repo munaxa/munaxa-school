@@ -176,7 +176,7 @@ export default function ParentsPage() {
           aria-label={t('nav.parents')}
           emptyState={<EmptyState title={t('people.noParents')} />}
           rowHeight={56}
-          rowActionsWidth={88}
+          rowActionsWidth={108}
           rowActions={(p) => (
             <RowEnd>
               <OpenLink label={t('table.open')} onClick={() => setViewing(p)} />

@@ -10,6 +10,7 @@
 import Link from 'next/link';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
+import { ArrowRight, MoreHorizontal } from '@munaxa/platform/icons';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,7 +66,7 @@ export function PersonCell({
   );
 }
 
-/** The one way into a row: "Open →". */
+/** The one way into a row: an "Open →" button (owner, 21 Dec). */
 export function OpenLink({
   label,
   href,
@@ -78,13 +79,11 @@ export function OpenLink({
   const body = (
     <>
       {label}
-      <span aria-hidden="true" className="text-base leading-none rtl:-scale-x-100">
-        →
-      </span>
+      <ArrowRight aria-hidden="true" className="size-4 rtl:-scale-x-100" />
     </>
   );
   const className =
-    'inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-sm font-semibold text-primary-strong hover:underline';
+    'inline-flex h-8 items-center gap-1.5 rounded-lg border border-primary/25 bg-primary/5 px-3 text-sm font-semibold text-primary-strong transition-colors hover:bg-primary/10';
   return href ? (
     <Link href={href} className={className}>
       {body}
@@ -114,11 +113,9 @@ export function RowMenu({ label, items }: { label: string; items: RowMenuItem[] 
       <DropdownMenuTrigger
         aria-label={label}
         title={label}
-        className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
-        <span aria-hidden="true" className="text-base leading-none tracking-wider">
-          •••
-        </span>
+        <MoreHorizontal aria-hidden="true" className="size-5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {items.map((item) => (

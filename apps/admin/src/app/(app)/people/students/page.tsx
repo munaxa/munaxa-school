@@ -382,7 +382,7 @@ export default function StudentsPage() {
           labels={labels}
           searchable={false}
           rowHeight={56}
-          rowActionsWidth={120}
+          rowActionsWidth={150}
           aria-label={t('nav.students')}
           emptyState={
             <EmptyState
