@@ -251,6 +251,8 @@
     "signIn": "Sign-in and passkeys"
   },
   "dashboard": {
+    "inToday": "students in today",
+    "openAttendance": "Open attendance",
     "title": "Overview",
     "subtitle": "Welcome back. Here's quick access to the areas you can manage.",
     "yourAccess": "Your access",

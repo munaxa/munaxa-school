@@ -37,6 +37,7 @@ import {
   type PaymentMethod,
 } from '@/lib/families';
 import { SchoolStat } from '@/components/classroom';
+import { StatBoard, StatLead } from '@/components/stat-board';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
 const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-GB') : '—');
@@ -536,18 +537,22 @@ function FinanceDashboardPanel({
   const k = overview.kpis;
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <StatBoard
+        lead={
+          <StatLead
+            label="Overdue accounts"
+            value={String(k.overdueAccounts)}
+            hint="past an installment date"
+            action={{ label: 'Collections', href: '/finance/collections' }}
+          />
+        }
+      >
         <Metric label="Total outstanding" value={jod(k.totalOutstanding)} />
-        <Metric label="Collected today" value={jod(k.collectedToday)} />
-        <Metric label="Collected this month" value={jod(k.collectedThisMonth)} />
-        <Metric
-          label="Overdue accounts"
-          value={String(k.overdueAccounts)}
-          alert={k.overdueAccounts > 0}
-        />
         <Metric label="Pending installments" value={String(k.pendingInstallments)} />
+        <Metric label="Collected today" value={jod(k.collectedToday)} />
         <Metric label="Active payment plans" value={String(k.activePaymentPlans)} />
-      </div>
+        <Metric label="Collected this month" value={jod(k.collectedThisMonth)} />
+      </StatBoard>
 
       <Card>
         <CardHeader>
@@ -664,8 +669,8 @@ function FinanceDashboardPanel({
   );
 }
 
-function Metric({ label, value, alert }: { label: string; value: string; alert?: boolean }) {
-  return <SchoolStat label={label} value={value} {...(alert ? { tone: 'rose' as const } : {})} />;
+function Metric({ label, value }: { label: string; value: string }) {
+  return <SchoolStat label={label} value={value} />;
 }
 
 function MetricNode({ label, children }: { label: string; children: React.ReactNode }) {

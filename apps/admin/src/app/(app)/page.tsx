@@ -7,12 +7,12 @@ import { useI18n } from '@/components/i18n-provider';
 import { usePrivacy } from '@/components/privacy-provider';
 import { dashboardApi, type DashboardOverview } from '@/lib/dashboard';
 import { financeApi, type FinanceDashboard } from '@/lib/finance';
-import { NavIcon, type NavIconKey } from '@/components/nav-icons';
+import { NavIcon } from '@/components/nav-icons';
 import type { Locale } from '@/lib/i18n';
 import { Button, Card, CardContent, EmptyState, Skeleton, cn } from '@munaxa/ui';
+import { StatBoard, StatCard, StatLead } from '@/components/stat-board';
 
 type Translate = (k: string) => string;
-type Tone = 'primary' | 'cool' | 'warm';
 
 // Chart palette — semantic design tokens (amber/late, blue/excused, grey/absent).
 const LATE = 'var(--warning)';
@@ -138,37 +138,40 @@ function Dashboard() {
         <KpiSkeleton />
       ) : (
         <>
-          {/* KPI row */}
-          <section className="school-stagger grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            <Kpi
-              icon="students"
-              tone="primary"
+          {/* Figures: one big card for today's attendance, light teal cards for the rest (owner,
+              21 Dec 2026, like Work). */}
+          <StatBoard
+            lead={
+              <StatLead
+                label={t('dashboard.attendanceToday')}
+                value={rate !== null ? `${rate}%` : '—'}
+                hint={
+                  att && att.total > 0
+                    ? [
+                        `${formatNumber(att.present + att.late, locale)} / ${formatNumber(att.total, locale)} ${t('dashboard.inToday')}`,
+                        attendanceDelta !== null
+                          ? deltaText(attendanceDelta, t('dashboard.vsYesterday'), '%')
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : undefined
+                }
+                action={{ label: t('dashboard.openAttendance'), href: '/attendance' }}
+              />
+            }
+          >
+            <StatCard
               label={t('dashboard.totalStudents')}
+              hint={deltaText(data.deltas.studentsThisMonth, t('dashboard.fromLastMonth'))}
               value={formatNumber(data.students, locale)}
-              delta={{ value: data.deltas.studentsThisMonth, suffix: t('dashboard.fromLastMonth') }}
-              spark={data.sparklines.students}
             />
-            <Kpi
-              icon="attendance"
-              tone="cool"
-              label={t('dashboard.attendanceToday')}
-              value={rate !== null ? `${rate}%` : '—'}
-              delta={
-                attendanceDelta !== null
-                  ? { value: attendanceDelta, suffix: t('dashboard.vsYesterday'), unit: '%' }
-                  : undefined
-              }
-              spark={markedRates}
-              sparkTone="cool"
-            />
-            <Kpi
-              icon="enrollment"
-              tone="warm"
+            <StatCard
               label={t('dashboard.newAdmissions')}
+              hint={t('finance.thisMonth')}
               value={formatNumber(data.deltas.studentsThisMonth, locale)}
             />
-            <SensitiveKpi
-              icon="finance"
+            <SensitiveStat
               label={t('dashboard.collectedFees')}
               canFinance={canFinance}
               masked={masked('kpi.collected')}
@@ -178,8 +181,7 @@ function Dashboard() {
               }
               t={t}
             />
-            <SensitiveKpi
-              icon="reports"
+            <SensitiveStat
               label={t('dashboard.outstandingBalance')}
               canFinance={canFinance}
               masked={masked('kpi.outstanding')}
@@ -187,7 +189,7 @@ function Dashboard() {
               value={data.finance ? formatMoneyCompact(data.finance.outstanding, locale) : '—'}
               t={t}
             />
-          </section>
+          </StatBoard>
 
           {/* Attendance + Fee collection */}
           <section className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
@@ -232,53 +234,13 @@ function Dashboard() {
 // ---------------------------------------------------------------------------
 // KPI cards
 // ---------------------------------------------------------------------------
-function Kpi({
-  icon,
-  label,
-  value,
-  tone = 'primary',
-  delta,
-  spark,
-  sparkTone = 'primary',
-}: {
-  icon: NavIconKey;
-  label: string;
-  value: string;
-  tone?: Tone;
-  delta?: { value: number; suffix: string; unit?: string } | undefined;
-  spark?: number[] | undefined;
-  sparkTone?: Tone;
-}) {
-  return (
-    <div className={cn('school-tile h-full', tileTone[tone])}>
-      <div className="flex h-full flex-col gap-3 p-5">
-        <div className="flex items-center justify-between">
-          <span
-            className={cn(
-              'school-tile-icon flex h-10 w-10 items-center justify-center rounded-full',
-              chipTone[tone],
-            )}
-            aria-hidden="true"
-          >
-            <NavIcon name={icon} />
-          </span>
-          {spark && spark.length >= 2 ? <Sparkline values={spark} tone={sparkTone} /> : null}
-        </div>
-        <div>
-          <p className="truncate text-sm text-muted-foreground">{label}</p>
-          <p className="mt-0.5 font-display text-[26px] font-semibold tabular-nums tracking-tight">
-            {value}
-          </p>
-          {delta ? <DeltaChip value={delta.value} suffix={delta.suffix} unit={delta.unit} /> : null}
-        </div>
-      </div>
-    </div>
-  );
+/** "+9 from last month": a change with its sign, for the second line of a card. */
+function deltaText(value: number, suffix: string, unit = ''): string {
+  return `${value >= 0 ? '+' : ''}${value}${unit} ${suffix}`;
 }
 
-/** A finance KPI: locked ("Restricted") without finance:read, otherwise masked-until-revealed. */
-function SensitiveKpi({
-  icon,
+/** A finance figure: locked without finance:read, otherwise hidden until the user shows it. */
+function SensitiveStat({
   label,
   value,
   canFinance,
@@ -286,7 +248,6 @@ function SensitiveKpi({
   onReveal,
   t,
 }: {
-  icon: NavIconKey;
   label: string;
   value: string;
   canFinance: boolean;
@@ -294,132 +255,45 @@ function SensitiveKpi({
   onReveal: () => void;
   t: Translate;
 }) {
-  return (
-    <Card className={cn('h-full', canFinance ? 'border-warning/30' : 'border-dashed')}>
-      <CardContent className="relative flex h-full flex-col gap-3 p-5">
-        <div className="flex items-center justify-between">
-          <span
-            className={cn(
-              'flex h-10 w-10 items-center justify-center rounded-xl',
-              canFinance ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground',
-            )}
-            aria-hidden="true"
-          >
-            <NavIcon name={icon} />
-          </span>
-          <span
-            className={cn(
-              'flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold',
-              canFinance ? 'bg-warning/10 text-warning' : 'bg-muted text-muted-foreground',
-            )}
-          >
-            <LockGlyph />
-            {canFinance ? t('privacy.on') : t('privacy.restricted')}
-          </span>
-        </div>
-        <div>
-          <p className="truncate text-sm text-muted-foreground">{label}</p>
-          {!canFinance ? (
-            <>
-              <p className="mt-0.5 font-display text-[26px] font-semibold tracking-tight text-muted-foreground/50">
-                — — —
-              </p>
-              <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                {t('privacy.requiresFinance')}
-              </p>
-            </>
-          ) : masked ? (
-            <>
-              <p className="mt-0.5 font-mono text-[26px] font-semibold tracking-[0.15em] text-warning/70">
-                ••• •••
-              </p>
-              <button
-                type="button"
-                onClick={onReveal}
-                className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-warning/40 bg-warning/5 px-2 py-1 text-[11px] font-semibold text-warning transition-colors hover:bg-warning/10"
-              >
-                <EyeGlyph />
-                {t('privacy.revealForSession')}
-              </button>
-            </>
-          ) : (
-            <p className="mt-0.5 font-display text-[26px] font-semibold tabular-nums tracking-tight">
-              {value}
-            </p>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function DeltaChip({
-  value,
-  suffix,
-  unit,
-}: {
-  value: number;
-  suffix: string;
-  unit?: string | undefined;
-}) {
-  const up = value >= 0;
-  return (
-    <p
-      className={cn(
-        'mt-1.5 flex items-center gap-1 text-[11px] font-semibold',
-        up ? 'text-accent-cool' : 'text-accent-warm',
-      )}
-    >
-      <span aria-hidden="true">{up ? '▲' : '▼'}</span>
-      <span className="tabular-nums">
-        {up ? '+' : ''}
-        {value}
-        {unit ?? ''}
-      </span>
-      <span className="font-normal text-muted-foreground">{suffix}</span>
-    </p>
-  );
-}
-
-function Sparkline({ values, tone = 'primary' }: { values: number[]; tone?: Tone }) {
-  const w = 72;
-  const h = 28;
-  const pad = 2;
-  const max = Math.max(...values);
-  const min = Math.min(...values);
-  const range = max - min || 1;
-  const points = values
-    .map((v, i) => {
-      const x = pad + (i / (values.length - 1)) * (w - 2 * pad);
-      const y = h - pad - ((v - min) / range) * (h - 2 * pad);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} fill="none" aria-hidden="true">
-      <polyline
-        points={points}
-        className={strokeTone[tone]}
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+  if (!canFinance) {
+    return (
+      <StatCard
+        label={label}
+        hint={t('privacy.requiresFinance')}
+        value={<span className="text-muted-foreground/60 text-xl">— — —</span>}
       />
-    </svg>
-  );
+    );
+  }
+  if (masked) {
+    return (
+      <StatCard
+        label={label}
+        hint={t('privacy.on')}
+        value={
+          <button
+            type="button"
+            onClick={onReveal}
+            className="border-primary/30 text-primary-strong hover:bg-primary/5 inline-flex items-center gap-1.5 rounded-lg border bg-card px-2.5 py-1 font-sans text-xs font-semibold"
+          >
+            <EyeGlyph />
+            {t('privacy.revealForSession')}
+          </button>
+        }
+      />
+    );
+  }
+  return <StatCard label={label} value={value} />;
 }
 
 function KpiSkeleton() {
   return (
-    <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Card key={i} className="h-full">
-          <CardContent className="flex h-full flex-col gap-3 p-5">
-            <Skeleton className="h-10 w-10 rounded-xl" />
-            <Skeleton className="h-3 w-20 rounded" />
-            <Skeleton className="h-6 w-16 rounded" />
-          </CardContent>
-        </Card>
-      ))}
+    <section className="grid gap-4 lg:grid-cols-[1.25fr_2fr]">
+      <Skeleton className="h-48 rounded-[1.25rem]" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-[5.25rem] rounded-[1.25rem]" />
+        ))}
+      </div>
     </section>
   );
 }
@@ -1075,23 +949,6 @@ function Dots() {
 // ---------------------------------------------------------------------------
 // Tones + helpers
 // ---------------------------------------------------------------------------
-/** Soft tinted tile per tone (`.school-tile--*` in globals.css). */
-const tileTone: Record<Tone, string> = {
-  primary: 'school-tile--teal',
-  cool: 'school-tile--sky',
-  warm: 'school-tile--sand',
-};
-const chipTone: Record<Tone, string> = {
-  primary: 'bg-primary/10 text-primary-strong',
-  cool: 'bg-accent-cool/10 text-accent-cool',
-  warm: 'bg-accent-warm/10 text-accent-warm',
-};
-const strokeTone: Record<Tone, string> = {
-  primary: 'stroke-primary-strong',
-  cool: 'stroke-accent-cool',
-  warm: 'stroke-accent-warm',
-};
-
 function greetingFor(d: Date): 'greetingMorning' | 'greetingAfternoon' | 'greetingEvening' {
   const h = d.getHours();
   if (h < 12) return 'greetingMorning';

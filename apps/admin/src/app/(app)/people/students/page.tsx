@@ -298,37 +298,12 @@ export default function StudentsPage() {
         ) : null}
 
         {/* Statistics */}
-        <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          <StatCard
-            label={t('people.statTotal')}
-            value={stats.total}
-            tone="primary"
-            loading={loading}
-          />
-          <StatCard
-            label={t('people.statActive')}
-            value={stats.ACTIVE}
-            tone="cool"
-            loading={loading}
-          />
-          <StatCard
-            label={t('people.statInactive')}
-            value={stats.INACTIVE}
-            tone="muted"
-            loading={loading}
-          />
-          <StatCard
-            label={t('people.statGraduated')}
-            value={stats.GRADUATED}
-            tone="warm"
-            loading={loading}
-          />
-          <StatCard
-            label={t('people.statWithdrawn')}
-            value={stats.WITHDRAWN}
-            tone="danger"
-            loading={loading}
-          />
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <StatCard label={t('people.statTotal')} value={stats.total} loading={loading} />
+          <StatCard label={t('people.statActive')} value={stats.ACTIVE} loading={loading} />
+          <StatCard label={t('people.statInactive')} value={stats.INACTIVE} loading={loading} />
+          <StatCard label={t('people.statGraduated')} value={stats.GRADUATED} loading={loading} />
+          <StatCard label={t('people.statWithdrawn')} value={stats.WITHDRAWN} loading={loading} />
         </section>
 
         {/* Search + filters */}
@@ -488,32 +463,8 @@ export default function StudentsPage() {
 }
 
 /** Compact KPI tile for the directory statistics row. */
-function StatCard({
-  label,
-  value,
-  tone,
-  loading,
-}: {
-  label: string;
-  value: number;
-  tone: 'primary' | 'cool' | 'warm' | 'danger' | 'muted';
-  loading: boolean;
-}) {
-  const tileTone = {
-    primary: 'teal',
-    cool: 'sky',
-    warm: 'sand',
-    danger: 'rose',
-    muted: 'teal',
-  } as const;
-  return (
-    <SchoolStat
-      label={label}
-      value={value.toLocaleString('en-GB')}
-      tone={tileTone[tone]}
-      loading={loading}
-    />
-  );
+function StatCard({ label, value, loading }: { label: string; value: number; loading: boolean }) {
+  return <SchoolStat label={label} value={value.toLocaleString('en-GB')} loading={loading} />;
 }
 
 /** Square icon action button used in the directory row. */

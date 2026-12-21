@@ -213,7 +213,7 @@ export default function EmployeesPage() {
           <Kpi label={t('people.kpiStaff')} value={employees.length} />
           <Kpi label={t('people.kpiTeachers')} value={teachingCount} />
           <Kpi label={t('people.kpiEmployees')} value={employees.length - teachingCount} />
-          <Kpi label={t('people.kpiActive')} value={activeCount} tone="text-accent-cool" />
+          <Kpi label={t('people.kpiActive')} value={activeCount} />
         </section>
 
         {/* Filters */}
@@ -302,6 +302,6 @@ export default function EmployeesPage() {
   );
 }
 
-function Kpi({ label, value, tone }: { label: string; value: number; tone?: string }) {
-  return <SchoolStat label={label} value={value} {...(tone ? { tone: 'sky' as const } : {})} />;
+function Kpi({ label, value }: { label: string; value: number }) {
+  return <SchoolStat label={label} value={value} />;
 }

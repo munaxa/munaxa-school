@@ -17,6 +17,7 @@ import {
 import { CapacityMeter, RouteStatusBadge } from './components';
 import { UNZONED, useDebouncedValue, type RouteVM, type TransportData } from './lib';
 import { SchoolStat } from '@/components/classroom';
+import { StatBoard, StatLead } from '@/components/stat-board';
 
 type SortKey = 'name' | 'occupancy' | 'exceeded';
 type StatusFilter = 'all' | 'normal' | 'near' | 'exceeded';
@@ -70,16 +71,11 @@ export function RouteDashboard({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <StatBoard lead={<StatLead label={t('transport.stats.overCapacity')} value={stats.over} />}>
         <Stat label={t('transport.stats.routes')} value={stats.routes} />
         <Stat label={t('transport.stats.seats')} value={stats.seats} />
         <Stat label={t('transport.stats.assigned')} value={stats.assigned} />
-        <Stat
-          label={t('transport.stats.overCapacity')}
-          value={stats.over}
-          tone={stats.over > 0 ? 'danger' : 'muted'}
-        />
-      </div>
+      </StatBoard>
 
       <div className="flex flex-wrap items-end gap-2">
         <Field label={t('common.search')} className="flex-1 min-w-48">
@@ -132,22 +128,8 @@ export function RouteDashboard({
   );
 }
 
-function Stat({
-  label,
-  value,
-  tone = 'default',
-}: {
-  label: string;
-  value: number;
-  tone?: 'default' | 'danger' | 'muted';
-}) {
-  return (
-    <SchoolStat
-      label={label}
-      value={value}
-      {...(tone === 'danger' ? { tone: 'rose' as const } : {})}
-    />
-  );
+function Stat({ label, value }: { label: string; value: number }) {
+  return <SchoolStat label={label} value={value} />;
 }
 
 function RouteCard({

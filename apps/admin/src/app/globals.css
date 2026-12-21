@@ -155,42 +155,38 @@
 
 /*
  * Classroom look (2 Dec 2026, from the owner's school-dashboard reference; ideas only, nothing
- * copied). Soft tinted number tiles, rounded cards and a floating save bar, all built from the
+ * copied). Rounded cards and a floating save bar, all built from the
  * School theme tokens so light, dark and the teal palette follow automatically.
  */
 @layer components {
-  .school-tile {
+  /* Number cards (owner, 21 Dec 2026, like Work's 13 Dec rule "coloured cards are AI typical
+     design"): one colour only. One big dark teal card for what needs doing, and very light teal
+     cards with a soft shadow for the other figures. Built from the School palette tokens. */
+  .school-stat {
     border-radius: 1.25rem;
-    border: 1px solid color-mix(in oklch, var(--tile-tone) 22%, transparent);
-    background: color-mix(in oklch, var(--tile-tone) 11%, var(--card));
+    border: 1px solid color-mix(in oklch, var(--primary-500) 18%, transparent);
+    background: color-mix(in oklch, var(--primary-500) 7%, var(--card));
     color: var(--card-foreground);
+    box-shadow:
+      0 6px 18px -4px rgb(8 48 54 / 0.14),
+      0 1px 3px rgb(8 48 54 / 0.08);
   }
-  .school-tile-icon {
-    background: color-mix(in oklch, var(--tile-tone) 20%, var(--card));
-    color: color-mix(in oklch, var(--tile-tone) 85%, var(--foreground));
+  .school-stat-bar {
+    background: var(--primary-400);
   }
-  .school-tile--teal {
-    --tile-tone: var(--primary-500);
+  .school-stat-value {
+    color: var(--primary-strong);
   }
-  .school-tile--sky {
-    --tile-tone: var(--info);
+  .dark .school-stat {
+    box-shadow:
+      0 6px 18px -4px rgb(0 0 0 / 0.45),
+      0 1px 3px rgb(0 0 0 / 0.3);
   }
-  .school-tile--rose {
-    --tile-tone: var(--destructive);
-  }
-  .school-tile--sand {
-    --tile-tone: var(--warning);
-  }
-  /* A tile with no tone of its own takes the next colour in its row: teal, sky, sand. Rose is kept
-     for figures that mean trouble, so it is never picked automatically. */
-  .school-tile--auto {
-    --tile-tone: var(--primary-500);
-  }
-  .school-tile--auto:nth-child(3n + 2) {
-    --tile-tone: var(--info);
-  }
-  .school-tile--auto:nth-child(3n + 3) {
-    --tile-tone: var(--warning);
+  .school-lead {
+    border-radius: 1.25rem;
+    background: var(--primary-800);
+    color: #fff;
+    box-shadow: 0 8px 24px -8px rgb(8 48 54 / 0.35);
   }
   .school-card {
     border-radius: 1.25rem;
