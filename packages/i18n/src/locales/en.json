@@ -1491,7 +1491,7 @@
     }
   },
   "admissionsIdentity": {
-    "title": "Admission — Identity Check",
+    "title": "Admission identity check",
     "subtitle": "Look up the student by National ID (primary) or Ministry number (fallback) before admitting.",
     "identity": "Student identity",
     "name": "Student name (optional)",
@@ -2245,7 +2245,11 @@
     "employees": "Employees",
     "absenceRate": "Absence rate",
     "latenessRate": "Lateness rate",
-    "activeLocksHint": "Active locks:"
+    "activeLocksHint": "Active locks:",
+    "waitingLead": "Corrections waiting",
+    "waitingHint": "Attendance changes to approve or reject",
+    "activeLocks": "Locked periods",
+    "policiesAndShifts": "Policies and shifts"
   },
   "appAccess": {
     "give": "Give app access",

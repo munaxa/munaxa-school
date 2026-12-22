@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Shell } from '@/components/shell';
-import { Button, Card, CardContent, CardHeader, CardTitle, Spinner, useToast } from '@munaxa/ui';
+import { Button, Spinner, useToast } from '@munaxa/ui';
 import { useI18n } from '@/components/i18n-provider';
 import {
   passkeysHref,
@@ -73,11 +73,11 @@ export default function SignInSettingsPage() {
         {!view.available ? (
           <p className="text-sm text-muted-foreground">{t('signInRule.unavailable')}</p>
         ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('signInRule.question')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
+          <section className="school-panel space-y-4 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">{t('signInRule.question')}</h2>
+            </div>
+            <div className="space-y-4">
               <p className="text-sm">
                 {t('signInRule.counts')
                   .replace('{with}', String(view.peopleWithPasskey))
@@ -120,8 +120,8 @@ export default function SignInSettingsPage() {
                   {t('signInRule.ownPasskeys')}
                 </a>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         )}
       </div>
     </Shell>

@@ -6,22 +6,7 @@ import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { financeApi, type FinanceDimensionRow } from '@/lib/finance';
 import { familiesApi } from '@/lib/families';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Field,
-  PageHeader,
-  Select,
-  Spinner,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-  Table,
-} from '@munaxa/ui';
+import { Field, PageHeader, Select, Spinner, TBody, TD, TH, THead, TR, Table } from '@munaxa/ui';
 
 type Dimension = 'category' | 'academicYear' | 'grade' | 'campus';
 const DIMENSIONS: { value: Dimension; label: string }[] = [
@@ -98,9 +83,11 @@ export default function FinanceReportsPage() {
         <PageHeader title={<>{t('nav.finance')} · Reports</>} />
 
         {/* Account-first outstanding — finance is account-centric; students are a drill-down. */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Outstanding by {groupBy === 'family' ? 'account' : 'student'}</CardTitle>
+        <section className="school-panel space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">
+              Outstanding by {groupBy === 'family' ? 'account' : 'student'}
+            </h2>
             <Field label="" className="w-48">
               <Select
                 value={groupBy}
@@ -110,8 +97,8 @@ export default function FinanceReportsPage() {
                 <option value="student">By student</option>
               </Select>
             </Field>
-          </CardHeader>
-          <CardContent>
+          </div>
+          <div>
             {outLoading ? (
               <Spinner />
             ) : (
@@ -144,26 +131,23 @@ export default function FinanceReportsPage() {
                 </TBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <div className="flex items-end gap-2">
-          <Field label="Group by" className="w-64">
-            <Select value={dimension} onChange={(e) => setDimension(e.target.value as Dimension)}>
-              {DIMENSIONS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {d.label}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Revenue &amp; outstanding</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <section className="school-panel space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Revenue &amp; outstanding</h2>
+            <Field label="Group by" className="w-64">
+              <Select value={dimension} onChange={(e) => setDimension(e.target.value as Dimension)}>
+                {DIMENSIONS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <div>
             {loading ? (
               <Spinner />
             ) : (
@@ -215,8 +199,8 @@ export default function FinanceReportsPage() {
                 </TBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
     </Shell>
   );

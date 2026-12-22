@@ -1,27 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Field,
-  PageHeader,
-  Table,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-  useToast,
-} from '@munaxa/ui';
+import { Button, Field, Table, TBody, TD, TH, THead, TR, useToast } from '@munaxa/ui';
 import { attendanceApi, type PayrollPrepResult } from '@/lib/people';
 import { DateValue } from '@/components/calendar/calendar';
+import { PageTitle } from '@/components/side-form';
 
 /** First and last day of the current month, ISO date. */
 function currentMonthRange(): { from: string; to: string } {
@@ -61,24 +46,16 @@ export default function PayrollPrepPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageHeader
+        <PageTitle
           title={t('hr.payrollPrep')}
-          align="center"
-          actions={
-            <Link
-              href="/people/employees"
-              className="text-sm text-muted-foreground hover:text-primary-strong"
-            >
-              ← {t('nav.hr')}
-            </Link>
-          }
+          back={{ href: '/people/employees', label: t('nav.hr') }}
         />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('hr.payrollPeriod')}</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <section className="school-panel space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">{t('hr.payrollPeriod')}</h2>
+          </div>
+          <div>
             <div className="flex flex-wrap items-end gap-2">
               <Field label={t('hr.startDate')}>
                 <DateValue
@@ -109,18 +86,18 @@ export default function PayrollPrepPage() {
                 </div>
               ) : null}
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
         {result ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>
+          <section className="school-panel space-y-4 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">
                 {t('hr.payrollPrep')} · {result.from} → {result.to} · {result.workingDays}{' '}
                 {t('hr.workingDays')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+              </h2>
+            </div>
+            <div>
               {result.rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t('hr.noEmployees')}</p>
               ) : (
@@ -159,8 +136,8 @@ export default function PayrollPrepPage() {
                   </Table>
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         ) : null}
       </div>
     </Shell>
