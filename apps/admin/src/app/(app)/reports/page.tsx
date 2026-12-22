@@ -11,8 +11,6 @@ import {
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
   EntityPicker,
   Field,
   PageHeader,
@@ -147,31 +145,29 @@ export default function ReportsPage() {
           ))}
         </div>
 
-        <Card>
-          <CardContent className="flex flex-wrap items-end gap-3 pt-6">
-            <Field label="Section (optional)" className="min-w-48 flex-1">
-              <EntityPicker
-                value={filters.sectionId ?? ''}
-                onChange={(id) => setField('sectionId', id)}
-                load={loadSectionOptions}
-                placeholder="All classrooms"
-              />
-            </Field>
-            <Field label={t('common.period')}>
-              <DateRangeValue
-                from={filters.from ?? ''}
-                to={filters.to ?? ''}
-                onChange={(from, to) => {
-                  setField('from', from);
-                  setField('to', to);
-                }}
-              />
-            </Field>
-            <Button disabled={busy} onClick={() => void run()}>
-              {busy ? t('common.loading') : t('reports.run')}
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="school-bar flex flex-wrap items-end gap-3">
+          <Field label="Section (optional)" className="min-w-48 flex-1">
+            <EntityPicker
+              value={filters.sectionId ?? ''}
+              onChange={(id) => setField('sectionId', id)}
+              load={loadSectionOptions}
+              placeholder="All classrooms"
+            />
+          </Field>
+          <Field label={t('common.period')}>
+            <DateRangeValue
+              from={filters.from ?? ''}
+              to={filters.to ?? ''}
+              onChange={(from, to) => {
+                setField('from', from);
+                setField('to', to);
+              }}
+            />
+          </Field>
+          <Button disabled={busy} onClick={() => void run()}>
+            {busy ? t('common.loading') : t('reports.run')}
+          </Button>
+        </div>
 
         {error ? (
           <p className="text-sm text-destructive" role="alert">

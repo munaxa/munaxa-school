@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { classroomLabel } from '@school/domain';
 import { Shell } from '@/components/shell';
 import {
+  cn,
   Badge,
   Button,
   Card,
@@ -25,6 +26,7 @@ import {
   TR,
   useToast,
 } from '@munaxa/ui';
+import { humanStatus } from '@/lib/table-format';
 import { loadParentOptions, loadStudentOptions } from '@/lib/pickers';
 import {
   admissionsApi,
@@ -403,13 +405,35 @@ export default function AdmissionPage() {
           }
         />
 
-        <div className="flex flex-wrap gap-2">
+        {/* Numbered steps: done, now, next (owner's School look, 21 Dec 2026). */}
+        <ol className="flex flex-wrap items-center gap-3">
           {STEPS.map((label, i) => (
-            <Badge key={label} tone={i === step ? 'default' : i < step ? 'success' : 'muted'}>
-              {i + 1}. {label}
-            </Badge>
+            <li key={label} className="flex items-center gap-3">
+              <span
+                className={cn(
+                  'flex items-center gap-2.5 rounded-full border px-4 py-2 text-[15px] font-semibold',
+                  i === step
+                    ? 'border-primary-800 bg-primary-800 text-white'
+                    : i < step
+                      ? 'border-primary/20 bg-primary/10 text-primary-800 dark:text-foreground'
+                      : 'border-border bg-card text-muted-foreground',
+                )}
+                aria-current={i === step ? 'step' : undefined}
+              >
+                <span
+                  className={cn(
+                    'flex h-6 w-6 items-center justify-center rounded-full text-[13px]',
+                    i === step ? 'bg-white text-primary-800' : 'bg-primary/10',
+                  )}
+                >
+                  {i < step ? '✓' : i + 1}
+                </span>
+                {label}
+              </span>
+              {i < STEPS.length - 1 ? <span aria-hidden className="h-px w-8 bg-border" /> : null}
+            </li>
           ))}
-        </div>
+        </ol>
 
         {step === 0 && (
           <Card>
@@ -475,7 +499,7 @@ export default function AdmissionPage() {
                   >
                     {OWNER_TYPES.map((o) => (
                       <option key={o} value={o}>
-                        {o.replace('_', ' ')}
+                        {humanStatus(o)}
                       </option>
                     ))}
                   </Select>

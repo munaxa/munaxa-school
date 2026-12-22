@@ -1,18 +1,23 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useI18n } from '@/components/i18n-provider';
+import { StatCard, StatLead, leadButtonClass } from '@/components/stat-board';
+import { humanStatus, shortDate } from '@/components/table-parts';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Checkbox,
   Field,
   Input,
   Select,
+  Table,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
   useToast,
 } from '@munaxa/ui';
 import { studentsApi, type Student, type EnrollmentHistoryRow } from '@/lib/people';
@@ -22,7 +27,9 @@ import { enrollmentExitApi } from '@/lib/enrollment-exit';
 import { enrollmentChangeApi } from '@/lib/enrollment-change';
 import { sectionsApi, type Section } from '@/lib/structure';
 
-const num = (v: string | number) => Number(v).toFixed(3);
+/** Money with thousands, e.g. 2,400.000. */
+const money = (v: string | number) =>
+  Number(v).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
 /**
  * Overview tab: identity details plus a light, at-a-glance finance + transport snapshot.
@@ -36,7 +43,7 @@ export function OverviewTab({
   student: Student;
   onChanged?: (() => void | Promise<void>) | undefined;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [statement, setStatement] = useState<Statement | null>(null);
   const [transport, setTransport] = useState<StudentTransport | null>(null);
   const [history, setHistory] = useState<EnrollmentHistoryRow[]>([]);
@@ -85,65 +92,63 @@ export function OverviewTab({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('people.details')}</CardTitle>
-        </CardHeader>
+      {statement ? (
+        // The big card is what the family still owes; the cards beside it fit its height.
+        <section className="grid gap-4 lg:grid-cols-[1.25fr_2fr]">
+          <StatLead
+            className="min-h-0"
+            value={`${money(statement.totals.outstanding)} JOD`}
+            label={t('finance.outstanding')}
+            hint={t('studentProfile.ofFees').replace('{total}', money(statement.totals.charged))}
+          >
+            <Link
+              href={{ pathname: '/finance', query: { studentId: student.id } }}
+              className={leadButtonClass}
+            >
+              {t('studentProfile.openInFinance')}
+            </Link>
+          </StatLead>
+          <div className="grid gap-3">
+            <StatCard
+              label={t('studentProfile.totalFees')}
+              value={money(statement.totals.charged)}
+            />
+            <StatCard label={t('finance.paid')} value={money(statement.totals.paid)} />
+            <StatCard label={t('finance.credit')} value={money(statement.totals.creditBalance)} />
+          </div>
+        </section>
+      ) : null}
+
+      <section className="school-panel p-5">
+        <h3 className="mb-4 text-[17px] font-semibold">{t('people.details')}</h3>
         {/* Identity only — personal info + identifiers. Academic placement + transport are shown in
             the Current Enrollment panel below (they belong to the Enrollment, never the Student). */}
-        <CardContent className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-          <Detail label={t('people.nationalId')} value={student.nationalId} mono />
-          <Detail label={t('people.moeNumber')} value={student.moeStudentNumber} mono />
-          <Detail label={t('people.qr')} value={student.qrCode} mono />
-          <Detail label={t('common.status')} value={student.status} />
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <Detail label={t('people.nationalId')} value={student.nationalId} />
+          <Detail label={t('people.moeNumber')} value={student.moeStudentNumber} />
+          <Detail label={t('people.studentNumber')} value={student.studentNumber} />
           <Detail
             label={t('people.gender')}
             value={student.gender ? t(`people.${student.gender.toLowerCase()}`) : null}
           />
           <Detail
             label={t('people.admitted')}
-            value={student.enrollmentDate ? student.enrollmentDate.slice(0, 10) : null}
-            mono
+            value={student.enrollmentDate ? shortDate(student.enrollmentDate, locale) : null}
           />
-        </CardContent>
-      </Card>
-
-      {statement ? (
-        <Card className={Number(statement.totals.outstanding) > 0 ? 'border-accent-warm/40' : ''}>
-          <CardHeader>
-            <CardTitle>{t('nav.finance')}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Snapshot label={t('studentProfile.totalFees')} value={num(statement.totals.charged)} />
-            <Snapshot
-              label={t('finance.paid')}
-              value={num(statement.totals.paid)}
-              tone="text-accent-cool"
-            />
-            <Snapshot
-              label={t('finance.outstanding')}
-              value={num(statement.totals.outstanding)}
-              tone={Number(statement.totals.outstanding) > 0 ? 'text-accent-warm' : undefined}
-            />
-            <Snapshot
-              label={t('finance.credit')}
-              value={num(statement.totals.creditBalance)}
-              tone={Number(statement.totals.creditBalance) > 0 ? 'text-accent-cool' : undefined}
-            />
-          </CardContent>
-        </Card>
-      ) : null}
+          <Detail label={t('common.status')} value={humanStatus(student.status)} />
+        </div>
+      </section>
 
       {/* Current Enrollment — the single place to change grade/placement (never the Student). */}
       {currentEnrollment ? (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <CardTitle>{t('studentProfile.currentEnrollment')}</CardTitle>
+        <section className="school-panel p-5">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="text-[17px] font-semibold">{t('studentProfile.currentEnrollment')}</h3>
             <Button variant="outline" size="sm" onClick={() => setChangePlacement(true)}>
               {t('studentProfile.changePlacement')}
             </Button>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
             <Detail
               label={t('studentProfile.academicYear')}
               value={currentEnrollment.academicYear?.name ?? null}
@@ -153,7 +158,7 @@ export function OverviewTab({
               label={t('structure.section')}
               value={currentEnrollment.section?.name ?? null}
             />
-            <Detail label={t('common.status')} value={currentEnrollment.status.toLowerCase()} />
+            <Detail label={t('common.status')} value={humanStatus(currentEnrollment.status)} />
             <Detail
               label={t('fleet.route')}
               value={
@@ -168,39 +173,49 @@ export function OverviewTab({
               label={t('fleet.busNumber')}
               value={transport?.busNumber ?? transport?.busPlate ?? null}
             />
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('studentProfile.enrollmentHistory')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {history.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('studentProfile.noEnrollments')}</p>
-          ) : (
-            <ul className="divide-y divide-border">
+      <section className="space-y-3">
+        <h3 className="text-[17px] font-semibold">{t('studentProfile.enrollmentHistory')}</h3>
+        {history.length === 0 ? (
+          <p className="school-panel p-5 text-sm text-muted-foreground">
+            {t('studentProfile.noEnrollments')}
+          </p>
+        ) : (
+          <Table>
+            <THead>
+              <TR>
+                <TH>{t('studentProfile.academicYear')}</TH>
+                <TH>{t('structure.grade')}</TH>
+                <TH>{t('studentProfile.since')}</TH>
+                <TH>{t('common.status')}</TH>
+                <TH>
+                  <span className="sr-only">{t('table.actions')}</span>
+                </TH>
+              </TR>
+            </THead>
+            <TBody>
               {history.map((row) => (
-                <li key={row.id} className="flex items-center justify-between gap-3 py-2">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium">
-                      {row.academicYear?.name ?? '—'}
-                      <span className="text-muted-foreground">
-                        {row.grade ? ` · ${row.grade.nameEn}` : ''}
-                        {row.section ? ` · ${row.section.name}` : ''}
-                      </span>
-                    </div>
-                    <div className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-                      {(row.graduationDate ?? row.withdrawalDate ?? row.admissionDate ?? '').slice(
-                        0,
-                        10,
-                      )}
-                      {row.reason ? ` · ${row.reason}` : ''}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Badge tone={statusTone(row.status)}>{row.status.toLowerCase()}</Badge>
+                <TR key={row.id}>
+                  <TD className="font-medium">{row.academicYear?.name ?? '—'}</TD>
+                  <TD>
+                    {[row.grade?.nameEn, row.section?.name].filter(Boolean).join(' · ') || '—'}
+                  </TD>
+                  <TD>
+                    {shortDate(
+                      row.graduationDate ?? row.withdrawalDate ?? row.admissionDate ?? null,
+                      locale,
+                    )}
+                    {row.reason ? (
+                      <span className="text-muted-foreground"> · {row.reason}</span>
+                    ) : null}
+                  </TD>
+                  <TD>
+                    <Badge tone={statusTone(row.status)}>{humanStatus(row.status)}</Badge>
+                  </TD>
+                  <TD className="text-end">
                     {currentEnrollment && row.id === currentEnrollment.id ? (
                       <Button
                         variant="outline"
@@ -216,13 +231,13 @@ export function OverviewTab({
                         {t('studentProfile.reactivate')}
                       </Button>
                     ) : null}
-                  </div>
-                </li>
+                  </TD>
+                </TR>
               ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+            </TBody>
+          </Table>
+        )}
+      </section>
 
       {withdrawRow ? (
         <WithdrawDialog
@@ -788,40 +803,11 @@ function ImpactRow({ label, value, muted }: { label: string; value: string; mute
   );
 }
 
-function Detail({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value?: string | null | undefined;
-  mono?: boolean;
-}) {
+function Detail({ label, value }: { label: string; value?: string | null | undefined }) {
   return (
     <div>
-      <div className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-        {label}
-      </div>
-      <div className={`text-sm ${mono ? 'font-mono' : ''}`}>{value || '—'}</div>
-    </div>
-  );
-}
-
-function Snapshot({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone?: string | undefined;
-}) {
-  return (
-    <div className="rounded-lg border border-border bg-background/40 p-3">
-      <div className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-        {label}
-      </div>
-      <div className={`font-display text-lg font-semibold ${tone ?? ''}`}>{value}</div>
+      <div className="text-[13px] text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-[15px] font-semibold">{value || '—'}</div>
     </div>
   );
 }

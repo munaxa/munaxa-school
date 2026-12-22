@@ -996,7 +996,9 @@
       "TEACHERS": "المعلمون",
       "STUDENTS": "الطلاب",
       "SECTION": "صف واحد"
-    }
+    },
+    "pageHint": "تصل الإعلانات إلى أولياء الأمور والموظفين عبر التطبيق.",
+    "sent": "الإعلانات المرسلة"
   },
   "clinic": {
     "recordVisit": "تسجيل زيارة",
@@ -1020,7 +1022,8 @@
     "medications": "الأدوية",
     "notes": "ملاحظات",
     "saveRecord": "حفظ السجل",
-    "selectStudentRecord": "اختر طالبًا لعرض سجله أو تعديله."
+    "selectStudentRecord": "اختر طالبًا لعرض سجله أو تعديله.",
+    "pageHint": "سجّل زيارة واحفظ السجل الطبي لكل طالب."
   },
   "modules": {
     "subtitle": "الوحدات الاختيارية معطّلة افتراضيًا. فعّل واحدة لإتاحة واجهتها البرمجية وشاشاتها لهذه المدرسة.",
@@ -1102,7 +1105,8 @@
     "availableSuffix": "متاح",
     "borrowerName": "اسم المستعير",
     "checkout": "إعارة",
-    "checkingOut": "جارٍ الإعارة…"
+    "checkingOut": "جارٍ الإعارة…",
+    "pageHint": "الكتب المتوفرة ومن استعارها."
   },
   "inventory": {
     "addItem": "إضافة صنف",
@@ -1129,7 +1133,8 @@
     "addItemBtn": "إضافة صنف",
     "selectItem": "اختر صنفًا…",
     "quantity": "الكمية",
-    "recordMovementBtn": "تسجيل الحركة"
+    "recordMovementBtn": "تسجيل الحركة",
+    "pageHint": "ما تملكه المدرسة وكل حركة مخزون."
   },
   "presence": {
     "recordEvent": "تسجيل حدث حضور",
@@ -1141,7 +1146,8 @@
     "noEvents": "لا توجد أحداث حضور بعد.",
     "orCardUid": "…أو معرّف البطاقة",
     "physicalCardUid": "معرّف البطاقة الفعلية",
-    "recordEventBtn": "تسجيل الحدث"
+    "recordEventBtn": "تسجيل الحدث",
+    "pageHint": "أحداث البوابة والبطاقات، الأحدث أولاً."
   },
   "timetable": {
     "section": "الشعبة",
@@ -1663,7 +1669,10 @@
     "noTransport": "لا يوجد تخصيص نقل.",
     "lastPayment": "آخر دفعة",
     "cashier": "أمين الصندوق",
-    "jofotara": "جوفوترة"
+    "jofotara": "جوفوترة",
+    "ofFees": "من رسوم {total} دينار",
+    "since": "منذ",
+    "moreTabs": "المزيد"
   },
   "notFound": {
     "code": "404",
@@ -2388,6 +2397,7 @@
     "job": "الوظيفة",
     "family": "العائلة",
     "showing": "عرض {from}–{to} من {total}",
-    "pages": "الصفحات"
+    "pages": "الصفحات",
+    "actions": "الإجراءات"
   }
 }

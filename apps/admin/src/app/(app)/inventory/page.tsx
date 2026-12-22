@@ -16,14 +16,14 @@ import {
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   EmptyState,
   Field,
   Input,
   PageHeader,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   Select,
   type ColumnDef,
 } from '@munaxa/ui';
@@ -35,6 +35,7 @@ export default function InventoryPage() {
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [txns, setTxns] = useState<InventoryTransaction[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState('items');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -171,58 +172,58 @@ export default function InventoryPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
-        <PageHeader title={t('nav.inventory')} />
+      <div className="mx-auto max-w-7xl space-y-6">
+        <PageHeader title={t('nav.inventory')} description={t('inventory.pageHint')} />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
-
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('inventory.addItem')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <CreateItem onDone={load} onError={setError} />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('inventory.recordMovement')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <RecordTxn items={items} onDone={load} onError={setError} />
-            </CardContent>
-          </Card>
-        </div>
-
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-medium">{t('inventory.items')}</h2>
-          <SchoolGrid
-            rows={items}
-            columns={itemColumns}
-            getRowId={(i) => i.id}
-            getRowLabel={(i) => i.name}
-            labels={labels}
-            aria-label={t('inventory.items')}
-            emptyState={<EmptyState title={t('inventory.noItems')} />}
-          />
-        </section>
-
-        <section className="space-y-2">
-          <h2 className="font-display text-lg font-medium">{t('inventory.recentMovements')}</h2>
-          <SchoolGrid
-            rows={txns}
-            columns={txnColumns}
-            getRowId={(tx) => tx.id}
-            getRowLabel={(tx) => nameById.get(tx.itemId) ?? tx.itemId}
-            labels={labels}
-            aria-label={t('inventory.recentMovements')}
-            emptyState={<EmptyState title={t('inventory.noMovements')} />}
-          />
-        </section>
+        {/* Folder tabs, each a table with its form at the side (owner's School look, 21 Dec 2026). */}
+        <Tabs value={tab} onValueChange={setTab} className="school-tabs">
+          <TabsList>
+            <TabsTrigger value="items">{t('inventory.items')}</TabsTrigger>
+            <TabsTrigger value="movements">{t('inventory.recentMovements')}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="items" className="school-tabpanel">
+            <div className="grid items-start gap-5 lg:grid-cols-[1fr_22rem]">
+              <div className="min-w-0">
+                <SchoolGrid
+                  rows={items}
+                  columns={itemColumns}
+                  getRowId={(i) => i.id}
+                  getRowLabel={(i) => i.name}
+                  labels={labels}
+                  aria-label={t('inventory.items')}
+                  emptyState={<EmptyState title={t('inventory.noItems')} />}
+                />
+              </div>
+              <section className="school-panel p-5">
+                <h3 className="mb-4 text-[17px] font-semibold">{t('inventory.addItem')}</h3>
+                <CreateItem onDone={load} onError={setError} />
+              </section>
+            </div>
+          </TabsContent>
+          <TabsContent value="movements" className="school-tabpanel">
+            <div className="grid items-start gap-5 lg:grid-cols-[1fr_22rem]">
+              <div className="min-w-0">
+                <SchoolGrid
+                  rows={txns}
+                  columns={txnColumns}
+                  getRowId={(tx) => tx.id}
+                  getRowLabel={(tx) => nameById.get(tx.itemId) ?? tx.itemId}
+                  labels={labels}
+                  aria-label={t('inventory.recentMovements')}
+                  emptyState={<EmptyState title={t('inventory.noMovements')} />}
+                />
+              </div>
+              <section className="school-panel p-5">
+                <h3 className="mb-4 text-[17px] font-semibold">{t('inventory.recordMovement')}</h3>
+                <RecordTxn items={items} onDone={load} onError={setError} />
+              </section>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
     </Shell>
   );

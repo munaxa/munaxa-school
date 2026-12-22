@@ -6,7 +6,21 @@ import Link from 'next/link';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
-import { Badge, Button, Card, Spinner, Tabs, TabsList, TabsTrigger, useToast } from '@munaxa/ui';
+import {
+  Badge,
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Spinner,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  useToast,
+} from '@munaxa/ui';
+import { ChevronDown } from '@munaxa/platform/icons';
+import { RowMenu, humanStatus, shortDate } from '@/components/table-parts';
 import { useConfirm } from '@/components/confirm';
 import { AppAccessButton } from '@/components/app-access';
 import { fullNameAr, fullNameEn, studentsApi, type Student } from '@/lib/people';
@@ -59,6 +73,9 @@ const TABS: TabDef[] = [
   { key: 'audit', labelKey: 'studentProfile.tabAudit' },
 ];
 
+/** The tabs always in view; the others open from More. */
+const MAIN_TABS = new Set(['overview', 'parents', 'academics', 'attendance', 'finance', 'medical']);
+
 /**
  * Full-page Student Profile — the single workspace for one student, shared by every module.
  * The identity header stays mounted while tabs switch; the active tab is driven entirely by the
@@ -66,7 +83,7 @@ const TABS: TabDef[] = [
  * lazy-loaded and fetches its own data, so inactive tabs cost nothing.
  */
 export function StudentProfile() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
   const principal = usePrincipal();
@@ -90,6 +107,8 @@ export function StudentProfile() {
   }, [principal]);
 
   const visibleTabs = useMemo(() => TABS.filter((tab) => canSee(tab.perm)), [canSee]);
+  const mainTabs = visibleTabs.filter((tab) => MAIN_TABS.has(tab.key));
+  const moreTabs = visibleTabs.filter((tab) => !MAIN_TABS.has(tab.key));
 
   // Active tab from the URL (single source of truth) — defaults to the first visible tab.
   const requested = searchParams.get('tab') ?? 'overview';
@@ -171,6 +190,7 @@ export function StudentProfile() {
     );
   }
 
+  const activeMore = moreTabs.find((tab) => tab.key === activeTab);
   const initials =
     `${student.firstNameEn[0] ?? ''}${student.lastNameEn[0] ?? ''}`.toUpperCase() || '?';
 
@@ -184,93 +204,91 @@ export function StudentProfile() {
       </Link>
 
       {/* Persistent identity header — stays mounted across tab switches. */}
-      <Card className="p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-secondary font-display text-2xl font-semibold">
-              {initials}
+      <section className="school-panel flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex items-center gap-4">
+          <div className="bg-primary/10 text-primary-800 flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center rounded-[1.25rem] font-display text-2xl font-semibold dark:text-foreground">
+            {initials}
+          </div>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h1 className="font-display text-2xl font-semibold">{fullNameEn(student)}</h1>
+              <span className="text-lg text-muted-foreground" dir="rtl">
+                {fullNameAr(student)}
+              </span>
             </div>
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-x-3">
-                <h1 className="font-display text-2xl font-semibold">{fullNameEn(student)}</h1>
-                <span className="text-muted-foreground" dir="rtl">
-                  {fullNameAr(student)}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Badge tone={student.status === 'ACTIVE' ? 'success' : 'muted'}>
-                  {student.status}
-                </Badge>
-                <Meta label={t('people.studentNumber')} value={student.studentNumber} />
-                <Meta label={t('people.studentNo')} value={student.moeStudentNumber} />
-                <Meta label={t('people.nationalId')} value={student.nationalId} />
-                <Meta
-                  label={t('people.admitted')}
-                  value={student.enrollmentDate ? student.enrollmentDate.slice(0, 10) : null}
-                />
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={student.status === 'ACTIVE' ? 'success' : 'muted'}>
+                {humanStatus(student.status)}
+              </Badge>
+              <Meta label={t('people.studentNumber')} value={student.studentNumber} />
+              <Meta label={t('people.studentNo')} value={student.moeStudentNumber} />
+              <Meta
+                label={t('people.admitted')}
+                value={student.enrollmentDate ? shortDate(student.enrollmentDate, locale) : null}
+              />
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <AppAccessButton
-              kind="students"
-              recordId={student.id}
-              hasAccess={Boolean(student.userId)}
-            />
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              {t('people.edit')}
-            </Button>
-            <Link href="/people/cards">
-              <Button variant="outline" size="sm">
-                {t('studentProfile.printCard')}
-              </Button>
-            </Link>
-            <details className="group relative">
-              <summary className="flex h-9 cursor-pointer list-none items-center rounded-lg border border-border px-3 text-sm font-medium hover:bg-accent [&::-webkit-details-marker]:hidden">
-                {t('studentProfile.moreActions')}
-              </summary>
-              <div className="absolute end-0 z-20 mt-1 w-52 overflow-hidden rounded-lg border border-border bg-card shadow-card">
-                <Link
-                  href={{ pathname: '/finance', query: { studentId: student.id } }}
-                  className="block px-3 py-2 text-sm hover:bg-accent"
-                >
-                  {t('studentProfile.openInFinance')}
-                </Link>
-                {deletable ? (
-                  <button
-                    type="button"
-                    onClick={() => void remove()}
-                    className="block w-full px-3 py-2 text-start text-sm text-destructive hover:bg-accent"
-                  >
-                    {t('common.delete')}
-                  </button>
-                ) : (
-                  <div className="px-3 py-2 text-xs text-muted-foreground">
-                    {t('studentProfile.cannotDelete')}
-                  </div>
-                )}
-              </div>
-            </details>
-          </div>
         </div>
-      </Card>
 
-      {/* Unified tab strip */}
-      <Tabs value={activeTab} onValueChange={setTab}>
-        <div className="overflow-x-auto pb-1">
-          <TabsList className="h-auto flex-wrap">
-            {visibleTabs.map((tab) => (
-              <TabsTrigger key={tab.key} value={tab.key}>
-                {t(tab.labelKey)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        <div className="flex flex-wrap items-center gap-2">
+          <AppAccessButton
+            kind="students"
+            recordId={student.id}
+            hasAccess={Boolean(student.userId)}
+          />
+          <Button variant="outline" onClick={() => setEditing(true)}>
+            {t('people.edit')}
+          </Button>
+          <Link href="/people/cards">
+            <Button variant="outline">{t('studentProfile.printCard')}</Button>
+          </Link>
+          <RowMenu
+            label={t('studentProfile.moreActions')}
+            items={[
+              {
+                label: t('studentProfile.openInFinance'),
+                onSelect: () =>
+                  router.push(`/finance?studentId=${encodeURIComponent(student.id)}` as never),
+              },
+              ...(deletable
+                ? [{ label: t('common.delete'), onSelect: () => void remove(), destructive: true }]
+                : []),
+            ]}
+          />
         </div>
+      </section>
+
+      {/* Folder tabs: the main six, the rest under More (owner, 21 Dec 2026). */}
+      <Tabs value={activeTab} onValueChange={setTab} className="school-tabs">
+        <TabsList>
+          {mainTabs.map((tab) => (
+            <TabsTrigger key={tab.key} value={tab.key}>
+              {t(tab.labelKey)}
+            </TabsTrigger>
+          ))}
+          {moreTabs.length > 0 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="school-tab-more"
+                data-active={activeMore ? 'true' : undefined}
+              >
+                {activeMore ? t(activeMore.labelKey) : t('studentProfile.moreTabs')}
+                <ChevronDown aria-hidden className="h-4 w-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {moreTabs.map((tab) => (
+                  <DropdownMenuItem key={tab.key} onSelect={() => setTab(tab.key)}>
+                    {t(tab.labelKey)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </TabsList>
       </Tabs>
 
       {/* Active tab panel (lazy-loaded) */}
-      <div role="tabpanel" className="focus-visible:outline-none">
+      <div role="tabpanel" className="school-tabpanel focus-visible:outline-none">
         <TabPanel activeTab={activeTab} student={student} onChanged={loadStudent} />
       </div>
 
@@ -330,11 +348,9 @@ function TabPanel({
 function Meta({ label, value }: { label: string; value?: string | null | undefined }) {
   if (!value) return null;
   return (
-    <span className="inline-flex items-center gap-1">
-      <span className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground/70">
-        {label}
-      </span>
-      <span className="font-mono text-foreground">{value}</span>
+    <span className="bg-primary/5 border-primary/10 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[13px] text-muted-foreground">
+      {label}
+      <span className="font-semibold text-foreground">{value}</span>
     </span>
   );
 }

@@ -3,7 +3,20 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Shell, usePrincipal } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
-import { Button, ErrorState, Spinner, Tabs, TabsContent, TabsList, TabsTrigger } from '@munaxa/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  ErrorState,
+  Spinner,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@munaxa/ui';
+import { ChevronDown } from '@munaxa/platform/icons';
 import { organizationApi, type OrganizationSettings } from '@/lib/organization';
 import {
   AcademicSection,
@@ -30,6 +43,9 @@ type TabKey =
   | 'advanced';
 
 /** Each tab declares the permission required to edit it (read access is gated at the nav level). */
+/** Tabs always in view; the rest open from More. */
+const MAIN_COUNT = 5;
+
 const TABS: { key: TabKey; perm: string; Section: (p: SectionProps) => ReactElement }[] = [
   { key: 'general', perm: 'organization:update', Section: GeneralSection },
   { key: 'branding', perm: 'organization:branding', Section: BrandingSection },
@@ -49,6 +65,7 @@ export default function OrganizationSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>('general');
+  const moreActive = TABS.slice(MAIN_COUNT).some(({ key }) => key === tab);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,7 +90,7 @@ export default function OrganizationSettingsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6">
         <div>
           <h1 className="font-display text-2xl font-semibold">{t('organization.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('organization.subtitle')}</p>
@@ -94,16 +111,33 @@ export default function OrganizationSettingsPage() {
             }
           />
         ) : settings ? (
-          <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="space-y-6">
-            <TabsList className="flex flex-wrap gap-1 overflow-x-auto rounded-lg bg-secondary p-1">
-              {TABS.map(({ key }) => (
+          <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)} className="school-tabs">
+            <TabsList>
+              {TABS.slice(0, MAIN_COUNT).map(({ key }) => (
                 <TabsTrigger key={key} value={key}>
                   {t(`organization.tab_${key}`)}
                 </TabsTrigger>
               ))}
+              {/* The rest under More, so the folder tabs stay on one row (owner, 21 Dec 2026). */}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className="school-tab-more"
+                  data-active={moreActive ? 'true' : undefined}
+                >
+                  {moreActive ? t(`organization.tab_${tab}`) : t('studentProfile.moreTabs')}
+                  <ChevronDown aria-hidden className="h-4 w-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {TABS.slice(MAIN_COUNT).map(({ key }) => (
+                    <DropdownMenuItem key={key} onSelect={() => setTab(key)}>
+                      {t(`organization.tab_${key}`)}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </TabsList>
             {TABS.map(({ key, perm, Section }) => (
-              <TabsContent key={key} value={key}>
+              <TabsContent key={key} value={key} className="school-tabpanel">
                 <Section settings={settings} onSaved={onSaved} canEdit={has(perm)} />
               </TabsContent>
             ))}

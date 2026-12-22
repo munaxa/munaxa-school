@@ -996,7 +996,9 @@
       "TEACHERS": "Teachers",
       "STUDENTS": "Students",
       "SECTION": "One class"
-    }
+    },
+    "pageHint": "Announcements reach parents and staff in the app.",
+    "sent": "Sent announcements"
   },
   "clinic": {
     "recordVisit": "Record a visit",
@@ -1020,7 +1022,8 @@
     "medications": "Medications",
     "notes": "Notes",
     "saveRecord": "Save record",
-    "selectStudentRecord": "Select a student to view or edit their record."
+    "selectStudentRecord": "Select a student to view or edit their record.",
+    "pageHint": "Record a visit and keep each student’s medical record."
   },
   "modules": {
     "subtitle": "Optional modules are disabled by default. Enable one to expose its API and screens for this school.",
@@ -1102,7 +1105,8 @@
     "availableSuffix": "available",
     "borrowerName": "Borrower name",
     "checkout": "Check out",
-    "checkingOut": "Checking out…"
+    "checkingOut": "Checking out…",
+    "pageHint": "The books you have and who has borrowed them."
   },
   "inventory": {
     "addItem": "Add an item",
@@ -1129,7 +1133,8 @@
     "addItemBtn": "Add item",
     "selectItem": "Select an item…",
     "quantity": "Quantity",
-    "recordMovementBtn": "Record movement"
+    "recordMovementBtn": "Record movement",
+    "pageHint": "What the school holds and every stock movement."
   },
   "presence": {
     "recordEvent": "Record a presence event",
@@ -1141,7 +1146,8 @@
     "noEvents": "No presence events yet.",
     "orCardUid": "…or card UID",
     "physicalCardUid": "Physical card UID",
-    "recordEventBtn": "Record event"
+    "recordEventBtn": "Record event",
+    "pageHint": "Gate and card events, newest first."
   },
   "timetable": {
     "section": "Classroom",
@@ -1663,7 +1669,10 @@
     "noTransport": "No transport assignment.",
     "lastPayment": "Last payment",
     "cashier": "Cashier",
-    "jofotara": "JoFotara"
+    "jofotara": "JoFotara",
+    "ofFees": "Of {total} JOD fees",
+    "since": "Since",
+    "moreTabs": "More"
   },
   "notFound": {
     "code": "404",
@@ -2388,6 +2397,7 @@
     "job": "Job",
     "family": "Family",
     "showing": "Showing {from}–{to} of {total}",
-    "pages": "Pages"
+    "pages": "Pages",
+    "actions": "Actions"
   }
 }

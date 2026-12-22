@@ -404,64 +404,62 @@ function TimetableWorkspace() {
         />
 
         {/* Selectors */}
-        <Card>
-          <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            <Field label="School">
-              <Select value={schoolId} onChange={(e) => cascade('school', e.target.value)}>
-                <option value="">—</option>
-                {schools.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nameEn}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Campus">
-              <Select value={campusId} onChange={(e) => cascade('campus', e.target.value)}>
-                <option value="">—</option>
-                {campuses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nameEn}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Academic Year">
-              <Select value={yearId} onChange={(e) => cascade('year', e.target.value)}>
-                <option value="">—</option>
-                {years.map((y) => (
-                  <option key={y.id} value={y.id}>
-                    {y.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Semester">
-              <Select value={semesterId} onChange={(e) => cascade('semester', e.target.value)}>
-                <option value="">—</option>
-                {semesters.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Schedule Plan">
-              <Select
-                value={planId}
-                onChange={(e) => setPlanId(e.target.value)}
-                disabled={!semesterId}
-              >
-                <option value="">—</option>
-                {plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.status})
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </CardContent>
-        </Card>
+        <div className="school-bar grid grid-cols-2 gap-3 md:grid-cols-5">
+          <Field label="School">
+            <Select value={schoolId} onChange={(e) => cascade('school', e.target.value)}>
+              <option value="">—</option>
+              {schools.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nameEn}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Campus">
+            <Select value={campusId} onChange={(e) => cascade('campus', e.target.value)}>
+              <option value="">—</option>
+              {campuses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nameEn}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Academic Year">
+            <Select value={yearId} onChange={(e) => cascade('year', e.target.value)}>
+              <option value="">—</option>
+              {years.map((y) => (
+                <option key={y.id} value={y.id}>
+                  {y.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Semester">
+            <Select value={semesterId} onChange={(e) => cascade('semester', e.target.value)}>
+              <option value="">—</option>
+              {semesters.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Schedule Plan">
+            <Select
+              value={planId}
+              onChange={(e) => setPlanId(e.target.value)}
+              disabled={!semesterId}
+            >
+              <option value="">—</option>
+              {plans.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.status})
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
 
         {/* Plan actions */}
         {semesterId ? (
