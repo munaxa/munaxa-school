@@ -109,11 +109,11 @@ DROP TABLE "PlanVersion";
 -- DropTable
 DROP TABLE "FeatureCatalog";
 
--- DropTable
-DROP TABLE "BillingInvoice";
+-- DropTable (child first: its RLS policy reads the parent table)
+DROP TABLE "BillingInvoiceLine";
 
 -- DropTable
-DROP TABLE "BillingInvoiceLine";
+DROP TABLE "BillingInvoice";
 
 -- DropTable
 DROP TABLE "BillingPayment";
@@ -130,11 +130,11 @@ DROP TABLE "BillingContact";
 -- DropTable
 DROP TABLE "BillingTaxRate";
 
--- DropTable
-DROP TABLE "WebhookEndpoint";
+-- DropTable (child first: its RLS policy reads the parent table)
+DROP TABLE "WebhookDelivery";
 
 -- DropTable
-DROP TABLE "WebhookDelivery";
+DROP TABLE "WebhookEndpoint";
 
 -- DropEnum
 DROP TYPE "UpgradeRequestStatus";
