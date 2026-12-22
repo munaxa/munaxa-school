@@ -1,20 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import {
   Badge,
+  EmptyState,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Field,
   Input,
-  PageHeader,
   Select,
   TBody,
   TD,
@@ -24,6 +19,8 @@ import {
   Table,
   useToast,
 } from '@munaxa/ui';
+import { PageTitle, SideForm, TablePanel, WithSidePanel } from '@/components/side-form';
+import { RowMenu } from '@/components/table-parts';
 import { useConfirm } from '@/components/confirm';
 import {
   ASSET_CATEGORIES,
@@ -137,38 +134,34 @@ export default function AssetsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
-        <PageHeader
+      <div className="w-full space-y-6">
+        <PageTitle
           title={t('hr.assetRegister')}
-          align="center"
-          actions={
-            <Link
-              href="/people/employees"
-              className="text-sm text-muted-foreground hover:text-primary-strong"
-            >
-              ← {t('nav.hr')}
-            </Link>
-          }
+          back={{ href: '/people/employees', label: t('nav.hr') }}
         />
 
-        {canManage ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('hr.addAsset')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap items-end gap-2">
+        <WithSidePanel
+          panel={
+            canManage ? (
+              <SideForm
+                title={t('hr.addAsset')}
+                onSubmit={() => void create()}
+                onCancel={() => setForm(EMPTY)}
+                submitLabel={t('common.add')}
+                busy={busy}
+                disabled={!form.assetTag.trim() || !form.name.trim()}
+              >
+                <Field label={t('common.name')}>
+                  <Input
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  />
+                </Field>
                 <Field label={t('hr.assetTag')}>
                   <Input
                     value={form.assetTag}
                     onChange={(e) => setForm({ ...form, assetTag: e.target.value })}
                     placeholder="LAP-001"
-                  />
-                </Field>
-                <Field label={t('common.name')} className="flex-1 min-w-40">
-                  <Input
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
                   />
                 </Field>
                 <Field label={t('hr.assetCategory')}>
@@ -185,144 +178,133 @@ export default function AssetsPage() {
                     ))}
                   </Select>
                 </Field>
-                <Button
-                  size="sm"
-                  onClick={() => void create()}
-                  disabled={busy || !form.assetTag.trim() || !form.name.trim()}
-                >
-                  {t('common.add')}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between gap-2">
-              {t('hr.assets')}
-              <Select
-                className="w-40"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as AssetStatus | '')}
-              >
-                <option value="">{t('hr.allStatuses')}</option>
-                {ASSET_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`hr.assetStatus.${s}`)}
-                  </option>
+              </SideForm>
+            ) : undefined
+          }
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">{t('hr.assets')}</h2>
+            <Select
+              className="w-48"
+              aria-label={t('common.status')}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as AssetStatus | '')}
+            >
+              <option value="">{t('hr.allStatuses')}</option>
+              {ASSET_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`hr.assetStatus.${s}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <TablePanel>
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{t('common.name')}</TH>
+                  <TH>{t('hr.assetTag')}</TH>
+                  <TH>{t('hr.assetCategory')}</TH>
+                  <TH>{t('common.status')}</TH>
+                  <TH>{t('hr.assignee')}</TH>
+                  {canManage ? <TH className="w-56" aria-label={t('common.actions')} /> : null}
+                </TR>
+              </THead>
+              <TBody>
+                {assets.length === 0 ? (
+                  <TR>
+                    <TD colSpan={canManage ? 6 : 5}>
+                      <EmptyState title={t('hr.noAssetsRegistered')} />
+                    </TD>
+                  </TR>
+                ) : null}
+                {assets.map((a) => (
+                  <TR key={a.id}>
+                    <TD className="font-semibold">{a.name}</TD>
+                    <TD className="font-mono text-xs">{a.assetTag}</TD>
+                    <TD>{t(`hr.assetCat.${a.category}`)}</TD>
+                    <TD>
+                      <Badge tone={STATUS_TONE[a.status]}>{t(`hr.assetStatus.${a.status}`)}</Badge>
+                    </TD>
+                    <TD className="text-sm">
+                      {a.currentAssignee
+                        ? `${a.currentAssignee.firstNameEn} ${a.currentAssignee.lastNameEn}`
+                        : '—'}
+                    </TD>
+                    {canManage ? (
+                      <TD>
+                        {assignFor === a.id ? (
+                          <div className="flex items-center gap-1">
+                            <Select
+                              className="w-40"
+                              value={assignEmp}
+                              onChange={(e) => setAssignEmp(e.target.value)}
+                            >
+                              <option value="">—</option>
+                              {employees.map((emp) => (
+                                <option key={emp.id} value={emp.id}>
+                                  {emp.firstNameEn} {emp.lastNameEn}
+                                </option>
+                              ))}
+                            </Select>
+                            <Button
+                              size="sm"
+                              onClick={() => void assign(a.id)}
+                              disabled={!assignEmp}
+                            >
+                              {t('common.save')}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setAssignFor(null);
+                                setAssignEmp('');
+                              }}
+                            >
+                              {t('common.cancel')}
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1">
+                            {a.status === 'AVAILABLE' ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setAssignFor(a.id)}
+                              >
+                                {t('hr.assign')}
+                              </Button>
+                            ) : null}
+                            {a.status === 'ASSIGNED' ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void returnAsset(a.id)}
+                              >
+                                {t('hr.return')}
+                              </Button>
+                            ) : null}
+                            <RowMenu
+                              label={t('common.actions')}
+                              items={[
+                                {
+                                  label: t('common.delete'),
+                                  destructive: true,
+                                  onSelect: () => void remove(a),
+                                },
+                              ]}
+                            />
+                          </div>
+                        )}
+                      </TD>
+                    ) : null}
+                  </TR>
                 ))}
-              </Select>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {assets.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('hr.noAssetsRegistered')}</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <THead>
-                    <TR>
-                      <TH>{t('hr.assetTag')}</TH>
-                      <TH>{t('common.name')}</TH>
-                      <TH>{t('hr.assetCategory')}</TH>
-                      <TH>{t('common.status')}</TH>
-                      <TH>{t('hr.assignee')}</TH>
-                      {canManage ? <TH>{t('common.actions')}</TH> : null}
-                    </TR>
-                  </THead>
-                  <TBody>
-                    {assets.map((a) => (
-                      <TR key={a.id}>
-                        <TD className="font-mono text-xs">{a.assetTag}</TD>
-                        <TD>{a.name}</TD>
-                        <TD className="text-xs text-muted-foreground">
-                          {t(`hr.assetCat.${a.category}`)}
-                        </TD>
-                        <TD>
-                          <Badge tone={STATUS_TONE[a.status]}>
-                            {t(`hr.assetStatus.${a.status}`)}
-                          </Badge>
-                        </TD>
-                        <TD className="text-sm">
-                          {a.currentAssignee
-                            ? `${a.currentAssignee.firstNameEn} ${a.currentAssignee.lastNameEn}`
-                            : '—'}
-                        </TD>
-                        {canManage ? (
-                          <TD>
-                            {assignFor === a.id ? (
-                              <div className="flex items-center gap-1">
-                                <Select
-                                  className="w-40"
-                                  value={assignEmp}
-                                  onChange={(e) => setAssignEmp(e.target.value)}
-                                >
-                                  <option value="">—</option>
-                                  {employees.map((emp) => (
-                                    <option key={emp.id} value={emp.id}>
-                                      {emp.firstNameEn} {emp.lastNameEn}
-                                    </option>
-                                  ))}
-                                </Select>
-                                <Button
-                                  size="sm"
-                                  onClick={() => void assign(a.id)}
-                                  disabled={!assignEmp}
-                                >
-                                  {t('common.save')}
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => {
-                                    setAssignFor(null);
-                                    setAssignEmp('');
-                                  }}
-                                >
-                                  {t('common.cancel')}
-                                </Button>
-                              </div>
-                            ) : (
-                              <div className="flex gap-1">
-                                {a.status === 'AVAILABLE' ? (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setAssignFor(a.id)}
-                                  >
-                                    {t('hr.assign')}
-                                  </Button>
-                                ) : null}
-                                {a.status === 'ASSIGNED' ? (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => void returnAsset(a.id)}
-                                  >
-                                    {t('hr.return')}
-                                  </Button>
-                                ) : null}
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="text-destructive"
-                                  onClick={() => void remove(a)}
-                                >
-                                  {t('common.delete')}
-                                </Button>
-                              </div>
-                            )}
-                          </TD>
-                        ) : null}
-                      </TR>
-                    ))}
-                  </TBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              </TBody>
+            </Table>
+          </TablePanel>
+        </WithSidePanel>
       </div>
     </Shell>
   );

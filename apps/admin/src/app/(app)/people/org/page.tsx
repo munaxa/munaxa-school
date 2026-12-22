@@ -1,20 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Field,
   Input,
-  PageHeader,
   Select,
   TBody,
   TD,
@@ -22,8 +16,14 @@ import {
   THead,
   TR,
   Table,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   useToast,
 } from '@munaxa/ui';
+import { PageTitle, SideForm, TablePanel, WithSidePanel } from '@/components/side-form';
+import { RowEnd, RowMenu } from '@/components/table-parts';
 import { useConfirm } from '@/components/confirm';
 import { departmentsApi, positionsApi, type Department, type Position } from '@/lib/people';
 
@@ -36,6 +36,7 @@ export default function OrganizationPage() {
   const [positions, setPositions] = useState<Position[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState('departments');
 
   const load = useCallback(async () => {
     try {
@@ -63,18 +64,10 @@ export default function OrganizationPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-4xl space-y-6">
-        <PageHeader
+      <div className="w-full space-y-6">
+        <PageTitle
           title={t('hr.organization')}
-          align="center"
-          actions={
-            <Link
-              href="/people/employees"
-              className="text-sm text-muted-foreground hover:text-primary-strong"
-            >
-              ← {t('nav.hr')}
-            </Link>
-          }
+          back={{ href: '/people/employees', label: t('nav.hr') }}
         />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
@@ -82,13 +75,23 @@ export default function OrganizationPage() {
           </p>
         ) : null}
 
-        <DepartmentsCard departments={departments} canManage={canManage} onChanged={load} />
-        <PositionsCard
-          positions={positions}
-          departments={departments}
-          canManage={canManage}
-          onChanged={load}
-        />
+        <Tabs value={tab} onValueChange={setTab} className="school-tabs">
+          <TabsList>
+            <TabsTrigger value="departments">{t('hr.departments')}</TabsTrigger>
+            <TabsTrigger value="positions">{t('hr.positions')}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="departments" className="school-tabpanel">
+            <DepartmentsCard departments={departments} canManage={canManage} onChanged={load} />
+          </TabsContent>
+          <TabsContent value="positions" className="school-tabpanel">
+            <PositionsCard
+              positions={positions}
+              departments={departments}
+              canManage={canManage}
+              onChanged={load}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
     </Shell>
   );
@@ -152,14 +155,18 @@ function DepartmentsCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('hr.departments')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {canManage ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label={t('common.name')} className="flex-1 min-w-40">
+    <WithSidePanel
+      panel={
+        canManage ? (
+          <SideForm
+            title={editingId ? t('hr.changeDepartment') : t('hr.addDepartment')}
+            onSubmit={() => void save()}
+            onCancel={reset}
+            submitLabel={editingId ? t('common.save') : t('common.add')}
+            busy={busy}
+            disabled={!form.name.trim()}
+          >
+            <Field label={t('common.name')}>
               <Input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -173,7 +180,7 @@ function DepartmentsCard({
                 placeholder="SCI"
               />
             </Field>
-            <Field label={t('hr.parentDept')} className="min-w-40">
+            <Field label={t('hr.parentDept')}>
               <Select
                 value={form.parentId}
                 onChange={(e) => setForm({ ...form, parentId: e.target.value })}
@@ -188,16 +195,11 @@ function DepartmentsCard({
                   ))}
               </Select>
             </Field>
-            {editingId ? (
-              <Button size="sm" variant="outline" onClick={reset} disabled={busy}>
-                {t('common.cancel')}
-              </Button>
-            ) : null}
-            <Button size="sm" onClick={() => void save()} disabled={busy || !form.name.trim()}>
-              {editingId ? t('common.save') : t('common.add')}
-            </Button>
-          </div>
-        ) : null}
+          </SideForm>
+        ) : undefined
+      }
+    >
+      <TablePanel>
         {departments.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('hr.noDepartments')}</p>
         ) : (
@@ -207,7 +209,7 @@ function DepartmentsCard({
                 <TH>{t('common.name')}</TH>
                 <TH>{t('hr.parentDept')}</TH>
                 <TH className="text-end">{t('hr.headcount')}</TH>
-                {canManage ? <TH className="text-end">{t('common.actions')}</TH> : null}
+                {canManage ? <TH className="w-40" aria-label={t('common.actions')} /> : null}
               </TR>
             </THead>
             <TBody>
@@ -224,18 +226,22 @@ function DepartmentsCard({
                     <Badge tone="muted">{d.headcount ?? 0}</Badge>
                   </TD>
                   {canManage ? (
-                    <TD className="text-end">
-                      <Button size="sm" variant="ghost" onClick={() => startEdit(d)}>
-                        {t('common.edit')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive"
-                        onClick={() => void remove(d)}
-                      >
-                        {t('common.delete')}
-                      </Button>
+                    <TD>
+                      <RowEnd>
+                        <Button size="sm" variant="outline" onClick={() => startEdit(d)}>
+                          {t('hr.change')}
+                        </Button>
+                        <RowMenu
+                          label={t('common.actions')}
+                          items={[
+                            {
+                              label: t('common.delete'),
+                              destructive: true,
+                              onSelect: () => void remove(d),
+                            },
+                          ]}
+                        />
+                      </RowEnd>
                     </TD>
                   ) : null}
                 </TR>
@@ -243,8 +249,8 @@ function DepartmentsCard({
             </TBody>
           </Table>
         )}
-      </CardContent>
-    </Card>
+      </TablePanel>
+    </WithSidePanel>
   );
 }
 
@@ -314,14 +320,18 @@ function PositionsCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('hr.positions')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {canManage ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label={t('hr.title')} className="flex-1 min-w-40">
+    <WithSidePanel
+      panel={
+        canManage ? (
+          <SideForm
+            title={editingId ? t('hr.changePosition') : t('hr.addPosition')}
+            onSubmit={() => void save()}
+            onCancel={reset}
+            submitLabel={editingId ? t('common.save') : t('common.add')}
+            busy={busy}
+            disabled={!form.title.trim()}
+          >
+            <Field label={t('hr.title')}>
               <Input
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
@@ -334,7 +344,7 @@ function PositionsCard({
                 onChange={(e) => setForm({ ...form, code: e.target.value })}
               />
             </Field>
-            <Field label={t('people.department')} className="min-w-40">
+            <Field label={t('people.department')}>
               <Select
                 value={form.departmentId}
                 onChange={(e) => setForm({ ...form, departmentId: e.target.value })}
@@ -356,16 +366,11 @@ function PositionsCard({
                 onChange={(e) => setForm({ ...form, budgetedHeadcount: e.target.value })}
               />
             </Field>
-            {editingId ? (
-              <Button size="sm" variant="outline" onClick={reset} disabled={busy}>
-                {t('common.cancel')}
-              </Button>
-            ) : null}
-            <Button size="sm" onClick={() => void save()} disabled={busy || !form.title.trim()}>
-              {editingId ? t('common.save') : t('common.add')}
-            </Button>
-          </div>
-        ) : null}
+          </SideForm>
+        ) : undefined
+      }
+    >
+      <TablePanel>
         {positions.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('hr.noPositions')}</p>
         ) : (
@@ -377,7 +382,7 @@ function PositionsCard({
                 <TH className="text-end">{t('hr.filled')}</TH>
                 <TH className="text-end">{t('hr.budgeted')}</TH>
                 <TH className="text-end">{t('hr.vacancies')}</TH>
-                {canManage ? <TH className="text-end">{t('common.actions')}</TH> : null}
+                {canManage ? <TH className="w-40" aria-label={t('common.actions')} /> : null}
               </TR>
             </THead>
             <TBody>
@@ -400,18 +405,22 @@ function PositionsCard({
                     )}
                   </TD>
                   {canManage ? (
-                    <TD className="text-end">
-                      <Button size="sm" variant="ghost" onClick={() => startEdit(p)}>
-                        {t('common.edit')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive"
-                        onClick={() => void remove(p)}
-                      >
-                        {t('common.delete')}
-                      </Button>
+                    <TD>
+                      <RowEnd>
+                        <Button size="sm" variant="outline" onClick={() => startEdit(p)}>
+                          {t('hr.change')}
+                        </Button>
+                        <RowMenu
+                          label={t('common.actions')}
+                          items={[
+                            {
+                              label: t('common.delete'),
+                              destructive: true,
+                              onSelect: () => void remove(p),
+                            },
+                          ]}
+                        />
+                      </RowEnd>
                     </TD>
                   ) : null}
                 </TR>
@@ -419,7 +428,7 @@ function PositionsCard({
             </TBody>
           </Table>
         )}
-      </CardContent>
-    </Card>
+      </TablePanel>
+    </WithSidePanel>
   );
 }

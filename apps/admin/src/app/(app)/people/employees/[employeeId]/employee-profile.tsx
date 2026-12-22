@@ -174,7 +174,7 @@ export function EmployeeProfile() {
   const activeMore = moreTabs.find((item) => item.key === tab);
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5">
+    <div className="w-full space-y-5">
       <Link
         href="/people/employees"
         className="text-sm text-muted-foreground hover:text-primary-strong"

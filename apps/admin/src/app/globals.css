@@ -599,3 +599,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* An off switch stays visible on the light panels (Users and roles, 22 Dec 2026). */
+.school-page [role='switch'][aria-checked='false'] {
+  background-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+}

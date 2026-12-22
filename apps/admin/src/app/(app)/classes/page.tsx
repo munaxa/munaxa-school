@@ -47,7 +47,7 @@ export default function ClassesPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader title={t('classroom.title')} description={t('classroom.subtitle')} />
         {error ? (
           <EmptyState

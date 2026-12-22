@@ -94,7 +94,7 @@ function Dashboard() {
 
   if (!canReport) {
     return (
-      <div className="mx-auto w-full max-w-[1600px]">
+      <div className="w-full">
         <Card>
           <CardContent className="p-8">
             <EmptyState title={t('dashboard.overviewUnavailable')} />
@@ -105,7 +105,7 @@ function Dashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6">
+    <div className="w-full space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-end gap-4">
         <div>

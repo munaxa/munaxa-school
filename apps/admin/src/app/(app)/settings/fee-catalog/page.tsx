@@ -1,19 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Checkbox,
   EmptyState,
   Field,
   Input,
-  PageHeader,
   Select,
   TBody,
   TD,
@@ -26,6 +20,8 @@ import {
 import { admissionsApi, type FeeItem, type FeeItemKind, type GradeFeeItem } from '@/lib/admissions';
 import { schoolsApi, campusesApi, gradesApi, academicYearsApi } from '@/lib/structure';
 import type { AcademicYear, Campus, Grade } from '@/lib/structure';
+import { PageTitle, SideForm, WithSidePanel } from '@/components/side-form';
+import { humanStatus } from '@/lib/table-format';
 
 const KINDS: FeeItemKind[] = [
   'REGISTRATION',
@@ -178,96 +174,95 @@ export default function FeeCatalogPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader
+    <div className="w-full space-y-6">
+      <PageTitle
         title="Detailed fee items"
-        description="Optional fee lines (books, uniform, activities) with per-grade, per-year amounts. When a grade has fee items for a year, admissions use them instead of the simple grade fees."
+        subtitle="Optional fee lines (books, uniform, activities) with per-grade, per-year amounts. When a grade has fee items for a year, admissions use them instead of the simple grade fees."
+        back={{ href: '/finance/fee-config', label: 'Fees' }}
       />
-      <p className="text-sm">
-        <Link href="/finance/fee-config" className="font-medium text-primary underline">
-          Back to Fees
-        </Link>
-      </p>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Add fee item</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
-          <Field label="Kind">
-            <Select value={kind} onChange={(e) => setKind(e.target.value as FeeItemKind)}>
-              {KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div />
-          <Field label="Name (EN)">
-            <Input value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
-          </Field>
-          <Field label="Name (AR)">
-            <Input value={nameAr} onChange={(e) => setNameAr(e.target.value)} dir="rtl" />
-          </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={mandatory} onChange={(e) => setMandatory(e.target.checked)} />{' '}
-            Mandatory
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={discountable} onChange={(e) => setDiscountable(e.target.checked)} />{' '}
-            Discountable
-          </label>
-          <div className="sm:col-span-2">
-            <Button onClick={() => void createItem()} disabled={busy}>
-              {busy ? 'Adding…' : 'Add fee item'}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="school-bar grid gap-3 p-4 sm:grid-cols-3">
+        <Field label="Campus">
+          <Select value={campusId} onChange={(e) => setCampusId(e.target.value)}>
+            {campuses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nameEn}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Academic year">
+          <Select value={academicYearId} onChange={(e) => setAcademicYearId(e.target.value)}>
+            <option value="">—</option>
+            {years.map((y) => (
+              <option key={y.id} value={y.id}>
+                {y.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Grade">
+          <Select value={gradeId} onChange={(e) => setGradeId(e.target.value)}>
+            <option value="">—</option>
+            {grades.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.nameEn}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Per-grade amounts</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Campus">
-              <Select value={campusId} onChange={(e) => setCampusId(e.target.value)}>
-                {campuses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nameEn}
+      <WithSidePanel
+        panel={
+          <SideForm
+            title="Add a fee item"
+            onSubmit={() => void createItem()}
+            onCancel={() => {
+              setNameEn('');
+              setNameAr('');
+            }}
+            submitLabel={busy ? 'Adding…' : 'Add fee item'}
+            busy={busy}
+          >
+            <Field label="Kind">
+              <Select value={kind} onChange={(e) => setKind(e.target.value as FeeItemKind)}>
+                {KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {humanStatus(k)}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="Academic year">
-              <Select value={academicYearId} onChange={(e) => setAcademicYearId(e.target.value)}>
-                <option value="">—</option>
-                {years.map((y) => (
-                  <option key={y.id} value={y.id}>
-                    {y.name}
-                  </option>
-                ))}
-              </Select>
+            <Field label="Name (EN)">
+              <Input value={nameEn} onChange={(e) => setNameEn(e.target.value)} />
             </Field>
-            <Field label="Grade">
-              <Select value={gradeId} onChange={(e) => setGradeId(e.target.value)}>
-                <option value="">—</option>
-                {grades.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.nameEn}
-                  </option>
-                ))}
-              </Select>
+            <Field label="Name (AR)">
+              <Input value={nameAr} onChange={(e) => setNameAr(e.target.value)} dir="rtl" />
             </Field>
-          </div>
-
-          {loading ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
-          ) : items.length === 0 ? (
-            <EmptyState title="No fee items yet" description="Add a fee item above to begin." />
-          ) : (
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={mandatory} onChange={(e) => setMandatory(e.target.checked)} />{' '}
+              Mandatory
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={discountable}
+                onChange={(e) => setDiscountable(e.target.checked)}
+              />{' '}
+              Discountable
+            </label>
+          </SideForm>
+        }
+      >
+        {loading ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No fee items yet"
+            description="Add a fee item in the side panel to begin."
+          />
+        ) : (
+          <div className="school-panel p-3">
             <Table>
               <THead>
                 <TR>
@@ -284,16 +279,20 @@ export default function FeeCatalogPage() {
                   return (
                     <TR key={item.id}>
                       <TD>
-                        <span className={item.isActive ? '' : 'text-muted-foreground line-through'}>
+                        <span
+                          className={
+                            item.isActive ? 'font-semibold' : 'text-muted-foreground line-through'
+                          }
+                        >
                           {item.nameEn}
                         </span>
-                        <span className="ms-2 font-mono text-[10px] uppercase text-muted-foreground">
-                          {item.kind}
+                        <span className="block text-xs text-muted-foreground">
+                          {humanStatus(item.kind)}
                         </span>
                       </TD>
                       <TD className="space-x-1">
-                        {item.mandatory ? <Badge tone="default">mandatory</Badge> : null}
-                        {item.discountable ? <Badge tone="success">discountable</Badge> : null}
+                        {item.mandatory ? <Badge tone="default">Mandatory</Badge> : null}
+                        {item.discountable ? <Badge tone="success">Discountable</Badge> : null}
                       </TD>
                       <TD className="text-end">
                         <Input
@@ -328,9 +327,9 @@ export default function FeeCatalogPage() {
                 })}
               </TBody>
             </Table>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        )}
+      </WithSidePanel>
     </div>
   );
 }

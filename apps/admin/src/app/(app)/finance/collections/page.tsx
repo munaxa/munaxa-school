@@ -72,7 +72,7 @@ export default function CollectionsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <header className="flex items-end justify-between gap-4">
           <div className="space-y-1">
             <h1 className="font-display text-2xl font-semibold">Collections</h1>

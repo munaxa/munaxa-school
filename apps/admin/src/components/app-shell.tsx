@@ -240,21 +240,9 @@ const NAV_GROUPS: NavGroup[] = [
         perm: 'organization:read',
       },
       {
-        href: '/structure/schools',
+        href: '/structure',
         labelKey: 'nav.structure',
         icon: 'structure',
-        perm: 'school:manage',
-      },
-      {
-        href: '/structure/academic-year',
-        labelKey: 'nav.academicYearWorkspace',
-        icon: 'academicStructure',
-        perm: 'school:manage',
-      },
-      {
-        href: '/structure/academic',
-        labelKey: 'nav.academicStructure',
-        icon: 'academicStructure',
         perm: 'school:manage',
       },
       { href: '/modules', labelKey: 'nav.modules', icon: 'modules', perm: 'featureflag:manage' },
@@ -272,7 +260,6 @@ const NAV_GROUPS: NavGroup[] = [
       },
       { href: '/settings/users', labelKey: 'nav.users', icon: 'users', perm: 'user:manage' },
       { href: '/settings/sign-in', labelKey: 'nav.signIn', icon: 'roles', perm: 'user:manage' },
-      { href: '/settings/roles', labelKey: 'nav.roles', icon: 'roles', perm: 'role:manage' },
       {
         href: '/settings/subscription',
         labelKey: 'nav.subscription',
@@ -566,7 +553,7 @@ function CurrentYearIndicator() {
 
   return (
     <Link
-      href="/structure/academic-year"
+      href="/structure?tab=years"
       className="hidden items-center gap-2 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 xl:flex"
       title={t('shell.academicYear')}
     >

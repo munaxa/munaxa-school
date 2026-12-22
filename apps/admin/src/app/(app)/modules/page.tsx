@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { ADVANCED_MODULES, advancedApi, type FeatureFlag } from '@/lib/advanced';
-import { Button, Card, CardContent, Page, PageHeader, Stack } from '@munaxa/ui';
+import { Button, Page, PageHeader, Stack } from '@munaxa/ui';
 
 export default function ModulesPage() {
   const { t } = useI18n();
@@ -70,8 +70,8 @@ export default function ModulesPage() {
             const on = !outsidePlan && (flags[m.key] ?? false);
             return (
               <li key={m.key}>
-                <Card>
-                  <CardContent className="flex items-center justify-between gap-3 p-4">
+                <section className="school-panel space-y-4 p-6">
+                  <div className="flex items-center justify-between gap-3 p-4">
                     <div>
                       <p className="font-medium">{m.label}</p>
                       <p className="text-sm text-muted-foreground">{m.description}</p>
@@ -88,8 +88,8 @@ export default function ModulesPage() {
                     >
                       {on ? t('modules.enabled') : t('modules.disabled')}
                     </Button>
-                  </CardContent>
-                </Card>
+                  </div>
+                </section>
               </li>
             );
           })}

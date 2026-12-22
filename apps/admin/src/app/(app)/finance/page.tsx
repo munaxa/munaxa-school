@@ -226,7 +226,7 @@ function FinanceWorkspace() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Finance"
           description="Search an account and manage its finances — one account pays for all its students."

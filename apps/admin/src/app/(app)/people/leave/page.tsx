@@ -1,30 +1,55 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Shell } from '@/components/shell';
+import type { Route } from 'next';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Shell, usePrincipal } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
-import { usePrincipal } from '@/components/shell';
+import { useConfirm } from '@/components/confirm';
+import { StatCard, StatLead } from '@/components/stat-board';
+import { PersonCell, RowEnd, RowMenu, initialsOf, shortDate } from '@/components/table-parts';
 import {
-  Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  EmptyState,
   Field,
   Input,
-  PageHeader,
+  Spinner,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  Table,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   useToast,
 } from '@munaxa/ui';
-import { useConfirm } from '@/components/confirm';
 import { leaveApi, type LeaveRequest, type LeaveType } from '@/lib/people';
 
+/**
+ * Staff leave (owner, 22 Dec 2026): the requests waiting for an answer as the big card, and two
+ * folder tabs, Waiting for approval and Leave types, with the leave type form in a side panel.
+ */
 export default function LeaveManagementPage() {
+  return (
+    <Shell>
+      <Suspense fallback={null}>
+        <LeaveManagement />
+      </Suspense>
+    </Shell>
+  );
+}
+
+function LeaveManagement() {
   const { t } = useI18n();
   const principal = usePrincipal();
+  const router = useRouter();
+  const params = useSearchParams();
   const canManage = principal.permissions.includes('staff-leave:manage') || principal.isPlatform;
   const canApprove = principal.permissions.includes('staff-leave:approve') || principal.isPlatform;
+  const tab = !canApprove || params.get('tab') === 'types' ? 'types' : 'waiting';
 
   const [types, setTypes] = useState<LeaveType[]>([]);
   const [pending, setPending] = useState<LeaveRequest[]>([]);
@@ -50,39 +75,71 @@ export default function LeaveManagementPage() {
     void load();
   }, [load]);
 
-  if (loading) {
-    return (
-      <Shell>
-        <p className="text-muted-foreground">{t('common.loading')}</p>
-      </Shell>
-    );
+  function openTab(next: string) {
+    router.replace(next === 'types' ? '/people/leave?tab=types' : '/people/leave', {
+      scroll: false,
+    });
   }
 
-  return (
-    <Shell>
-      <div className="mx-auto max-w-4xl space-y-6">
-        <PageHeader
-          title={t('hr.leaveManagement')}
-          align="center"
-          actions={
-            <Link
-              href="/people/employees"
-              className="text-sm text-muted-foreground hover:text-primary-strong"
-            >
-              ← {t('nav.hr')}
-            </Link>
-          }
-        />
-        {error ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        ) : null}
+  const mostLevels = types.reduce((m, ty) => Math.max(m, ty.approvalLevels), 0);
 
-        {canApprove ? <ApprovalQueue pending={pending} onChanged={load} /> : null}
-        <LeaveTypesCard types={types} canManage={canManage} onChanged={load} />
-      </div>
-    </Shell>
+  return (
+    <div className="w-full space-y-6">
+      <header>
+        <h1 className="font-display text-2xl font-semibold">{t('hr.leaveManagement')}</h1>
+        <p className="text-muted-foreground text-sm">{t('leavePage.subtitle')}</p>
+      </header>
+      {error ? (
+        <p className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      {loading ? (
+        <div className="flex justify-center py-16">
+          <Spinner />
+        </div>
+      ) : (
+        <>
+          <section className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
+            <StatLead
+              value={canApprove ? pending.length : types.length}
+              label={canApprove ? t('leavePage.waitingLead') : t('hr.leaveTypes')}
+              hint={canApprove ? t('leavePage.waitingHint') : t('leavePage.typesHint')}
+            />
+            <div className="grid gap-4">
+              <StatCard
+                label={t('hr.leaveTypes')}
+                hint={t('leavePage.typesHint')}
+                value={types.length}
+              />
+              <StatCard
+                label={t('leavePage.mostLevels')}
+                hint={t('leavePage.mostLevelsHint')}
+                value={mostLevels || '—'}
+              />
+            </div>
+          </section>
+
+          <Tabs value={tab} onValueChange={openTab} className="school-tabs">
+            <TabsList>
+              {canApprove ? (
+                <TabsTrigger value="waiting">{t('leavePage.tabWaiting')}</TabsTrigger>
+              ) : null}
+              <TabsTrigger value="types">{t('hr.leaveTypes')}</TabsTrigger>
+            </TabsList>
+            {canApprove ? (
+              <TabsContent value="waiting" className="school-tabpanel">
+                <ApprovalQueue pending={pending} onChanged={load} />
+              </TabsContent>
+            ) : null}
+            <TabsContent value="types" className="school-tabpanel">
+              <LeaveTypes types={types} canManage={canManage} onChanged={load} />
+            </TabsContent>
+          </Tabs>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -93,70 +150,90 @@ function ApprovalQueue({
   pending: LeaveRequest[];
   onChanged: () => Promise<void>;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
 
   async function decide(id: string, action: 'approve' | 'reject') {
+    setBusy(id);
     try {
       if (action === 'approve') await leaveApi.approve(id);
       else await leaveApi.reject(id);
       await onChanged();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      setBusy(null);
     }
   }
 
+  if (pending.length === 0) return <EmptyState title={t('hr.noPendingLeave')} />;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('hr.pendingApprovals')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {pending.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('hr.noPendingLeave')}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {pending.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <div>
-                  <span className="font-medium">
-                    {r.employee.firstNameEn} {r.employee.lastNameEn}
+    <div className="school-panel p-3">
+      <Table>
+        <THead>
+          <TR>
+            <TH>{t('leavePage.employee')}</TH>
+            <TH>{t('leavePage.leaveType')}</TH>
+            <TH>{t('leavePage.from')}</TH>
+            <TH>{t('leavePage.to')}</TH>
+            <TH>{t('hr.days')}</TH>
+            <TH className="w-52" aria-label={t('common.actions')} />
+          </TR>
+        </THead>
+        <TBody>
+          {pending.map((r) => (
+            <TR key={r.id}>
+              <TD>
+                <PersonCell
+                  initials={initialsOf(r.employee.firstNameEn, r.employee.lastNameEn)}
+                  name={`${r.employee.firstNameEn} ${r.employee.lastNameEn}`}
+                  sub={r.reason ?? undefined}
+                  href={`/people/employees/${r.employee.id}` as Route}
+                />
+              </TD>
+              <TD>
+                {r.leaveType.name}
+                {r.requiredLevels > 1 ? (
+                  <span className="text-muted-foreground block text-xs">
+                    {t('leavePage.step')
+                      .replace('{n}', String(r.currentLevel))
+                      .replace('{of}', String(r.requiredLevels))}
                   </span>
-                  <span className="text-muted-foreground"> · {r.leaveType.name}</span>
-                  {r.requiredLevels > 1 ? (
-                    <span className="ms-1 text-xs text-muted-foreground">
-                      {t('hr.level')} {r.currentLevel}/{r.requiredLevels}
-                    </span>
-                  ) : null}
-                  <span className="block text-xs text-muted-foreground">
-                    {r.startDate.slice(0, 10)} → {r.endDate.slice(0, 10)} · {Number(r.workingDays)}{' '}
-                    {t('hr.days')}
-                    {r.reason ? ` · ${r.reason}` : ''}
-                  </span>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <Button variant="ghost" size="sm" onClick={() => void decide(r.id, 'approve')}>
+                ) : null}
+              </TD>
+              <TD className="whitespace-nowrap">{shortDate(r.startDate, locale)}</TD>
+              <TD className="whitespace-nowrap">{shortDate(r.endDate, locale)}</TD>
+              <TD>{Number(r.workingDays)}</TD>
+              <TD>
+                <RowEnd>
+                  <Button
+                    size="sm"
+                    disabled={busy === r.id}
+                    onClick={() => void decide(r.id, 'approve')}
+                  >
                     {t('hr.approve')}
                   </Button>
                   <Button
-                    variant="ghost"
                     size="sm"
-                    className="text-destructive"
+                    variant="outline"
+                    disabled={busy === r.id}
                     onClick={() => void decide(r.id, 'reject')}
                   >
                     {t('hr.reject')}
                   </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+                </RowEnd>
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+    </div>
   );
 }
 
-function LeaveTypesCard({
+function LeaveTypes({
   types,
   canManage,
   onChanged,
@@ -187,7 +264,8 @@ function LeaveTypesCard({
     });
   }
 
-  async function save() {
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
     if (!form.name.trim()) return;
     setBusy(true);
     try {
@@ -202,8 +280,8 @@ function LeaveTypesCard({
       toast.success(t('common.saved'));
       reset();
       await onChanged();
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Save failed');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Save failed');
     } finally {
       setBusy(false);
     }
@@ -213,6 +291,7 @@ function LeaveTypesCard({
     if (!(await confirm())) return;
     try {
       await leaveApi.removeType(ty.id);
+      if (editingId === ty.id) reset();
       await onChanged();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Delete failed');
@@ -220,21 +299,78 @@ function LeaveTypesCard({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('hr.leaveTypes')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {canManage ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <Field label={t('common.name')} className="flex-1 min-w-40">
-              <Input
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Annual"
-              />
-            </Field>
-            <Field label={t('hr.defaultDays')}>
+    <div
+      className={
+        canManage ? 'grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]' : undefined
+      }
+    >
+      <div className="school-panel p-3">
+        <Table>
+          <THead>
+            <TR>
+              <TH>{t('leavePage.leaveType')}</TH>
+              <TH>{t('hr.paid')}</TH>
+              <TH>{t('leavePage.daysAYear')}</TH>
+              <TH>{t('leavePage.approvalLevels')}</TH>
+              {canManage ? <TH className="w-40" aria-label={t('common.actions')} /> : null}
+            </TR>
+          </THead>
+          <TBody>
+            {types.map((ty) => (
+              <TR key={ty.id}>
+                <TD className="font-semibold">{ty.name}</TD>
+                <TD>{ty.paid ? t('hr.paid') : t('hr.unpaid')}</TD>
+                <TD>{ty.defaultAnnualDays ?? '—'}</TD>
+                <TD>{ty.approvalLevels}</TD>
+                {canManage ? (
+                  <TD>
+                    <RowEnd>
+                      <Button variant="outline" size="sm" onClick={() => startEdit(ty)}>
+                        {t('leavePage.change')}
+                      </Button>
+                      <RowMenu
+                        label={t('common.actions')}
+                        items={[
+                          {
+                            label: t('common.delete'),
+                            destructive: true,
+                            onSelect: () => void remove(ty),
+                          },
+                        ]}
+                      />
+                    </RowEnd>
+                  </TD>
+                ) : null}
+              </TR>
+            ))}
+            {types.length === 0 ? (
+              <TR>
+                <TD colSpan={canManage ? 5 : 4}>
+                  <EmptyState title={t('hr.noLeaveTypes')} />
+                </TD>
+              </TR>
+            ) : null}
+          </TBody>
+        </Table>
+      </div>
+
+      {canManage ? (
+        <form
+          onSubmit={(e) => void save(e)}
+          className="school-panel space-y-3 p-5 lg:sticky lg:top-4"
+        >
+          <h3 className="text-lg font-semibold">
+            {editingId ? t('leavePage.changeType') : t('leavePage.addType')}
+          </h3>
+          <Field label={t('common.name')}>
+            <Input
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('leavePage.daysAYear')}>
               <Input
                 type="number"
                 dir="ltr"
@@ -243,7 +379,7 @@ function LeaveTypesCard({
                 onChange={(e) => setForm({ ...form, defaultAnnualDays: e.target.value })}
               />
             </Field>
-            <Field label={t('hr.approvalLevels')}>
+            <Field label={t('leavePage.approvalLevels')}>
               <Input
                 type="number"
                 dir="ltr"
@@ -253,63 +389,26 @@ function LeaveTypesCard({
                 onChange={(e) => setForm({ ...form, approvalLevels: e.target.value })}
               />
             </Field>
-            <label className="flex items-center gap-1 pb-2 text-sm">
-              <input
-                type="checkbox"
-                className="h-4 w-4"
-                checked={form.paid}
-                onChange={(e) => setForm({ ...form, paid: e.target.checked })}
-              />
-              {t('hr.paid')}
-            </label>
-            {editingId ? (
-              <Button size="sm" variant="outline" onClick={reset} disabled={busy}>
-                {t('common.cancel')}
-              </Button>
-            ) : null}
-            <Button size="sm" onClick={() => void save()} disabled={busy || !form.name.trim()}>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="h-4 w-4"
+              checked={form.paid}
+              onChange={(e) => setForm({ ...form, paid: e.target.checked })}
+            />
+            {t('hr.paid')}
+          </label>
+          <div className="flex gap-2">
+            <Button type="submit" className="flex-1" disabled={busy || !form.name.trim()}>
               {editingId ? t('common.save') : t('common.add')}
             </Button>
+            <Button type="button" variant="outline" onClick={reset} disabled={busy}>
+              {t('common.cancel')}
+            </Button>
           </div>
-        ) : null}
-        {types.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('hr.noLeaveTypes')}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {types.map((ty) => (
-              <li key={ty.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <div>
-                  <span className="font-medium">{ty.name}</span>
-                  <Badge tone={ty.paid ? 'success' : 'muted'} className="ms-2">
-                    {ty.paid ? t('hr.paid') : t('hr.unpaid')}
-                  </Badge>
-                  <span className="ms-2 text-xs text-muted-foreground">
-                    {ty.defaultAnnualDays != null
-                      ? `${ty.defaultAnnualDays} ${t('hr.days')} · `
-                      : ''}
-                    {ty.approvalLevels} {t('hr.approvalLevels')}
-                  </span>
-                </div>
-                {canManage ? (
-                  <div className="flex shrink-0 gap-1">
-                    <Button variant="ghost" size="sm" onClick={() => startEdit(ty)}>
-                      {t('common.edit')}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive"
-                      onClick={() => void remove(ty)}
-                    >
-                      {t('common.delete')}
-                    </Button>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+        </form>
+      ) : null}
+    </div>
   );
 }

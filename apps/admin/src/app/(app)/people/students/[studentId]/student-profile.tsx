@@ -195,7 +195,7 @@ export function StudentProfile() {
     `${student.firstNameEn[0] ?? ''}${student.lastNameEn[0] ?? ''}`.toUpperCase() || '?';
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5">
+    <div className="w-full space-y-5">
       <Link
         href="/people/students"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"

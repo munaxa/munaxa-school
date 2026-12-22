@@ -3,17 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useI18n } from '@/components/i18n-provider';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Field,
-  Input,
-  useToast,
-} from '@munaxa/ui';
+import { Badge, Button, Field, Input, useToast } from '@munaxa/ui';
 import {
   admissionsApi,
   type IdentityLookupResult,
@@ -74,17 +64,17 @@ export default function AdmissionIdentityPage() {
   const fullName = (s: IdentityStudentSummary) => `${s.firstNameEn} ${s.lastNameEn}`.trim();
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <div>
         <h1 className="font-display text-2xl font-semibold">{t('admissionsIdentity.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('admissionsIdentity.subtitle')}</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('admissionsIdentity.identity')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <section className="school-panel space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{t('admissionsIdentity.identity')}</h2>
+        </div>
+        <div className="space-y-4">
           {/* Informational similar-name warning — shown BEFORE the identifier, never blocking. */}
           <Field label={t('admissionsIdentity.name')}>
             <Input
@@ -135,8 +125,8 @@ export default function AdmissionIdentityPage() {
           <Button onClick={() => void lookup()} disabled={loading}>
             {loading ? t('admissionsIdentity.checking') : t('admissionsIdentity.check')}
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       {result ? <ResultCard result={result} t={t} fullName={fullName} /> : null}
     </div>
@@ -155,17 +145,17 @@ function ResultCard({
   // CASE A — NEW: no student found → proceed with a normal admission.
   if (result.case === 'NEW' || !result.student) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('admissionsIdentity.caseNewTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <section className="school-panel space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">{t('admissionsIdentity.caseNewTitle')}</h2>
+        </div>
+        <div className="space-y-3">
           <p className="text-sm text-muted-foreground">{t('admissionsIdentity.caseNewBody')}</p>
           <Link href="/admissions">
             <Button>{t('admissionsIdentity.startAdmission')}</Button>
           </Link>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     );
   }
 
@@ -173,16 +163,16 @@ function ResultCard({
   const isActive = result.case === 'ACTIVE';
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+    <section className="school-panel space-y-4 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold flex items-center gap-2">
           {isActive
             ? t('admissionsIdentity.caseActiveTitle')
             : t('admissionsIdentity.caseReturningTitle')}
           <Badge tone={isActive ? 'success' : 'warning'}>{result.case.toLowerCase()}</Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+        </h2>
+      </div>
+      <div className="space-y-3">
         <div className="text-sm">
           <div className="font-medium">
             {fullName(s)}
@@ -191,7 +181,7 @@ function ResultCard({
             </span>
           </div>
           {result.currentEnrollment ? (
-            <div className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+            <div className="text-xs text-muted-foreground">
               {result.currentEnrollment.academicYearName} · {result.currentEnrollment.gradeName} ·{' '}
               {result.currentEnrollment.status.toLowerCase()}
             </div>
@@ -219,7 +209,7 @@ function ResultCard({
             </Link>
           ) : null}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

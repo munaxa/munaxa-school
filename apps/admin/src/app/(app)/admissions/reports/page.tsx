@@ -3,14 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   EmptyState,
   Field,
-  PageHeader,
   Select,
   TBody,
   TD,
@@ -18,8 +12,14 @@ import {
   THead,
   TR,
   Table,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   useToast,
 } from '@munaxa/ui';
+import { PageTitle } from '@/components/side-form';
+import { StatBoard, StatCard, StatLead } from '@/components/stat-board';
+import { PersonCell, humanStatus, initialsOf } from '@/components/table-parts';
 import { FeeModifiedBadge } from '@/components/fee-modified-badge';
 import { admissionsApi, type EnrollmentRow, type FeeModificationRow } from '@/lib/admissions';
 import { schoolsApi, campusesApi, gradesApi, academicYearsApi } from '@/lib/structure';
@@ -106,31 +106,39 @@ export default function AdmissionsReportsPage() {
   }, [run]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <PageHeader
+    <div className="w-full space-y-6">
+      <PageTitle
         title="Admissions reports"
-        description="Registrations, re-enrollments and fee modifications."
+        subtitle="Registrations, re-enrollments and fee modifications."
       />
 
-      <div className="flex gap-2">
-        <Button
-          variant={tab === 'enrollments' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setTab('enrollments')}
+      {tab === 'enrollments' && stats ? (
+        <StatBoard
+          lead={
+            <StatLead
+              value={stats.byAdmissionStatus.ACCEPTED ?? 0}
+              label="Waiting for approval"
+              hint={`Accepted, not registered yet${academicYearId ? '' : ' (all years)'}`}
+            />
+          }
         >
-          Registrations & re-enrollments
-        </Button>
-        <Button
-          variant={tab === 'modifications' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => setTab('modifications')}
-        >
-          Fee modifications
-        </Button>
-      </div>
+          <StatCard label="Enrolled" value={stats.total} />
+          <StatCard label="Active" value={stats.byStatus.ACTIVE ?? 0} />
+          <StatCard label="Registered" value={stats.byAdmissionStatus.REGISTERED ?? 0} />
+          <StatCard label="Promoted" value={stats.byStatus.PROMOTED ?? 0} />
+          <StatCard label="Repeated" value={stats.byStatus.REPEATED ?? 0} />
+          <StatCard label="Withdrawn" value={stats.byStatus.WITHDRAWN ?? 0} />
+        </StatBoard>
+      ) : null}
 
-      <Card>
-        <CardContent className="grid gap-3 pt-6 sm:grid-cols-4">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as ReportTab)} className="school-tabs">
+        <TabsList>
+          <TabsTrigger value="enrollments">Registrations and re-enrollments</TabsTrigger>
+          <TabsTrigger value="modifications">Fee modifications</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <div className="school-tabpanel space-y-5">
+        <div className="school-bar grid gap-3 p-4 sm:grid-cols-4">
           <Field label="Campus">
             <Select value={campusId} onChange={(e) => setCampusId(e.target.value)}>
               {campuses.map((c) => (
@@ -182,32 +190,9 @@ export default function AdmissionsReportsPage() {
               </Select>
             </Field>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {tab === 'enrollments' && stats ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Enrollment summary{academicYearId ? '' : ' (all years)'}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-4">
-            <Stat label="Total" value={stats.total} />
-            <Stat label="Active" value={stats.byStatus.ACTIVE ?? 0} />
-            <Stat label="Promoted" value={stats.byStatus.PROMOTED ?? 0} />
-            <Stat label="Repeated" value={stats.byStatus.REPEATED ?? 0} />
-            <Stat label="Graduated" value={stats.byStatus.GRADUATED ?? 0} />
-            <Stat label="Withdrawn" value={stats.byStatus.WITHDRAWN ?? 0} />
-            <Stat label="Registered" value={stats.byAdmissionStatus.REGISTERED ?? 0} />
-            <Stat label="Pending" value={stats.byAdmissionStatus.ACCEPTED ?? 0} />
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{tab === 'enrollments' ? 'Enrollments' : 'Fee modifications'}</CardTitle>
-        </CardHeader>
-        <CardContent>
+        <div className="school-panel p-3">
           {loading ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : tab === 'enrollments' ? (
@@ -230,15 +215,18 @@ export default function AdmissionsReportsPage() {
                   {enrollments.map((e) => (
                     <TR key={e.id}>
                       <TD>
-                        {e.student.firstNameEn} {e.student.lastNameEn}
+                        <PersonCell
+                          initials={initialsOf(e.student.firstNameEn, e.student.lastNameEn)}
+                          name={`${e.student.firstNameEn} ${e.student.lastNameEn}`}
+                        />
                       </TD>
                       <TD>{e.grade.nameEn}</TD>
                       <TD>{e.academicYear.name}</TD>
-                      <TD className="text-xs">{e.transportDirection.replace('_', ' ')}</TD>
-                      <TD className="text-xs">{e.paymentMode}</TD>
+                      <TD>{humanStatus(e.transportDirection)}</TD>
+                      <TD>{humanStatus(e.paymentMode)}</TD>
                       <TD>
                         <Badge tone={e.admissionStatus === 'ACCEPTED' ? 'warning' : 'muted'}>
-                          {e.admissionStatus.toLowerCase().replace('_', ' ')}
+                          {humanStatus(e.admissionStatus)}
                         </Badge>
                       </TD>
                       <TD>
@@ -272,32 +260,21 @@ export default function AdmissionsReportsPage() {
                         ? `${m.enrollment.student.firstNameEn} ${m.enrollment.student.lastNameEn}`
                         : '—'}
                     </TD>
-                    <TD className="text-xs uppercase">{m.field}</TD>
+                    <TD>{humanStatus(m.field)}</TD>
                     <TD className="text-end font-mono">{m.originalValue}</TD>
                     <TD className="text-end font-mono">{m.newValue}</TD>
                     <TD className="text-end font-mono">{m.difference}</TD>
                     <TD className="max-w-[14rem] truncate" title={m.reason}>
                       {m.reason}
                     </TD>
-                    <TD className="text-xs">{m.approval?.status ?? '—'}</TD>
+                    <TD>{m.approval?.status ? humanStatus(m.approval.status) : '—'}</TD>
                   </TR>
                 ))}
               </TBody>
             </Table>
           )}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="min-w-[4.5rem]">
-      <div className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-        {label}
+        </div>
       </div>
-      <div className="text-lg font-semibold">{value}</div>
     </div>
   );
 }

@@ -244,7 +244,7 @@ export default function StudentsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto w-full max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         {/* Header + primary actions. Registration is NOT done here — it lives in Admissions. */}
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
