@@ -11,7 +11,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  * Enforces the READ_ONLY subscription state: a school in READ_ONLY (or any suspended/terminal
  * state) can still sign in and READ its data, but every create/update/delete is blocked with a
  * 403 + upgrade prompt. Reads, the platform plane, and routes marked `@AllowInReadOnly()`
- * (upgrade request, password change, logout) always pass.
+ * (password change, logout) always pass.
  *
  * Never hides or deletes data — it only blocks writes, so the school keeps full visibility.
  * Enforcement is centralized via the shared {@link SubscriptionService} (no second resolver).

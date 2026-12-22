@@ -39,5 +39,13 @@ school's own staff run their school from the portal's **Administration** section
 | Outbound platform webhooks | Removed (no subscribers; Control owns lifecycle events) |
 | Platform owner account (`db:seed:platform-owner`) | Removed: Munaxa staff use Control, signed in through Identity |
 
-The subscription tables and platform roles stay in the schema for now (no data migration); they
-are unused when `LICENSING_MODE=CONTROL_PLANE`, which production requires.
+The school-facing **Settings → Subscription** page (plan name, prices, billing, renewal and
+*Request upgrade*) and its `/v1/subscription` endpoints were removed on 22 Dec 2026 (owner
+decision): a school's plan, status, features and limits come only from Control, as in Work. The
+`subscription:read` and `subscription:upgrade-request` permissions and the `platform:*` console
+permissions went with them.
+
+School keeps a small built-in plan list (no prices), seeded by `db:seed`. It stands in for Control
+only with `LICENSING_MODE=DATABASE` on a developer's computer and in tests; production refuses that
+mode. The old console and billing tables (upgrade requests, price books, coupons, trials,
+invoices and payments) are no longer read or written by any code.

@@ -190,7 +190,7 @@ export class RbacService {
       isSystem: r.isSystem,
       nameEn: r.nameEn,
       nameAr: r.nameAr,
-      permissions: r.rolePermissions.map((rp) => rp.permission.key),
+      permissions: knownPermissionKeys(r.rolePermissions),
       userCount: r._count.userRoles,
     }));
   }
@@ -274,7 +274,7 @@ export class RbacService {
       isSystem: r.isSystem,
       nameEn: r.nameEn,
       nameAr: r.nameAr,
-      permissions: r.rolePermissions.map((rp) => rp.permission.key),
+      permissions: knownPermissionKeys(r.rolePermissions),
       userCount: r._count.userRoles,
     };
   }
@@ -341,4 +341,15 @@ export interface RoleSummary {
   nameAr: string | null;
   permissions: string[];
   userCount: number;
+}
+
+/**
+ * A role's permission keys that the code still defines. Keys retired from the catalog (such as the
+ * old subscription and Platform Console ones) can still sit in the database, since the boot-time
+ * sync only adds; they grant nothing, so they are not shown.
+ */
+function knownPermissionKeys(rows: ReadonlyArray<{ permission: { key: string } }>): string[] {
+  return rows
+    .map((rp) => rp.permission.key)
+    .filter((key) => ALL_PERMISSIONS.includes(key as Permission));
 }

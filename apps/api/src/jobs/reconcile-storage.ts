@@ -16,7 +16,6 @@ import { AppModule } from '../app.module';
 import { StorageService } from '../common/storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { withPlatform } from '../prisma/tenant.helpers';
-import { PLATFORM_TENANT_ID } from '../platform/platform.constants';
 
 async function main(): Promise<number> {
   const logger = new Logger('StorageReconciliation');
@@ -30,7 +29,7 @@ async function main(): Promise<number> {
       return 0;
     }
     const tenants = await withPlatform(app.get(PrismaService), (tx) =>
-      tx.tenant.findMany({ where: { id: { not: PLATFORM_TENANT_ID } }, select: { id: true } }),
+      tx.tenant.findMany({ select: { id: true } }),
     );
     let failed = 0;
     for (const { id } of tenants) {

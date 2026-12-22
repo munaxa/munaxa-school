@@ -1,12 +1,6 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { canLogin, canMutate, isCoreModule, LimitKey, PlanFeature } from '@school/domain';
-import type { SubscriptionPlan, SubscriptionFeature } from '@prisma/client';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { canLogin, canMutate, isCoreModule, LimitKey } from '@school/domain';
+import type { SubscriptionPlan } from '@prisma/client';
 import {
   OperationKind,
   accessModeOf,
@@ -18,12 +12,7 @@ import {
 import { LicenceSource, SCHOOL_PRODUCT_KEY, type LicenceState } from './licence.source';
 import { assertRoom, UNLIMITED, type Capacity } from './capacity';
 import { SubscriptionRepository } from './subscription.repository';
-import type {
-  PlanView,
-  SubscriptionSnapshot,
-  SubscriptionSummary,
-  UsageLimit,
-} from './subscription.types';
+import type { SubscriptionSnapshot } from './subscription.types';
 
 interface CacheEntry {
   snapshot: SubscriptionSnapshot;
@@ -91,10 +80,10 @@ export class SubscriptionService {
     this.cache.delete(tenantId);
   }
 
-  /** The tenant's current plan, or `null` if it has no subscription. */
-  async currentPlan(tenantId: string): Promise<PlanView | null> {
+  /** The name of the tenant's plan, for limit messages, or `null` if it has no subscription. */
+  private async currentPlanName(tenantId: string): Promise<string | null> {
     const snap = await this.snapshot(tenantId);
-    return snap.subscription ? toPlanView(snap.subscription.plan) : null;
+    return snap.subscription?.plan.name ?? null;
   }
 
   /**
@@ -183,28 +172,6 @@ export class SubscriptionService {
     return canMutate(await this.status(tenantId));
   }
 
-  /** Whether the tenant is currently on a trial. */
-  async isTrial(tenantId: string): Promise<boolean> {
-    const snap = await this.snapshot(tenantId);
-    const sub = snap.subscription;
-    if (!sub) return false;
-    return sub.status === 'TRIALING' || sub.billingCycle === 'TRIAL';
-  }
-
-  /**
-   * Whole days remaining until the trial or the current billing period ends. `null` when
-   * there is no end date (e.g. no subscription, or an unbounded arrangement). Never negative.
-   */
-  async daysRemaining(tenantId: string): Promise<number | null> {
-    const snap = await this.snapshot(tenantId);
-    const sub = snap.subscription;
-    if (!sub) return null;
-    const end = sub.trialEndsAt ?? sub.currentPeriodEnd;
-    if (!end) return null;
-    const ms = end.getTime() - Date.now();
-    return Math.max(0, Math.ceil(ms / 86_400_000));
-  }
-
   /** Current usage for a metric (0 if untracked). */
   async currentUsage(tenantId: string, metric: string): Promise<number> {
     const snap = await this.snapshot(tenantId);
@@ -242,8 +209,8 @@ export class SubscriptionService {
     if (limit === null) return; // unlimited
     const used = await this.currentUsage(tenantId, key);
     if (used + additional > limit) {
-      const plan = await this.currentPlan(tenantId);
-      throw new ForbiddenException(upgradeMessage(key, limit, plan?.name ?? 'your current'));
+      const plan = await this.currentPlanName(tenantId);
+      throw new ForbiddenException(upgradeMessage(key, limit, plan ?? 'your current'));
     }
   }
 
@@ -272,10 +239,10 @@ export class SubscriptionService {
     // The plan is named only when this database's plane decides; under a licence or the central
     // service the local plan is not the answer, and may not exist.
     const licensed = (await this.licence.current(tenantId)).configured;
-    const plan = licensed ? null : await this.currentPlan(tenantId);
+    const plan = licensed ? null : await this.currentPlanName(tenantId);
     return {
       limit,
-      refusal: new ForbiddenException(upgradeMessage(key, limit, plan?.name ?? 'your current')),
+      refusal: new ForbiddenException(upgradeMessage(key, limit, plan ?? 'your current')),
     };
   }
 
@@ -300,7 +267,7 @@ export class SubscriptionService {
     }
   }
 
-  /** Persist the current usage figure for a metric so the console/summary reflect reality. */
+  /** Persist the current usage figure for a metric so limit checks count against reality. */
   async syncUsage(tenantId: string, metric: string, value: number): Promise<void> {
     await this.repo.setUsage(tenantId, metric, value);
     this.invalidate(tenantId);
@@ -309,118 +276,11 @@ export class SubscriptionService {
   /** Throw a 403 with an upgrade message if the capability is not available. */
   async assertFeature(tenantId: string, key: string): Promise<void> {
     if (await this.canUseFeature(tenantId, key)) return;
-    const plan = await this.currentPlan(tenantId);
+    const plan = await this.currentPlanName(tenantId);
     throw new ForbiddenException(
-      `${featureLabel(key)} is not included in ${plan?.name ?? 'your current'} plan. Upgrade to unlock it.`,
+      `${featureLabel(key)} is not included in ${plan ?? 'your current'} plan. Upgrade to unlock it.`,
     );
   }
-
-  // --- Composed views --------------------------------------------------------
-
-  /** The full summary shown under Settings → Subscription. */
-  async summary(tenantId: string): Promise<SubscriptionSummary> {
-    const snap = await this.snapshot(tenantId);
-    const sub = snap.subscription;
-    const plan = sub ? toPlanView(sub.plan) : null;
-
-    const usage: UsageLimit[] = await Promise.all(
-      Object.values(LimitKey).map(async (key) => {
-        const limit = await this.getLimit(tenantId, key);
-        const used = snap.usage.get(key) ?? 0;
-        return {
-          key,
-          used,
-          limit,
-          remaining: limit === null ? null : Math.max(0, limit - used),
-          exceeded: limit !== null && used > limit,
-        };
-      }),
-    );
-
-    const features: Record<string, boolean> = {};
-    for (const key of Object.values(PlanFeature)) {
-      features[key] = await this.canUseFeature(tenantId, key);
-    }
-
-    const licence = await this.licence.current(tenantId);
-    return {
-      // Under a licence or the central service, the contract's status, not the local table's.
-      status: licence.configured
-        ? // Every shared state has a School name (see `toSchoolStatus`).
-          (((await this.status(tenantId)) ?? 'NONE') as SubscriptionSummary['status'])
-        : (sub?.status ?? 'NONE'),
-      billingCycle: sub?.billingCycle ?? null,
-      plan,
-      isTrial: await this.isTrial(tenantId),
-      trialEndsAt: sub?.trialEndsAt?.toISOString() ?? null,
-      currentPeriodEnd: sub?.currentPeriodEnd?.toISOString() ?? null,
-      daysRemaining: await this.daysRemaining(tenantId),
-      usage,
-      features,
-      overrides: [...snap.overrides.values()].map((o) => ({
-        key: o.key,
-        enabled: o.enabled,
-        limitOverride: o.limitOverride,
-        expiresAt: o.expiresAt?.toISOString() ?? null,
-      })),
-    };
-  }
-
-  // --- School-facing actions -------------------------------------------------
-
-  /** Active plans a school can choose from when requesting an upgrade. */
-  async listPlans(tenantId: string): Promise<PlanView[]> {
-    const plans = await this.repo.listActivePlans(tenantId);
-    return plans.map(toPlanView);
-  }
-
-  /** The tenant's own upgrade requests (newest first). */
-  listUpgradeRequests(tenantId: string) {
-    return this.repo.listUpgradeRequests(tenantId);
-  }
-
-  /**
-   * Create an upgrade request. Validates the target plan is real, active and different from the
-   * current plan, and rejects duplicate pending requests. Does NOT change the subscription —
-   * the Platform Console reviews and applies it.
-   */
-  async requestUpgrade(
-    tenantId: string,
-    data: { requestedPlanId: string; requestedCycle?: string | null; note?: string | null },
-  ) {
-    const plan = await this.repo.findPlan(tenantId, data.requestedPlanId);
-    if (!plan || !plan.isActive) throw new NotFoundException('Requested plan not found');
-
-    const current = await this.currentPlan(tenantId);
-    if (current && current.id === plan.id) {
-      throw new BadRequestException('You are already on this plan');
-    }
-    if (await this.repo.hasPendingRequest(tenantId, plan.id)) {
-      throw new ConflictException('An upgrade request for this plan is already pending review');
-    }
-    return this.repo.createUpgradeRequest(tenantId, data);
-  }
-}
-
-export function toPlanView(plan: SubscriptionPlan & { features: SubscriptionFeature[] }): PlanView {
-  return {
-    id: plan.id,
-    tier: plan.tier,
-    name: plan.name,
-    description: plan.description,
-    isActive: plan.isActive,
-    sortOrder: plan.sortOrder,
-    priceMonthly: plan.priceMonthly,
-    priceYearly: plan.priceYearly,
-    currency: plan.currency,
-    limits: {
-      maxStudents: plan.maxStudents,
-      maxCampuses: plan.maxCampuses,
-      maxStaff: plan.maxStaff,
-      storageGb: plan.storageGb,
-    },
-    features: plan.features.filter((f) => f.enabled).map((f) => f.key),
-  };
 }
 
 function featureLabel(key: string): string {
