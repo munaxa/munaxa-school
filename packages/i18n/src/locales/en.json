@@ -835,10 +835,10 @@
     "storageOptimization": "Storage optimization"
   },
   "settingsAttendance": {
-    "title": "Attendance",
-    "subtitle": "How attendance is captured. Teacher marking is never removed — these settings only add automatic Present from arrival events (a teacher mark always wins).",
-    "source": "Attendance source",
-    "sourceMode": "Source mode",
+    "title": "Attendance settings",
+    "subtitle": "How attendance is taken. A teacher's mark is never removed; these only add automatic marks.",
+    "source": "Where attendance comes from",
+    "sourceMode": "Source",
     "teacherOnly": "Teacher only",
     "teacherOnlyHelp": "Only teachers mark attendance.",
     "gateArrival": "Gate arrival",
@@ -847,13 +847,13 @@
     "busArrivalHelp": "Arrival at school (bus) auto-marks Present.",
     "hybrid": "Hybrid",
     "hybridHelp": "Either a gate entry or bus arrival marks Present.",
-    "modules": "Modules",
+    "modules": "Extra tracking",
     "presenceTracking": "Presence tracking",
-    "transportTracking": "Transportation tracking",
-    "busMethod": "Bus attendance method",
+    "transportTracking": "Bus tracking",
+    "busMethod": "Bus attendance by",
     "off": "Off",
     "on": "On",
-    "busMethodHelp": "Bus method is the default the attendant's mobile app uses to identify students (NFC cards recommended — no student phone required; offline-first)."
+    "busMethodHelp": "How the bus attendant's app finds each student. NFC cards are best: no student phone needed, and it works offline."
   },
   "roles": {
     "title": "Roles & permissions",
@@ -2489,5 +2489,24 @@
     "campusesOf": "Campuses of {school}",
     "campusesButton": "Campuses",
     "main": "Main campus"
+  },
+  "leavePage": {
+    "subtitle": "Requests waiting for you, and the leave types staff can ask for.",
+    "waitingLead": "Waiting for your answer",
+    "waitingHint": "Leave requests to approve or reject",
+    "typesHint": "Staff can ask for",
+    "mostLevels": "Approval steps",
+    "mostLevelsHint": "The most steps a leave type needs",
+    "tabWaiting": "Waiting for approval",
+    "employee": "Employee",
+    "leaveType": "Leave type",
+    "from": "From",
+    "to": "To",
+    "step": "Step {n} of {of}",
+    "daysAYear": "Days a year",
+    "change": "Change",
+    "changeType": "Change leave type",
+    "addType": "Add a leave type",
+    "approvalLevels": "Approval levels"
   }
 }
