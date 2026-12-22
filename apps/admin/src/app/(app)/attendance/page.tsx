@@ -109,7 +109,7 @@ export default function AttendancePage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader title={t('nav.attendance')} description={t('attendance.pageHint')} />
 
         <div className="school-bar flex flex-wrap items-end gap-3">

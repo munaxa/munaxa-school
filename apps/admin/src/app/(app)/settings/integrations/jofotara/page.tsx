@@ -252,7 +252,7 @@ export default function JoFotaraPage() {
   if (flagOff) {
     return (
       <Shell>
-        <Card className="mx-auto max-w-xl">
+        <Card className="w-full">
           <CardHeader>
             <CardTitle>JoFotara e-invoicing</CardTitle>
           </CardHeader>
@@ -272,7 +272,7 @@ export default function JoFotaraPage() {
   if (!settings) {
     return (
       <Shell>
-        <Card className="mx-auto max-w-xl">
+        <Card className="w-full">
           <CardHeader>
             <CardTitle>JoFotara e-invoicing</CardTitle>
           </CardHeader>
@@ -303,7 +303,7 @@ export default function JoFotaraPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <div className="flex items-end justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl font-semibold">JoFotara e-invoicing</h1>

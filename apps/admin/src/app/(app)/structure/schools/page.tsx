@@ -48,7 +48,7 @@ export default function SchoolsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader title={t('nav.structure')} />
         {error ? (
           <p className="text-sm text-destructive" role="alert">

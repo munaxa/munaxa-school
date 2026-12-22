@@ -110,7 +110,7 @@ export default function PerformanceCyclesPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title={t('hr.performanceCycles')}
           align="center"

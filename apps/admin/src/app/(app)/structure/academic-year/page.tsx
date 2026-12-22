@@ -101,7 +101,7 @@ export default function AcademicYearWorkspacePage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader title={t('academicYear.title')} description={t('academicYear.subtitle')} />
 
         {schoolsLoaded && (schools.length === 0 || (schoolId && campuses.length === 0)) ? (

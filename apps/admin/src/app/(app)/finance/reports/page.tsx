@@ -94,7 +94,7 @@ export default function FinanceReportsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader title={<>{t('nav.finance')} · Reports</>} />
 
         {/* Account-first outstanding — finance is account-centric; students are a drill-down. */}

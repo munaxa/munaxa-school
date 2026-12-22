@@ -77,7 +77,7 @@ export default function CommunicationPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader title={t('nav.communication')} description={t('communication.pageHint')} />
         {message ? <p className="text-sm text-accent-cool">{message}</p> : null}
         {error ? (

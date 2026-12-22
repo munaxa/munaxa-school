@@ -394,7 +394,7 @@ function TimetableWorkspace() {
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <Shell>
-      <div className="mx-auto max-w-6xl space-y-5">
+      <div className="w-full space-y-5">
         <PageHeader
           title="Scheduling Workspace"
           align="center"

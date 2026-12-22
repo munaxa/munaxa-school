@@ -153,7 +153,7 @@ export default function LibraryPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-7xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader title={t('nav.library')} description={t('library.pageHint')} />
         {error ? (
           <p className="text-sm text-destructive" role="alert">

@@ -272,7 +272,6 @@ const NAV_GROUPS: NavGroup[] = [
       },
       { href: '/settings/users', labelKey: 'nav.users', icon: 'users', perm: 'user:manage' },
       { href: '/settings/sign-in', labelKey: 'nav.signIn', icon: 'roles', perm: 'user:manage' },
-      { href: '/settings/roles', labelKey: 'nav.roles', icon: 'roles', perm: 'role:manage' },
       {
         href: '/settings/subscription',
         labelKey: 'nav.subscription',

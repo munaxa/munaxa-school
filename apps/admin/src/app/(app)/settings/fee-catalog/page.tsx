@@ -178,7 +178,7 @@ export default function FeeCatalogPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Detailed fee items"
         description="Optional fee lines (books, uniform, activities) with per-grade, per-year amounts. When a grade has fee items for a year, admissions use them instead of the simple grade fees."

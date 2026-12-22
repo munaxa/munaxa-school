@@ -97,7 +97,7 @@ export default function FeeConfigPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Fees"
           description="Grade fees, transport fares, discount rules and the billing policy that drive enrollment quotes. No values are hardcoded."

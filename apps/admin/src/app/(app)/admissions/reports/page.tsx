@@ -106,7 +106,7 @@ export default function AdmissionsReportsPage() {
   }, [run]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title="Admissions reports"
         description="Registrations, re-enrollments and fee modifications."

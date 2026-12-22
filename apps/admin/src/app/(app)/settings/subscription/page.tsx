@@ -94,7 +94,7 @@ export default function SubscriptionSettingsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Subscription"
           description="Your current plan, usage and renewal. To change plan, request an upgrade — our team reviews and applies it (no downtime)."

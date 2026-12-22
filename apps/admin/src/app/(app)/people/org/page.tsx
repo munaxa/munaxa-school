@@ -63,7 +63,7 @@ export default function OrganizationPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title={t('hr.organization')}
           align="center"

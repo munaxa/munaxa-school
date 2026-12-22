@@ -391,7 +391,7 @@ export default function AdmissionPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Admission"
           description="One guardian/customer, one payment plan, one or more students — a single package and one agreement."

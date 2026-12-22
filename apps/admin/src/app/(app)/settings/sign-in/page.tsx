@@ -65,7 +65,7 @@ export default function SignInSettingsPage() {
 
   return (
     <Shell>
-      <div className="mx-auto max-w-2xl space-y-6">
+      <div className="w-full space-y-6">
         <div>
           <h1 className="font-display text-2xl font-semibold">{t('signInRule.title')}</h1>
           <p className="text-sm text-muted-foreground">{t('signInRule.subtitle')}</p>

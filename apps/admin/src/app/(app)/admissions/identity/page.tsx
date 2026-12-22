@@ -74,7 +74,7 @@ export default function AdmissionIdentityPage() {
   const fullName = (s: IdentityStudentSummary) => `${s.firstNameEn} ${s.lastNameEn}`.trim();
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5">
+    <div className="w-full space-y-5">
       <div>
         <h1 className="font-display text-2xl font-semibold">{t('admissionsIdentity.title')}</h1>
         <p className="text-sm text-muted-foreground">{t('admissionsIdentity.subtitle')}</p>
