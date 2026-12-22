@@ -8,12 +8,7 @@
  * Run: `pnpm --filter @school/api db:seed` (DATABASE_URL must be set).
  */
 import { PrismaClient } from '@prisma/client';
-import {
-  ALL_PERMISSIONS,
-  FEATURE_CATALOG,
-  PERMISSION_DESCRIPTIONS,
-  PLAN_CATALOG_LIST,
-} from '@school/domain';
+import { ALL_PERMISSIONS, PERMISSION_DESCRIPTIONS, PLAN_CATALOG_LIST } from '@school/domain';
 
 const prisma = new PrismaClient();
 
@@ -37,9 +32,10 @@ async function main(): Promise<void> {
         count += 1;
       }
 
-      // Subscription plan catalog (idempotent). Plans keyed by tier; capability rows keyed by
-      // (plan, key). Limits with `null` mean unlimited. Core School OS modules are never seeded
-      // here — they are always available on every plan.
+      // Built-in plan list (idempotent), the stand-in for Munaxa Control on a developer's computer
+      // and in tests (LICENSING_MODE=DATABASE; production refuses it). Plans keyed by tier;
+      // capability rows keyed by (plan, key). Limits with `null` mean unlimited. No prices: plans
+      // and prices are set in Munaxa Control. Core modules are always available on every plan.
       for (const def of PLAN_CATALOG_LIST) {
         const plan = await tx.subscriptionPlan.upsert({
           where: { tier: def.tier },
@@ -47,9 +43,6 @@ async function main(): Promise<void> {
             name: def.name,
             description: def.description,
             sortOrder: def.sortOrder,
-            priceMonthly: def.priceMonthly,
-            priceYearly: def.priceYearly,
-            currency: def.currency,
             maxStudents: def.limits.maxStudents,
             maxCampuses: def.limits.maxCampuses,
             maxStaff: def.limits.maxStaff,
@@ -61,9 +54,6 @@ async function main(): Promise<void> {
             name: def.name,
             description: def.description,
             sortOrder: def.sortOrder,
-            priceMonthly: def.priceMonthly,
-            priceYearly: def.priceYearly,
-            currency: def.currency,
             maxStudents: def.limits.maxStudents,
             maxCampuses: def.limits.maxCampuses,
             maxStaff: def.limits.maxStaff,
@@ -80,35 +70,6 @@ async function main(): Promise<void> {
           featureCount += 1;
         }
       }
-
-      // Feature Catalog (v2): the single catalog of capabilities that plans reference. Idempotent
-      // by code. Core School OS modules are seeded as isCore = true (permanently enabled).
-      for (const entry of FEATURE_CATALOG) {
-        await tx.featureCatalog.upsert({
-          where: { code: entry.code },
-          update: {
-            name: entry.name,
-            description: entry.description,
-            category: entry.category,
-            isCore: entry.isCore,
-            defaultEnabled: entry.defaultEnabled,
-            enterpriseOnly: entry.enterpriseOnly,
-            requiresApproval: entry.requiresApproval,
-            sortOrder: entry.sortOrder,
-          },
-          create: {
-            code: entry.code,
-            name: entry.name,
-            description: entry.description,
-            category: entry.category,
-            isCore: entry.isCore,
-            defaultEnabled: entry.defaultEnabled,
-            enterpriseOnly: entry.enterpriseOnly,
-            requiresApproval: entry.requiresApproval,
-            sortOrder: entry.sortOrder,
-          },
-        });
-      }
     },
     // Generous timeouts so the seed survives higher round-trip latency against a
     // remote/pooled database (e.g. a managed Postgres in another region). The default
@@ -117,9 +78,7 @@ async function main(): Promise<void> {
     { maxWait: 60_000, timeout: 60_000 },
   );
   // eslint-disable-next-line no-console
-  console.log(
-    `✔ Seeded ${count} permissions, ${planCount} plans, ${featureCount} plan features, ${FEATURE_CATALOG.length} catalog entries.`,
-  );
+  console.log(`✔ Seeded ${count} permissions, ${planCount} plans, ${featureCount} plan features.`);
 }
 
 main()

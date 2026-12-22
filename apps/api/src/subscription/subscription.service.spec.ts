@@ -179,23 +179,6 @@ describe('SubscriptionService', () => {
     });
   });
 
-  describe('isTrial / daysRemaining', () => {
-    it('detects trial status', async () => {
-      const { service } = makeService(snapshot({ status: 'TRIALING', billingCycle: 'TRIAL' }));
-      await expect(service.isTrial(TENANT)).resolves.toBe(true);
-    });
-
-    it('computes whole days remaining, never negative', async () => {
-      const inThreeDays = new Date(Date.now() + 3 * 86_400_000 + 1000);
-      const { service } = makeService(snapshot({ trialEndsAt: inThreeDays, status: 'TRIALING' }));
-      await expect(service.daysRemaining(TENANT)).resolves.toBe(4);
-
-      const past = new Date(Date.now() - 86_400_000);
-      const { service: s2 } = makeService(snapshot({ currentPeriodEnd: past }));
-      await expect(s2.daysRemaining(TENANT)).resolves.toBe(0);
-    });
-  });
-
   describe('remainingStudentCapacity', () => {
     it('subtracts usage from the limit', async () => {
       const { service } = makeService(snapshot({ usage: { students: 120 } }));

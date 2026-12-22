@@ -135,43 +135,6 @@ export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
   [PlanFeature.BUS_TRACKING]: 'Bus tracking and driver app',
 };
 
-/** A catalog entry: the metadata behind a feature code (seeds the `FeatureCatalog` table). */
-export interface FeatureCatalogEntry {
-  code: string;
-  name: string;
-  description: string;
-  category: string;
-  isCore: boolean;
-  defaultEnabled: boolean;
-  enterpriseOnly: boolean;
-  requiresApproval: boolean;
-  sortOrder: number;
-}
-
-const ENTERPRISE_FEATURES = new Set<string>([
-  PlanFeature.WHITE_LABEL,
-  PlanFeature.CUSTOM_INTEGRATIONS,
-  PlanFeature.DEDICATED_SUPPORT,
-  PlanFeature.ENTERPRISE_SECURITY,
-  PlanFeature.ENTERPRISE_AI,
-]);
-
-const FEATURE_CATEGORY: Record<string, string> = {
-  [PlanFeature.API]: 'integrations',
-  [PlanFeature.AI_ASSISTANT]: 'ai',
-  [PlanFeature.ENTERPRISE_AI]: 'ai',
-  [PlanFeature.SSO]: 'security',
-  [PlanFeature.ENTERPRISE_SECURITY]: 'security',
-  [PlanFeature.JOFOTARA]: 'integrations',
-  [PlanFeature.CUSTOM_INTEGRATIONS]: 'integrations',
-  [PlanFeature.ADVANCED_REPORTS]: 'reporting',
-  [PlanFeature.AUTOMATION]: 'automation',
-  [PlanFeature.WHITE_LABEL]: 'branding',
-  [PlanFeature.BRANDING]: 'branding',
-  [PlanFeature.DEDICATED_SUPPORT]: 'support',
-  [PlanFeature.BUS_TRACKING]: 'transport',
-};
-
 /**
  * Optional modules (per-school switches, see the API's `FeatureFlagKey`) that a plan must also
  * include. A module listed here works only when the school has switched it on AND its plan
@@ -188,39 +151,6 @@ export function modulePlanFeature(moduleKey: string): PlanFeature | undefined {
     ? MODULE_PLAN_FEATURE[moduleKey]
     : undefined;
 }
-
-/**
- * The full Feature Catalog: CORE School OS modules (always enabled, never gated) plus every paid
- * capability with its metadata. Single source of truth for seeding the `FeatureCatalog` table, so
- * plans reference catalog codes instead of hard-coded constants.
- */
-export const FEATURE_CATALOG: FeatureCatalogEntry[] = [
-  ...CORE_MODULES.map((code, i) => ({
-    code,
-    name: code
-      .split('_')
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(' '),
-    description: 'Core School OS module — always available on every plan.',
-    category: 'core',
-    isCore: true,
-    defaultEnabled: true,
-    enterpriseOnly: false,
-    requiresApproval: false,
-    sortOrder: i,
-  })),
-  ...ALL_PLAN_FEATURES.map((code, i) => ({
-    code,
-    name: PLAN_FEATURE_LABELS[code],
-    description: `Paid capability: ${PLAN_FEATURE_LABELS[code]}.`,
-    category: FEATURE_CATEGORY[code] ?? 'general',
-    isCore: false,
-    defaultEnabled: false,
-    enterpriseOnly: ENTERPRISE_FEATURES.has(code),
-    requiresApproval: false,
-    sortOrder: 100 + i,
-  })),
-];
 
 /** Metered limit dimensions. Mirrors {@link SubscriptionPlan} numeric columns + usage metrics. */
 export const LimitKey = {
@@ -244,9 +174,6 @@ export interface PlanDefinition {
   name: string;
   description: string;
   sortOrder: number;
-  priceMonthly: number | null;
-  priceYearly: number | null;
-  currency: string;
   limits: PlanLimits;
   /** Capability keys enabled on this plan. */
   features: PlanFeature[];
@@ -254,7 +181,7 @@ export interface PlanDefinition {
 
 /**
  * Default plan catalog seeded during platform setup. Limits and capabilities follow
- * the product spec. `null` limit = unlimited. Prices are in minor currency units.
+ * the product spec. `null` limit = unlimited. Prices live in Munaxa Control, not here.
  */
 export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
   [PlanTier.STARTER]: {
@@ -262,9 +189,6 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     name: 'Starter',
     description: '1 campus, up to 300 students and 20 staff. Core School OS with standard reports.',
     sortOrder: 1,
-    priceMonthly: 4900,
-    priceYearly: 49000,
-    currency: 'JOD',
     limits: { maxStudents: 300, maxCampuses: 1, maxStaff: 20, storageGb: 10 },
     features: [],
   },
@@ -274,9 +198,6 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     description:
       'Up to 5 campuses and 1,500 students, unlimited staff. Advanced reports, API, AI Assistant, SSO, JoFotara and bus tracking.',
     sortOrder: 2,
-    priceMonthly: 14900,
-    priceYearly: 149000,
-    currency: 'JOD',
     limits: { maxStudents: 1500, maxCampuses: 5, maxStaff: null, storageGb: 100 },
     features: [
       PlanFeature.ADVANCED_REPORTS,
@@ -295,9 +216,6 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     description:
       'Unlimited campuses, students and staff. White-label, custom integrations, dedicated support, enterprise security and AI.',
     sortOrder: 3,
-    priceMonthly: null,
-    priceYearly: null,
-    currency: 'JOD',
     limits: { maxStudents: null, maxCampuses: null, maxStaff: null, storageGb: null },
     features: [
       PlanFeature.ADVANCED_REPORTS,
