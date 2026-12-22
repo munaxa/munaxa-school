@@ -208,7 +208,7 @@
     "myHr": "شؤوني",
     "myTeam": "فريقي",
     "hrDashboard": "لوحة الموارد البشرية",
-    "structure": "هيكل المدرسة",
+    "structure": "إعداد المدرسة",
     "academicStructure": "الهيكل الأكاديمي",
     "people": "الطلاب",
     "teachers": "المعلمون",
@@ -2262,8 +2262,8 @@
     "done": "مكتمل",
     "stepDone": "مكتمل",
     "stepTodo": "لم يكتمل",
-    "needSchoolAndCampus": "أضف أولًا مدرستك وحرمها من هيكل المدرسة.",
-    "openSchoolStructure": "فتح هيكل المدرسة",
+    "needSchoolAndCampus": "أضف أولًا مدرستك وحرمها من إعداد المدرسة.",
+    "openSchoolStructure": "فتح إعداد المدرسة",
     "steps": {
       "school": {
         "title": "المدرسة والحرم",
@@ -2465,5 +2465,29 @@
       "apps": "تطبيقات أولياء الأمور والطلاب",
       "custom": "أنشأتها مدرستك"
     }
+  },
+  "schoolSetup": {
+    "title": "إعداد المدرسة",
+    "subtitle": "مدارسك وصفوفها وشعبها وقاعاتها وأعوامها الدراسية وموادها، في مكان واحد.",
+    "tab": {
+      "schools": "المدارس",
+      "grades": "الصفوف والشعب",
+      "rooms": "القاعات",
+      "years": "الأعوام الدراسية",
+      "subjects": "المواد"
+    },
+    "pickCampus": "اختر المدرسة والحرم في الأعلى.",
+    "addSchoolFirst": "أضف مدرستك وحرمها أولًا من تبويب المدارس.",
+    "classes": "الشعب",
+    "classCount": "عدد الشعب",
+    "showClasses": "الشعب",
+    "hideClasses": "إخفاء الشعب",
+    "addGrade": "إضافة صف",
+    "addRoom": "إضافة قاعة",
+    "addSchool": "إضافة مدرسة",
+    "addCampusTo": "إضافة حرم إلى {school}",
+    "campusesOf": "حرم {school}",
+    "campusesButton": "الحرم",
+    "main": "الحرم الرئيسي"
   }
 }

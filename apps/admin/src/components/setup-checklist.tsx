@@ -30,12 +30,12 @@ interface Step {
 /** The steps in the order they depend on each other (walkthrough H-5). */
 function stepsOf(s: SetupStatus): Step[] {
   return [
-    { key: 'school', done: s.schools > 0 && s.campuses > 0, href: '/structure/schools' },
-    { key: 'year', done: s.academicYears > 0 && s.semesters > 0, href: '/structure/academic-year' },
-    { key: 'grades', done: s.grades > 0 && s.sections > 0, href: '/structure/academic' },
+    { key: 'school', done: s.schools > 0 && s.campuses > 0, href: '/structure?tab=schools' },
+    { key: 'year', done: s.academicYears > 0 && s.semesters > 0, href: '/structure?tab=years' },
+    { key: 'grades', done: s.grades > 0 && s.sections > 0, href: '/structure?tab=grades' },
     { key: 'subjects', done: s.subjects > 0, href: '/timetable/subjects' },
     { key: 'fees', done: s.fees > 0, href: '/finance/fee-config' },
-    { key: 'activate', done: s.activeYear, href: '/structure/academic-year' },
+    { key: 'activate', done: s.activeYear, href: '/structure?tab=years' },
     { key: 'staff', done: s.teachers > 0, href: '/people/employees' },
     { key: 'students', done: s.students > 0, href: '/admissions' },
   ];

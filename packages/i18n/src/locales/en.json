@@ -208,7 +208,7 @@
     "myHr": "My HR",
     "myTeam": "My Team",
     "hrDashboard": "HR dashboard",
-    "structure": "School structure",
+    "structure": "School setup",
     "academicStructure": "Academic structure",
     "people": "Students",
     "teachers": "Teachers",
@@ -2262,8 +2262,8 @@
     "done": "done",
     "stepDone": "done",
     "stepTodo": "to do",
-    "needSchoolAndCampus": "First add your school and its campus under School structure.",
-    "openSchoolStructure": "Open School structure",
+    "needSchoolAndCampus": "First add your school and its campus in School setup.",
+    "openSchoolStructure": "Open School setup",
     "steps": {
       "school": {
         "title": "School and campus",
@@ -2465,5 +2465,29 @@
       "apps": "Parent and student apps",
       "custom": "Made by your school"
     }
+  },
+  "schoolSetup": {
+    "title": "School setup",
+    "subtitle": "Your schools, grades, classes, rooms, academic years and subjects, in one place.",
+    "tab": {
+      "schools": "Schools",
+      "grades": "Grades and classes",
+      "rooms": "Rooms",
+      "years": "Academic years",
+      "subjects": "Subjects"
+    },
+    "pickCampus": "Pick a school and campus above.",
+    "addSchoolFirst": "Add your school and its campus in the Schools tab first.",
+    "classes": "Classes",
+    "classCount": "Number of classes",
+    "showClasses": "Classes",
+    "hideClasses": "Hide classes",
+    "addGrade": "Add a grade",
+    "addRoom": "Add a room",
+    "addSchool": "Add a school",
+    "addCampusTo": "Add a campus to {school}",
+    "campusesOf": "Campuses of {school}",
+    "campusesButton": "Campuses",
+    "main": "Main campus"
   }
 }
