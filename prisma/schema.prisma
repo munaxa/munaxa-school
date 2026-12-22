@@ -794,22 +794,12 @@ model Tenant {
   subscriptionUsages SubscriptionUsage[]
   licensingState     LicensingState?
   storedObjects      StoredObject[]
-  planChanges        PlanChangeHistory[]
-  billingProfile     BillingProfile?
-  trial              Trial?
-  upgradeRequests    UpgradeRequest[]
   featureOverrides   TenantFeatureOverride[]
 
   // v2: optional membership in a school group (Organization). NULL = standalone school (unchanged).
   organizationId String?       @db.Uuid
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
 
-  // v2: platform billing (Munaxa → school) and outbound webhooks.
-  invoices                      BillingInvoice[]
-  billingPayments               BillingPayment[]
-  paymentMethods                BillingPaymentMethod[]
-  billingContacts               BillingContact[]
-  webhookEndpoints              WebhookEndpoint[]
   // Attendance evolution program
   attendancePolicies            AttendancePolicy[]
   shifts                        Shift[]
@@ -2623,22 +2613,22 @@ model ScheduledClass {
 // Student attendance. classNumber 0 = daily/homeroom; >0 = per-class. Unique per
 // (student, date, class) so offline re-sync is idempotent (upsert on that key).
 model StudentAttendance {
-  id          String           @id @default(uuid()) @db.Uuid
-  tenantId    String           @db.Uuid
-  studentId   String           @db.Uuid
-  sectionId   String           @db.Uuid
-  date        DateTime         @db.Date
-  classNumber Int              @default(0)
-  status      AttendanceStatus
-  method      AttendanceMethod @default(MANUAL)
-  note        String?
-  markedById  String?          @db.Uuid
+  id               String           @id @default(uuid()) @db.Uuid
+  tenantId         String           @db.Uuid
+  studentId        String           @db.Uuid
+  sectionId        String           @db.Uuid
+  date             DateTime         @db.Date
+  classNumber      Int              @default(0)
+  status           AttendanceStatus
+  method           AttendanceMethod @default(MANUAL)
+  note             String?
+  markedById       String?          @db.Uuid
   // Client-generated id from the offline queue (audit/debug; idempotency uses the unique key).
-  clientRef   String?
+  clientRef        String?
   // Set on the one ABSENT mark that sent the day's absence alert to the student's parents.
-  parentNotifiedAt DateTime? @db.Timestamptz(6)
-  recordedAt  DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime         @updatedAt @db.Timestamptz(6)
+  parentNotifiedAt DateTime?        @db.Timestamptz(6)
+  recordedAt       DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @db.Timestamptz(6)
 
   tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student  Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -5604,14 +5594,15 @@ model BillingResponsibilityTransfer {
 // SaaS Subscription & Platform Billing (Phase 24)
 //
 // Munaxa is a multi-tenant School OS sold as SaaS. These models describe the
-// commercial plane: which plan a school is on, what it may use, how much of its
-// quota it has consumed, and the workflow the Platform Console (Munaxa employees)
-// uses to review upgrade requests and override features per-tenant.
+// commercial plane as School sees it: which plan a school is on, what it may use and how
+// much of its quota it has consumed. Plans, prices and billing are managed in Munaxa
+// Control; these tables are only the LICENSING_MODE=DATABASE stand-in for development and
+// tests, plus usage counters and per-tenant overrides. The old Platform Console's billing,
+// coupon, trial, upgrade-request, price-book, plan-version, catalogue and webhook tables
+// were dropped on 22 Dec 2026 (owner decision).
 //
-// Plan/Feature/Coupon rows are GLOBAL (no tenantId) — one catalog shared by all
-// tenants; only platform sessions may write them. Everything else is tenant-scoped
-// (RLS in the migration): a school reads its own subscription/usage/billing, the
-// platform plane reads and writes across all tenants.
+// Plan/Feature rows are GLOBAL (no tenantId) — one catalog shared by all tenants; only
+// platform sessions may write them. Everything else is tenant-scoped (RLS in the migration).
 //
 // IMPORTANT: Core School OS modules (Admissions, Students, Attendance, Finance,
 // Academics, Parent Portal, Student App, Timetable, Communication, Reporting) are
@@ -5650,69 +5641,26 @@ enum SubscriptionStatus {
   ARCHIVED
 }
 
-/// Upgrade-request workflow: a school requests, the platform reviews and decides.
-enum UpgradeRequestStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  CANCELLED
-}
-
-/// Coupon discount shape.
-enum CouponType {
-  PERCENT
-  FIXED
-}
-
-/// How long a coupon's discount applies once redeemed.
-enum CouponDuration {
-  ONCE
-  REPEATING
-  FOREVER
-}
-
-/// Payment provider behind a school's billing. Manual/offline are supported today;
-/// STRIPE and MYFATOORAH are wired for future online billing.
-enum PaymentProvider {
-  MANUAL
-  OFFLINE
-  STRIPE
-  MYFATOORAH
-}
-
 /// A subscription plan (global catalog). Limits are columns (null = unlimited);
 /// boolean capabilities live in {@link SubscriptionFeature} rows. Core modules are
 /// implicit and never represented here.
 model SubscriptionPlan {
-  id           String   @id @default(uuid()) @db.Uuid
-  tier         PlanTier @unique
-  name         String
-  description  String?
-  isActive     Boolean  @default(true)
-  sortOrder    Int      @default(0)
-  // LEGACY pricing (minor units). v2 moves pricing to {@link PriceBook} (multi-currency /
-  // per-country / time-boxed). These columns are retained as the default-currency fallback so
-  // existing subscriptions and callers keep working unchanged. Null price = "contact sales".
-  priceMonthly Int?
-  priceYearly  Int?
-  currency     String   @default("JOD")
+  id          String   @id @default(uuid()) @db.Uuid
+  tier        PlanTier @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
   // Quota limits. NULL means UNLIMITED for that dimension.
-  maxCampuses  Int?
-  maxStudents  Int?
-  maxStaff     Int?
-  storageGb    Int?
-  createdAt    DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+  maxCampuses Int?
+  maxStudents Int?
+  maxStaff    Int?
+  storageGb   Int?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
 
-  features            SubscriptionFeature[]
-  subscriptions       TenantSubscription[]
-  trials              Trial[]
-  upgradeRequestsTo   UpgradeRequest[]      @relation("UpgradeRequestTo")
-  upgradeRequestsFrom UpgradeRequest[]      @relation("UpgradeRequestFrom")
-  planChangesTo       PlanChangeHistory[]   @relation("PlanChangeTo")
-  planChangesFrom     PlanChangeHistory[]   @relation("PlanChangeFrom")
-  priceBooks          PriceBook[]
-  planVersions        PlanVersion[]
+  features      SubscriptionFeature[]
+  subscriptions TenantSubscription[]
 
   @@index([isActive])
 }
@@ -5748,24 +5696,16 @@ model TenantSubscription {
   trialEndsAt        DateTime?          @db.Timestamptz(6)
   graceEndsAt        DateTime?          @db.Timestamptz(6)
   cancelledAt        DateTime?          @db.Timestamptz(6)
-  couponId           String?            @db.Uuid
-  // v2: the plan VERSION this subscription was purchased on (NULL = latest/unversioned; existing
-  // subscriptions are unaffected). Customers stay on their version until migrated.
-  planVersionId      String?            @db.Uuid
   startedAt          DateTime           @default(now()) @db.Timestamptz(6)
   createdAt          DateTime           @default(now()) @db.Timestamptz(6)
   updatedAt          DateTime           @updatedAt @db.Timestamptz(6)
 
-  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan        SubscriptionPlan @relation(fields: [planId], references: [id])
-  coupon      Coupon?          @relation(fields: [couponId], references: [id], onDelete: SetNull)
-  planVersion PlanVersion?     @relation(fields: [planVersionId], references: [id], onDelete: SetNull)
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   SubscriptionPlan @relation(fields: [planId], references: [id])
 
   @@index([status])
   @@index([planId])
   @@index([currentPeriodEnd])
-  @@index([couponId])
-  @@index([planVersionId])
 }
 
 /// A current usage counter for a tenant against one metered dimension
@@ -5819,125 +5759,6 @@ model SubscriptionUsage {
   @@index([tenantId])
 }
 
-/// Immutable history of plan/status changes for a tenant (who, when, why).
-model PlanChangeHistory {
-  id               String   @id @default(uuid()) @db.Uuid
-  tenantId         String   @db.Uuid
-  fromPlanId       String?  @db.Uuid
-  toPlanId         String   @db.Uuid
-  fromStatus       String?
-  toStatus         String?
-  fromCycle        String?
-  toCycle          String?
-  reason           String?
-  upgradeRequestId String?  @db.Uuid
-  changedById      String?  @db.Uuid
-  createdAt        DateTime @default(now()) @db.Timestamptz(6)
-
-  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  fromPlan SubscriptionPlan? @relation("PlanChangeFrom", fields: [fromPlanId], references: [id], onDelete: SetNull)
-  toPlan   SubscriptionPlan  @relation("PlanChangeTo", fields: [toPlanId], references: [id])
-
-  @@index([tenantId, createdAt])
-  @@index([fromPlanId])
-  @@index([toPlanId])
-}
-
-/// Billing identity + payment routing for a tenant.
-model BillingProfile {
-  id                 String          @id @default(uuid()) @db.Uuid
-  tenantId           String          @unique @db.Uuid
-  legalName          String?
-  taxId              String?
-  billingEmail       String?
-  billingPhone       String?
-  addressLine1       String?
-  addressLine2       String?
-  city               String?
-  country            String?
-  provider           PaymentProvider @default(MANUAL)
-  externalCustomerId String?
-  notes              String?
-  createdAt          DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt          DateTime        @updatedAt @db.Timestamptz(6)
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-}
-
-/// Discount coupon (global catalog).
-model Coupon {
-  id             String         @id @default(uuid()) @db.Uuid
-  code           String         @unique
-  description    String?
-  type           CouponType
-  // PERCENT: percentOff (0-100). FIXED: amountOff in minor currency units.
-  percentOff     Int?
-  amountOff      Int?
-  currency       String?
-  duration       CouponDuration @default(ONCE)
-  durationMonths Int?
-  appliesToTier  PlanTier?
-  maxRedemptions Int?
-  timesRedeemed  Int            @default(0)
-  validFrom      DateTime?      @db.Timestamptz(6)
-  validUntil     DateTime?      @db.Timestamptz(6)
-  isActive       Boolean        @default(true)
-  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
-
-  subscriptions TenantSubscription[]
-
-  @@index([isActive])
-}
-
-/// A time-boxed evaluation for a tenant (usually of the Professional plan).
-model Trial {
-  id            String    @id @default(uuid()) @db.Uuid
-  tenantId      String    @unique @db.Uuid
-  planId        String    @db.Uuid
-  startedAt     DateTime  @default(now()) @db.Timestamptz(6)
-  endsAt        DateTime  @db.Timestamptz(6)
-  convertedAt   DateTime? @db.Timestamptz(6)
-  expiredAt     DateTime? @db.Timestamptz(6)
-  extendedCount Int       @default(0)
-  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
-
-  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan   SubscriptionPlan @relation(fields: [planId], references: [id])
-
-  @@index([endsAt])
-  @@index([planId])
-}
-
-/// A school-initiated request to change plan/cycle. Schools cannot self-serve plan
-/// changes — the Platform Console reviews and applies the change, which takes effect
-/// immediately (no deployment).
-model UpgradeRequest {
-  id              String               @id @default(uuid()) @db.Uuid
-  tenantId        String               @db.Uuid
-  fromPlanId      String?              @db.Uuid
-  requestedPlanId String               @db.Uuid
-  requestedCycle  BillingCycle?
-  status          UpgradeRequestStatus @default(PENDING)
-  note            String?
-  requestedById   String?              @db.Uuid
-  reviewedById    String?              @db.Uuid
-  reviewedAt      DateTime?            @db.Timestamptz(6)
-  decisionNote    String?
-  createdAt       DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime             @updatedAt @db.Timestamptz(6)
-
-  tenant        Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  fromPlan      SubscriptionPlan? @relation("UpgradeRequestFrom", fields: [fromPlanId], references: [id], onDelete: SetNull)
-  requestedPlan SubscriptionPlan  @relation("UpgradeRequestTo", fields: [requestedPlanId], references: [id])
-
-  @@index([tenantId, status])
-  @@index([status, createdAt])
-  @@index([fromPlanId])
-  @@index([requestedPlanId])
-}
-
 /// A per-tenant override of a single feature or limit, without minting a custom plan.
 /// enabled overrides a boolean capability; limitOverride raises/lowers a numeric limit.
 /// Optional expiresAt supports temporary beta access. Every change is audited.
@@ -5962,16 +5783,8 @@ model TenantFeatureOverride {
 // ----------------------------------------------------------------------------
 // Platform Console v2 — Enterprise SaaS enhancements (Phase 25)
 //
-// All ADDITIVE. Existing tenants/subscriptions keep working unchanged:
-//   - Pricing moves to PriceBook (multi-currency / per-country / time-boxed); the legacy
-//     SubscriptionPlan price columns remain as the default-currency fallback.
-//   - Organizations group schools (nullable Tenant.organizationId; NULL = standalone).
-//   - PlanVersion preserves purchased limits/pricing; FeatureCatalog replaces hard-coded keys.
-//   - Billing is its own domain (Munaxa → school), distinct from school finance (school → parent).
-//   - Webhooks fan out subscription/billing lifecycle events to external integrations.
-//
-// Naming avoids collisions with the school-finance domain (Payment/Refund/PaymentMethod there
-// are school→parent) by prefixing platform billing models with `Billing`.
+// Only Organization remains: it groups schools (nullable Tenant.organizationId; NULL =
+// standalone). The rest of this phase was dropped on 22 Dec 2026 with the Platform Console.
 // ----------------------------------------------------------------------------
 
 /// A school group. Enterprise customers manage multiple schools (tenants) under one organization.
@@ -5995,270 +5808,6 @@ model Organization {
 
   @@index([slug])
   @@index([isArchived])
-}
-
-/// Multi-currency / per-country / time-boxed pricing for a plan (global catalog). One plan may
-/// have many price books; the effective one is resolved by currency + country + date, preferring
-/// the most specific, active, `isDefault` row. Supports future promotional pricing via effectiveTo.
-model PriceBook {
-  id            String    @id @default(uuid()) @db.Uuid
-  planId        String    @db.Uuid
-  currency      String
-  countryCode   String? // NULL = applies to any country in this currency
-  monthlyPrice  Int? // minor units; NULL = "contact sales"
-  yearlyPrice   Int?
-  setupFee      Int       @default(0)
-  effectiveFrom DateTime  @default(now()) @db.Timestamptz(6)
-  effectiveTo   DateTime? @db.Timestamptz(6)
-  isDefault     Boolean   @default(false)
-  isActive      Boolean   @default(true)
-  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
-
-  plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-
-  @@index([planId, currency, countryCode])
-  @@index([planId, isActive])
-}
-
-/// An immutable snapshot of a plan's entitlements + pricing at a point in time. Plans are never
-/// edited in place: publishing a change creates a new version. Existing customers stay on their
-/// purchased version (TenantSubscription.planVersionId); new customers get the current one.
-model PlanVersion {
-  id           String   @id @default(uuid()) @db.Uuid
-  planId       String   @db.Uuid
-  version      Int
-  isCurrent    Boolean  @default(false)
-  // Frozen snapshot of limits + capability codes + pricing at publish time.
-  limits       Json
-  featureCodes String[]
-  pricing      Json?
-  notes        String?
-  createdAt    DateTime @default(now()) @db.Timestamptz(6)
-
-  plan          SubscriptionPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
-  subscriptions TenantSubscription[]
-
-  @@unique([planId, version])
-  @@index([planId, isCurrent])
-}
-
-/// The catalog of platform capabilities (replaces hard-coded feature keys). Plans reference these
-/// codes. Core School OS modules are `isCore = true` and permanently enabled (never gated).
-model FeatureCatalog {
-  id               String   @id @default(uuid()) @db.Uuid
-  code             String   @unique
-  name             String
-  description      String?
-  category         String   @default("general")
-  isCore           Boolean  @default(false)
-  defaultEnabled   Boolean  @default(false)
-  enterpriseOnly   Boolean  @default(false)
-  requiresApproval Boolean  @default(false)
-  sortOrder        Int      @default(0)
-  createdAt        DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
-
-  @@index([category])
-}
-
-/// Status of a platform billing invoice (Munaxa → school).
-enum BillingInvoiceStatus {
-  DRAFT
-  OPEN
-  PAID
-  VOID
-  UNCOLLECTIBLE
-  REFUNDED
-}
-
-/// Status of a platform billing payment.
-enum BillingPaymentStatus {
-  PENDING
-  COMPLETED
-  FAILED
-  REFUNDED
-}
-
-/// Delivery status of a webhook attempt.
-enum WebhookDeliveryStatus {
-  PENDING
-  DELIVERED
-  FAILED
-  DISABLED
-}
-
-/// A platform invoice raised against a school (tenant-scoped; platform reads all).
-model BillingInvoice {
-  id          String               @id @default(uuid()) @db.Uuid
-  tenantId    String               @db.Uuid
-  number      String
-  status      BillingInvoiceStatus @default(DRAFT)
-  currency    String               @default("JOD")
-  subtotal    Int                  @default(0)
-  taxAmount   Int                  @default(0)
-  total       Int                  @default(0)
-  periodStart DateTime?            @db.Timestamptz(6)
-  periodEnd   DateTime?            @db.Timestamptz(6)
-  dueDate     DateTime?            @db.Timestamptz(6)
-  issuedAt    DateTime?            @db.Timestamptz(6)
-  paidAt      DateTime?            @db.Timestamptz(6)
-  notes       String?
-  createdAt   DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime             @updatedAt @db.Timestamptz(6)
-
-  tenant   Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  lines    BillingInvoiceLine[]
-  payments BillingPayment[]
-
-  @@unique([tenantId, number])
-  @@index([tenantId, status])
-  @@index([status, dueDate])
-}
-
-/// A line on a platform invoice.
-model BillingInvoiceLine {
-  id          String @id @default(uuid()) @db.Uuid
-  invoiceId   String @db.Uuid
-  description String
-  quantity    Int    @default(1)
-  unitAmount  Int    @default(0)
-  amount      Int    @default(0)
-
-  invoice BillingInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-
-  @@index([invoiceId])
-}
-
-/// A payment recorded against a school's platform billing.
-model BillingPayment {
-  id            String               @id @default(uuid()) @db.Uuid
-  tenantId      String               @db.Uuid
-  invoiceId     String?              @db.Uuid
-  provider      PaymentProvider      @default(MANUAL)
-  amount        Int
-  currency      String               @default("JOD")
-  status        BillingPaymentStatus @default(PENDING)
-  externalRef   String?
-  failureReason String?
-  paidAt        DateTime?            @db.Timestamptz(6)
-  createdAt     DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime             @updatedAt @db.Timestamptz(6)
-
-  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  invoice BillingInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
-  refunds BillingRefund[]
-
-  @@index([tenantId, status])
-  @@index([status])
-  @@index([invoiceId])
-}
-
-/// A refund against a platform payment. Scalar tenant scoping (RLS); no Tenant back-relation.
-model BillingRefund {
-  id        String               @id @default(uuid()) @db.Uuid
-  tenantId  String               @db.Uuid
-  paymentId String               @db.Uuid
-  amount    Int
-  reason    String?
-  status    BillingPaymentStatus @default(COMPLETED)
-  createdAt DateTime             @default(now()) @db.Timestamptz(6)
-
-  payment BillingPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId])
-  @@index([paymentId])
-}
-
-/// A stored payment method for a school's platform billing (tokenized reference only).
-model BillingPaymentMethod {
-  id          String          @id @default(uuid()) @db.Uuid
-  tenantId    String          @db.Uuid
-  provider    PaymentProvider @default(MANUAL)
-  brand       String?
-  last4       String?
-  expMonth    Int?
-  expYear     Int?
-  externalRef String?
-  isDefault   Boolean         @default(false)
-  createdAt   DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime        @updatedAt @db.Timestamptz(6)
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId])
-}
-
-/// A billing contact for a school (who receives invoices/receipts).
-model BillingContact {
-  id        String   @id @default(uuid()) @db.Uuid
-  tenantId  String   @db.Uuid
-  name      String
-  email     String
-  phone     String?
-  role      String?
-  isPrimary Boolean  @default(false)
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime @updatedAt @db.Timestamptz(6)
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId])
-}
-
-/// Tax rate by country for platform billing (global catalog).
-model BillingTaxRate {
-  id          String   @id @default(uuid()) @db.Uuid
-  countryCode String
-  name        String
-  // Rate in basis points (e.g. 1600 = 16%).
-  rateBps     Int
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
-
-  @@unique([countryCode, name])
-  @@index([countryCode, isActive])
-}
-
-/// An outbound webhook endpoint. tenantId NULL = a platform-global integration (CRM/accounting/
-/// analytics); non-null = a school-specific endpoint.
-model WebhookEndpoint {
-  id          String   @id @default(uuid()) @db.Uuid
-  tenantId    String?  @db.Uuid
-  url         String
-  description String?
-  // Subscribed event types (e.g. "subscription.created"); empty = all events.
-  eventTypes  String[]
-  secret      String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
-
-  tenant     Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  deliveries WebhookDelivery[]
-
-  @@index([tenantId])
-  @@index([isActive])
-}
-
-/// One delivery attempt of an event to an endpoint (the event log + retry bookkeeping).
-model WebhookDelivery {
-  id             String                @id @default(uuid()) @db.Uuid
-  endpointId     String                @db.Uuid
-  eventType      String
-  payload        Json
-  status         WebhookDeliveryStatus @default(PENDING)
-  attempts       Int                   @default(0)
-  responseStatus Int?
-  lastError      String?
-  deliveredAt    DateTime?             @db.Timestamptz(6)
-  createdAt      DateTime              @default(now()) @db.Timestamptz(6)
-
-  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
-
-  @@index([endpointId, status])
-  @@index([eventType, createdAt])
 }
 
 // ============================================================================

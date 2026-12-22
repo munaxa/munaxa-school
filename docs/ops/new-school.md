@@ -47,5 +47,7 @@ permissions went with them.
 
 School keeps a small built-in plan list (no prices), seeded by `db:seed`. It stands in for Control
 only with `LICENSING_MODE=DATABASE` on a developer's computer and in tests; production refuses that
-mode. The old console and billing tables (upgrade requests, price books, coupons, trials,
-invoices and payments) are no longer read or written by any code.
+mode. The old console and billing tables (upgrade requests, price books, coupons, trials, plan
+versions, feature catalogue, invoices, payments, refunds, payment methods, billing contacts, tax
+rates, webhooks, plan change history) and the plan price columns were dropped by migration
+`20261222090000_drop_platform_console_tables` (owner decision, 22 Dec 2026).
