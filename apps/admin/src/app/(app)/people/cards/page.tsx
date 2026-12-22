@@ -24,6 +24,7 @@ import {
 } from '@munaxa/ui';
 import { useI18n } from '@/components/i18n-provider';
 import { useConfirm } from '@/components/confirm';
+import { RowMenu } from '@/components/table-parts';
 import { loadStudentOptions } from '@/lib/pickers';
 import { cardsApi, type CardStatus, type CardType, type StudentCard } from '@/lib/cards';
 import { humanStatus } from '@/lib/table-format';
@@ -106,7 +107,7 @@ export default function StudentCardsPage() {
                     <TH>{t('common.type')}</TH>
                     <TH>{t('common.label')}</TH>
                     <TH>{t('common.status')}</TH>
-                    <TH className="text-end">{t('common.actions')}</TH>
+                    <TH className="w-56" aria-label={t('common.actions')} />
                   </TR>
                 </THead>
                 <TBody>
@@ -121,6 +122,8 @@ export default function StudentCardsPage() {
                       <TD className="text-end">
                         <span className="flex items-center justify-end gap-2">
                           <Select
+                            className="w-36"
+                            aria-label={t('common.status')}
                             value={c.status}
                             onChange={(e) =>
                               void run(
@@ -132,22 +135,23 @@ export default function StudentCardsPage() {
                           >
                             {STATUSES.map((s) => (
                               <option key={s} value={s}>
-                                {s}
+                                {humanStatus(s)}
                               </option>
                             ))}
                           </Select>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-destructive"
-                            onClick={() =>
-                              void confirm().then((ok) => {
-                                if (ok) void run(() => cardsApi.remove(c.id), 'Card deleted');
-                              })
-                            }
-                          >
-                            {t('common.delete')}
-                          </Button>
+                          <RowMenu
+                            label={t('common.actions')}
+                            items={[
+                              {
+                                label: t('common.delete'),
+                                destructive: true,
+                                onSelect: () =>
+                                  void confirm().then((ok) => {
+                                    if (ok) void run(() => cardsApi.remove(c.id), 'Card deleted');
+                                  }),
+                              },
+                            ]}
+                          />
                         </span>
                       </TD>
                     </TR>

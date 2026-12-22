@@ -1,23 +1,26 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  EmptyState,
   Field,
   Input,
-  PageHeader,
   Select,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  Table,
   useToast,
 } from '@munaxa/ui';
+import { PageTitle, SideForm, TablePanel, WithSidePanel } from '@/components/side-form';
+import { RowEnd, RowMenu, shortDate } from '@/components/table-parts';
 import { useConfirm } from '@/components/confirm';
 import {
   performanceApi,
@@ -34,7 +37,7 @@ const TONE: Record<PerformanceCycleStatus, 'default' | 'success' | 'muted'> = {
 };
 
 export default function PerformanceCyclesPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const principal = usePrincipal();
   const canManage = principal.permissions.includes('performance:manage') || principal.isPlatform;
   const toast = useToast();
@@ -111,27 +114,23 @@ export default function PerformanceCyclesPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageHeader
+        <PageTitle
           title={t('hr.performanceCycles')}
-          align="center"
-          actions={
-            <Link
-              href="/people/employees"
-              className="text-sm text-muted-foreground hover:text-primary-strong"
-            >
-              ← {t('nav.hr')}
-            </Link>
-          }
+          back={{ href: '/people/employees', label: t('nav.hr') }}
         />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('hr.cycles')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {canManage ? (
-              <div className="flex flex-wrap items-end gap-2">
-                <Field label={t('common.name')} className="flex-1 min-w-40">
+        <WithSidePanel
+          panel={
+            canManage ? (
+              <SideForm
+                title={editingId ? t('hr.changeCycle') : t('hr.addCycle')}
+                onSubmit={() => void save()}
+                onCancel={reset}
+                submitLabel={editingId ? t('common.save') : t('common.add')}
+                busy={busy}
+                disabled={!form.name.trim()}
+              >
+                <Field label={t('common.name')}>
                   <Input
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -139,7 +138,7 @@ export default function PerformanceCyclesPage() {
                   />
                 </Field>
                 {!editingId ? (
-                  <>
+                  <div className="grid grid-cols-2 gap-3">
                     <Field label={t('hr.startDate')}>
                       <DateValue
                         value={form.startDate}
@@ -152,7 +151,7 @@ export default function PerformanceCyclesPage() {
                         onChange={(value) => setForm({ ...form, endDate: value })}
                       />
                     </Field>
-                  </>
+                  </div>
                 ) : null}
                 <Field label={t('common.status')}>
                   <Select
@@ -168,65 +167,74 @@ export default function PerformanceCyclesPage() {
                     ))}
                   </Select>
                 </Field>
-                {editingId ? (
-                  <Button size="sm" variant="outline" onClick={reset} disabled={busy}>
-                    {t('common.cancel')}
-                  </Button>
-                ) : null}
-                <Button size="sm" onClick={() => void save()} disabled={busy || !form.name.trim()}>
-                  {editingId ? t('common.save') : t('common.add')}
-                </Button>
-              </div>
-            ) : null}
-
-            {cycles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('hr.noCycles')}</p>
-            ) : (
-              <ul className="divide-y divide-border">
+              </SideForm>
+            ) : undefined
+          }
+        >
+          <TablePanel>
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{t('hr.cycles')}</TH>
+                  <TH>{t('common.status')}</TH>
+                  <TH>{t('hr.startDate')}</TH>
+                  <TH>{t('hr.endDate')}</TH>
+                  {canManage ? <TH className="w-40" aria-label={t('common.actions')} /> : null}
+                </TR>
+              </THead>
+              <TBody>
                 {cycles.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <div>
-                      <span className="font-medium">{c.name}</span>
-                      <Badge tone={TONE[c.status]} className="ms-2">
-                        {t(`hr.cycleStatus.${c.status}`)}
-                      </Badge>
-                      <span className="ms-2 text-xs text-muted-foreground">
-                        {c.startDate.slice(0, 10)} → {c.endDate.slice(0, 10)}
-                      </span>
-                    </div>
+                  <TR key={c.id}>
+                    <TD className="font-semibold">{c.name}</TD>
+                    <TD>
+                      <Badge tone={TONE[c.status]}>{t(`hr.cycleStatus.${c.status}`)}</Badge>
+                    </TD>
+                    <TD className="whitespace-nowrap">{shortDate(c.startDate, locale)}</TD>
+                    <TD className="whitespace-nowrap">{shortDate(c.endDate, locale)}</TD>
                     {canManage ? (
-                      <div className="flex shrink-0 gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setEditingId(c.id);
-                            setForm({
-                              name: c.name,
-                              startDate: c.startDate.slice(0, 10),
-                              endDate: c.endDate.slice(0, 10),
-                              status: c.status,
-                            });
-                          }}
-                        >
-                          {t('common.edit')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive"
-                          onClick={() => void remove(c)}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      </div>
+                      <TD>
+                        <RowEnd>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setEditingId(c.id);
+                              setForm({
+                                name: c.name,
+                                startDate: c.startDate.slice(0, 10),
+                                endDate: c.endDate.slice(0, 10),
+                                status: c.status,
+                              });
+                            }}
+                          >
+                            {t('hr.change')}
+                          </Button>
+                          <RowMenu
+                            label={t('common.actions')}
+                            items={[
+                              {
+                                label: t('common.delete'),
+                                destructive: true,
+                                onSelect: () => void remove(c),
+                              },
+                            ]}
+                          />
+                        </RowEnd>
+                      </TD>
                     ) : null}
-                  </li>
+                  </TR>
                 ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                {cycles.length === 0 ? (
+                  <TR>
+                    <TD colSpan={canManage ? 5 : 4}>
+                      <EmptyState title={t('hr.noCycles')} />
+                    </TD>
+                  </TR>
+                ) : null}
+              </TBody>
+            </Table>
+          </TablePanel>
+        </WithSidePanel>
       </div>
     </Shell>
   );

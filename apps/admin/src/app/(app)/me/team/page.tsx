@@ -20,10 +20,10 @@ import {
   useToast,
 } from '@munaxa/ui';
 import { teamApi, type LeaveRequest, type TeamMember } from '@/lib/people';
-import { humanStatus } from '@/lib/table-format';
+import { humanStatus, shortDate } from '@/lib/table-format';
 
 export default function MyTeamPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const toast = useToast();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [pending, setPending] = useState<LeaveRequest[]>([]);
@@ -86,7 +86,7 @@ export default function MyTeamPage() {
                       </span>
                       <span className="text-muted-foreground"> · {r.leaveType.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {r.startDate.slice(0, 10)} → {r.endDate.slice(0, 10)} ·{' '}
+                        {shortDate(r.startDate, locale)} → {shortDate(r.endDate, locale)} ·{' '}
                         {Number(r.workingDays)} {t('hr.days')}
                         {r.reason ? ` · ${r.reason}` : ''}
                       </span>

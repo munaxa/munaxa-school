@@ -1,23 +1,27 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import type { Route } from 'next';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import {
   Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  EmptyState,
   Field,
   Input,
-  PageHeader,
   Select,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  Table,
   useToast,
 } from '@munaxa/ui';
+import { PageTitle, SideForm, TablePanel, WithSidePanel } from '@/components/side-form';
+import { StatCard, StatLead } from '@/components/stat-board';
+import { OpenLink, RowEnd, RowMenu } from '@/components/table-parts';
 import { useConfirm } from '@/components/confirm';
 import {
   JOB_POSTING_STATUSES,
@@ -98,73 +102,70 @@ export default function RecruitmentPage() {
     );
   }
 
+  const open = postings.filter((p) => p.status === 'OPEN');
+  const applicants = postings.reduce((n, p) => n + p._count.applicants, 0);
+
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageHeader
+        <PageTitle
           title={t('hr.recruitment')}
-          align="center"
-          actions={
-            <Link
-              href="/people/employees"
-              className="text-sm text-muted-foreground hover:text-primary-strong"
-            >
-              ← {t('nav.hr')}
-            </Link>
-          }
+          back={{ href: '/people/employees', label: t('nav.hr') }}
         />
 
-        {canManage ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('hr.newPosting')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap items-end gap-2">
-                <Field label={t('hr.jobTitle')} className="flex-1 min-w-52">
+        <section className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
+          <StatLead
+            value={open.length}
+            label={t('hr.recruitmentPage.openLead')}
+            hint={t('hr.recruitmentPage.openHint')}
+          />
+          <div className="grid gap-4">
+            <StatCard label={t('hr.jobPostings')} value={postings.length} />
+            <StatCard label={t('hr.recruitmentPage.applicants')} value={applicants} />
+          </div>
+        </section>
+
+        <WithSidePanel
+          panel={
+            canManage ? (
+              <SideForm
+                title={t('hr.newPosting')}
+                onSubmit={() => void create()}
+                onCancel={() => setTitle('')}
+                submitLabel={t('common.add')}
+                busy={busy}
+                disabled={!title.trim()}
+              >
+                <Field label={t('hr.jobTitle')}>
                   <Input
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Math Teacher"
                   />
                 </Field>
-                <Button size="sm" onClick={() => void create()} disabled={busy || !title.trim()}>
-                  {t('common.add')}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('hr.jobPostings')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {postings.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('hr.noPostings')}</p>
-            ) : (
-              <ul className="divide-y divide-border">
+              </SideForm>
+            ) : undefined
+          }
+        >
+          <TablePanel>
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{t('hr.jobTitle')}</TH>
+                  <TH>{t('common.status')}</TH>
+                  <TH>{t('hr.recruitmentPage.applicants')}</TH>
+                  <TH className="w-24" aria-label={t('common.actions')} />
+                </TR>
+              </THead>
+              <TBody>
                 {postings.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <div>
-                      <Link
-                        href={`/people/recruitment/${p.id}`}
-                        className="font-medium hover:text-primary-strong"
-                      >
-                        {p.title}
-                      </Link>
-                      <Badge tone={TONE[p.status]} className="ms-2">
-                        {t(`hr.postingStatus.${p.status}`)}
-                      </Badge>
-                      <span className="ms-2 text-xs text-muted-foreground">
-                        {p._count.applicants} {t('hr.applicants')}
-                      </span>
-                    </div>
-                    {canManage ? (
-                      <div className="flex shrink-0 items-center gap-1">
+                  <TR key={p.id}>
+                    <TD className="font-semibold">{p.title}</TD>
+                    <TD>
+                      {canManage ? (
                         <Select
-                          className="w-32"
+                          className="w-36"
+                          aria-label={`${t('common.status')}: ${p.title}`}
                           value={p.status}
                           onChange={(e) => void setStatus(p, e.target.value as JobPostingStatus)}
                         >
@@ -174,22 +175,44 @@ export default function RecruitmentPage() {
                             </option>
                           ))}
                         </Select>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive"
-                          onClick={() => void remove(p)}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </li>
+                      ) : (
+                        <Badge tone={TONE[p.status]}>{t(`hr.postingStatus.${p.status}`)}</Badge>
+                      )}
+                    </TD>
+                    <TD>{p._count.applicants}</TD>
+                    <TD>
+                      <RowEnd>
+                        <OpenLink
+                          label={t('hr.recruitmentPage.open')}
+                          href={`/people/recruitment/${p.id}` as Route}
+                        />
+                        {canManage ? (
+                          <RowMenu
+                            label={t('common.actions')}
+                            items={[
+                              {
+                                label: t('common.delete'),
+                                destructive: true,
+                                onSelect: () => void remove(p),
+                              },
+                            ]}
+                          />
+                        ) : null}
+                      </RowEnd>
+                    </TD>
+                  </TR>
                 ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                {postings.length === 0 ? (
+                  <TR>
+                    <TD colSpan={4}>
+                      <EmptyState title={t('hr.noPostings')} />
+                    </TD>
+                  </TR>
+                ) : null}
+              </TBody>
+            </Table>
+          </TablePanel>
+        </WithSidePanel>
       </div>
     </Shell>
   );

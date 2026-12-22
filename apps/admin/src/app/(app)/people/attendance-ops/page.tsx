@@ -32,7 +32,7 @@ import {
   type Shift,
 } from '@/lib/attendance-ops';
 import { DateRangeValue } from '@/components/calendar/calendar';
-import { humanStatus } from '@/lib/table-format';
+import { humanStatus, shortDate } from '@/lib/table-format';
 
 const LOCK_SCOPES: LockScope[] = ['DAY', 'WEEK', 'PAYROLL', 'SEMESTER'];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -45,7 +45,7 @@ const monthStart = () => `${new Date().toISOString().slice(0, 7)}-01`;
  */
 export default function AttendanceOpsPage() {
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -196,8 +196,8 @@ export default function AttendanceOpsPage() {
                   {locks.map((l) => (
                     <TR key={l.id}>
                       <TD>{l.scope}</TD>
-                      <TD className="font-mono text-xs">
-                        {l.periodStart.slice(0, 10)} → {l.periodEnd.slice(0, 10)}
+                      <TD className="whitespace-nowrap">
+                        {shortDate(l.periodStart, locale)} → {shortDate(l.periodEnd, locale)}
                       </TD>
                       <TD>
                         <Badge tone={l.status === 'ACTIVE' ? 'warning' : 'muted'}>
@@ -256,7 +256,7 @@ export default function AttendanceOpsPage() {
                 <TBody>
                   {corrections.map((c) => (
                     <TR key={c.id}>
-                      <TD className="font-mono text-xs">{c.date.slice(0, 10)}</TD>
+                      <TD className="whitespace-nowrap">{shortDate(c.date, locale)}</TD>
                       <TD>
                         {c.employee
                           ? `${c.employee.firstNameEn} ${c.employee.lastNameEn}`

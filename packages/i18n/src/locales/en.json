@@ -2177,7 +2177,32 @@
     "appAccessHint": "This does not let them sign in. After saving, open the employee and choose \"Give app access\" to invite them.",
     "specializationPlaceholder": "e.g. Mathematics",
     "noSubjectsYet": "No subjects in the catalogue yet — add them under Timetable → Subjects, then choose them here.",
-    "employeeNumberAuto": "Issued on save"
+    "employeeNumberAuto": "Issued on save",
+    "change": "Change",
+    "addCycle": "Add a review cycle",
+    "changeCycle": "Change review cycle",
+    "addDepartment": "Add a department",
+    "changeDepartment": "Change department",
+    "addPosition": "Add a position",
+    "changePosition": "Change position",
+    "trainingPage": {
+      "endingLead": "Certificates ending soon",
+      "endingHint": "In the next 90 days",
+      "mandatoryCourses": "Mandatory courses",
+      "changeCourse": "Change course",
+      "addCourse": "Add a course",
+      "active": "Active",
+      "employee": "Employee",
+      "course": "Course",
+      "ends": "Ends",
+      "noneEnding": "No certificates end in the next 90 days."
+    },
+    "recruitmentPage": {
+      "openLead": "Open job postings",
+      "openHint": "Taking applicants now",
+      "applicants": "Applicants",
+      "open": "Open"
+    }
   },
   "attendanceOps": {
     "title": "Attendance operations",

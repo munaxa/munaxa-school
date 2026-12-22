@@ -2177,7 +2177,32 @@
     "appAccessHint": "هذا لا يمنحه تسجيل الدخول. بعد الحفظ افتح ملف الموظف واختر \"منح الوصول إلى التطبيق\" لدعوته.",
     "specializationPlaceholder": "مثال: الرياضيات",
     "noSubjectsYet": "لا توجد مواد في القائمة بعد — أضفها من الجدول ← المواد ثم اخترها هنا.",
-    "employeeNumberAuto": "يُصدر عند الحفظ"
+    "employeeNumberAuto": "يُصدر عند الحفظ",
+    "change": "تعديل",
+    "addCycle": "إضافة دورة تقييم",
+    "changeCycle": "تعديل دورة التقييم",
+    "addDepartment": "إضافة قسم",
+    "changeDepartment": "تعديل القسم",
+    "addPosition": "إضافة وظيفة",
+    "changePosition": "تعديل الوظيفة",
+    "trainingPage": {
+      "endingLead": "شهادات تنتهي قريبًا",
+      "endingHint": "خلال 90 يومًا القادمة",
+      "mandatoryCourses": "دورات إلزامية",
+      "changeCourse": "تعديل الدورة",
+      "addCourse": "إضافة دورة",
+      "active": "فعّالة",
+      "employee": "الموظف",
+      "course": "الدورة",
+      "ends": "تنتهي",
+      "noneEnding": "لا تنتهي أي شهادة خلال 90 يومًا القادمة."
+    },
+    "recruitmentPage": {
+      "openLead": "إعلانات وظائف مفتوحة",
+      "openHint": "تستقبل المتقدمين الآن",
+      "applicants": "المتقدمون",
+      "open": "فتح"
+    }
   },
   "attendanceOps": {
     "title": "عمليات الحضور",

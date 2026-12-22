@@ -1,27 +1,35 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  EmptyState,
   Field,
   Input,
-  PageHeader,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  Table,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   useToast,
 } from '@munaxa/ui';
+import { PageTitle, SideForm, TablePanel, WithSidePanel } from '@/components/side-form';
+import { StatCard, StatLead } from '@/components/stat-board';
+import { PersonCell, RowEnd, RowMenu, initialsOf, shortDate } from '@/components/table-parts';
 import { useConfirm } from '@/components/confirm';
 import { trainingApi, type TrainingCourse, type TrainingRecord } from '@/lib/people';
 
 export default function TrainingCatalogPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const principal = usePrincipal();
   const canManage = principal.permissions.includes('training:manage') || principal.isPlatform;
   const toast = useToast();
@@ -33,6 +41,7 @@ export default function TrainingCatalogPage() {
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState('courses');
 
   const load = useCallback(async () => {
     try {
@@ -97,149 +106,189 @@ export default function TrainingCatalogPage() {
     );
   }
 
+  const mandatory = courses.filter((c) => c.mandatory).length;
+
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageHeader
+        <PageTitle
           title={t('hr.training')}
-          align="center"
-          actions={
-            <Link
-              href="/people/employees"
-              className="text-sm text-muted-foreground hover:text-primary-strong"
-            >
-              ← {t('nav.hr')}
-            </Link>
-          }
+          back={{ href: '/people/employees', label: t('nav.hr') }}
         />
 
-        {expiring.length > 0 ? (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('hr.expiringCertifications')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="divide-y divide-border">
-                {expiring.map((r) => (
-                  <li key={r.id} className="flex items-center justify-between py-2 text-sm">
-                    <span>
-                      {r.employee.firstNameEn} {r.employee.lastNameEn}
-                      <span className="text-muted-foreground"> · {r.course.title}</span>
-                    </span>
-                    <Badge tone="warning">{r.expiresAt ? r.expiresAt.slice(0, 10) : ''}</Badge>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        ) : null}
+        <section className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
+          <StatLead
+            value={expiring.length}
+            label={t('hr.trainingPage.endingLead')}
+            hint={t('hr.trainingPage.endingHint')}
+          />
+          <div className="grid gap-4">
+            <StatCard label={t('hr.courseCatalog')} value={courses.length} />
+            <StatCard label={t('hr.trainingPage.mandatoryCourses')} value={mandatory} />
+          </div>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('hr.courseCatalog')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {canManage ? (
-              <div className="flex flex-wrap items-end gap-2">
-                <Field label={t('common.title')} className="flex-1 min-w-40">
-                  <Input
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  />
-                </Field>
-                <Field label={t('hr.category')}>
-                  <Input
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                  />
-                </Field>
-                <Field label={t('hr.hours')}>
-                  <Input
-                    type="number"
-                    dir="ltr"
-                    min={0}
-                    className="w-20"
-                    value={form.hours}
-                    onChange={(e) => setForm({ ...form, hours: e.target.value })}
-                  />
-                </Field>
-                <label className="flex items-center gap-1 pb-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4"
-                    checked={form.mandatory}
-                    onChange={(e) => setForm({ ...form, mandatory: e.target.checked })}
-                  />
-                  {t('hr.mandatory')}
-                </label>
-                {editingId ? (
-                  <Button size="sm" variant="outline" onClick={reset} disabled={busy}>
-                    {t('common.cancel')}
-                  </Button>
-                ) : null}
-                <Button size="sm" onClick={() => void save()} disabled={busy || !form.title.trim()}>
-                  {editingId ? t('common.save') : t('common.add')}
-                </Button>
-              </div>
-            ) : null}
-
-            {courses.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('hr.noCourses')}</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {courses.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <div>
-                      <span className="font-medium">{c.title}</span>
-                      {c.mandatory ? (
-                        <Badge tone="warning" className="ms-2">
-                          {t('hr.mandatory')}
-                        </Badge>
-                      ) : null}
-                      {!c.isActive ? (
-                        <Badge tone="muted" className="ms-2">
-                          {t('hr.inactive')}
-                        </Badge>
-                      ) : null}
-                      <span className="ms-2 text-xs text-muted-foreground">
-                        {c.category ? `${c.category} · ` : ''}
-                        {c.hours != null ? `${Number(c.hours)} ${t('hr.hours')}` : ''}
-                      </span>
+        <Tabs value={tab} onValueChange={setTab} className="school-tabs">
+          <TabsList>
+            <TabsTrigger value="courses">{t('hr.courseCatalog')}</TabsTrigger>
+            <TabsTrigger value="ending">{t('hr.expiringCertifications')}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="courses" className="school-tabpanel">
+            <WithSidePanel
+              panel={
+                canManage ? (
+                  <SideForm
+                    title={
+                      editingId ? t('hr.trainingPage.changeCourse') : t('hr.trainingPage.addCourse')
+                    }
+                    onSubmit={() => void save()}
+                    onCancel={reset}
+                    submitLabel={editingId ? t('common.save') : t('common.add')}
+                    busy={busy}
+                    disabled={!form.title.trim()}
+                  >
+                    <Field label={t('common.title')}>
+                      <Input
+                        value={form.title}
+                        onChange={(e) => setForm({ ...form, title: e.target.value })}
+                      />
+                    </Field>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Field label={t('hr.category')}>
+                        <Input
+                          value={form.category}
+                          onChange={(e) => setForm({ ...form, category: e.target.value })}
+                        />
+                      </Field>
+                      <Field label={t('hr.hours')}>
+                        <Input
+                          type="number"
+                          dir="ltr"
+                          min={0}
+                          value={form.hours}
+                          onChange={(e) => setForm({ ...form, hours: e.target.value })}
+                        />
+                      </Field>
                     </div>
-                    {canManage ? (
-                      <div className="flex shrink-0 gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setEditingId(c.id);
-                            setForm({
-                              title: c.title,
-                              category: c.category ?? '',
-                              provider: c.provider ?? '',
-                              hours: c.hours != null ? String(Number(c.hours)) : '',
-                              mandatory: c.mandatory,
-                            });
-                          }}
-                        >
-                          {t('common.edit')}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive"
-                          onClick={() => void remove(c)}
-                        >
-                          {t('common.delete')}
-                        </Button>
-                      </div>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4"
+                        checked={form.mandatory}
+                        onChange={(e) => setForm({ ...form, mandatory: e.target.checked })}
+                      />
+                      {t('hr.mandatory')}
+                    </label>
+                  </SideForm>
+                ) : undefined
+              }
+            >
+              <TablePanel>
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>{t('common.title')}</TH>
+                      <TH>{t('hr.category')}</TH>
+                      <TH>{t('hr.hours')}</TH>
+                      <TH>{t('common.status')}</TH>
+                      {canManage ? <TH className="w-40" aria-label={t('common.actions')} /> : null}
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {courses.map((c) => (
+                      <TR key={c.id}>
+                        <TD className="font-semibold">{c.title}</TD>
+                        <TD>{c.category || '—'}</TD>
+                        <TD>{c.hours != null ? Number(c.hours) : '—'}</TD>
+                        <TD>
+                          <span className="flex flex-wrap gap-1">
+                            {c.mandatory ? <Badge tone="warning">{t('hr.mandatory')}</Badge> : null}
+                            <Badge tone={c.isActive ? 'success' : 'muted'}>
+                              {c.isActive ? t('hr.trainingPage.active') : t('hr.inactive')}
+                            </Badge>
+                          </span>
+                        </TD>
+                        {canManage ? (
+                          <TD>
+                            <RowEnd>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setEditingId(c.id);
+                                  setForm({
+                                    title: c.title,
+                                    category: c.category ?? '',
+                                    provider: c.provider ?? '',
+                                    hours: c.hours != null ? String(Number(c.hours)) : '',
+                                    mandatory: c.mandatory,
+                                  });
+                                }}
+                              >
+                                {t('hr.change')}
+                              </Button>
+                              <RowMenu
+                                label={t('common.actions')}
+                                items={[
+                                  {
+                                    label: t('common.delete'),
+                                    destructive: true,
+                                    onSelect: () => void remove(c),
+                                  },
+                                ]}
+                              />
+                            </RowEnd>
+                          </TD>
+                        ) : null}
+                      </TR>
+                    ))}
+                    {courses.length === 0 ? (
+                      <TR>
+                        <TD colSpan={canManage ? 5 : 4}>
+                          <EmptyState title={t('hr.noCourses')} />
+                        </TD>
+                      </TR>
                     ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                  </TBody>
+                </Table>
+              </TablePanel>
+            </WithSidePanel>
+          </TabsContent>
+          <TabsContent value="ending" className="school-tabpanel">
+            <TablePanel>
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>{t('hr.trainingPage.employee')}</TH>
+                    <TH>{t('hr.trainingPage.course')}</TH>
+                    <TH>{t('hr.trainingPage.ends')}</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {expiring.map((r) => (
+                    <TR key={r.id}>
+                      <TD>
+                        <PersonCell
+                          initials={initialsOf(r.employee.firstNameEn, r.employee.lastNameEn)}
+                          name={`${r.employee.firstNameEn} ${r.employee.lastNameEn}`}
+                        />
+                      </TD>
+                      <TD>{r.course.title}</TD>
+                      <TD className="whitespace-nowrap">{shortDate(r.expiresAt, locale)}</TD>
+                    </TR>
+                  ))}
+                  {expiring.length === 0 ? (
+                    <TR>
+                      <TD colSpan={3}>
+                        <EmptyState title={t('hr.trainingPage.noneEnding')} />
+                      </TD>
+                    </TR>
+                  ) : null}
+                </TBody>
+              </Table>
+            </TablePanel>
+          </TabsContent>
+        </Tabs>
       </div>
     </Shell>
   );
