@@ -64,5 +64,4 @@ erDiagram
 `InstallmentStatus`, `PaymentStatus`, `AdjustmentType` (+`WRITE_OFF`), `CreditSource`,
 `RefundStatus`, `CollectionsCaseStatus`, `DunningEventType`, `ReminderChannel`, `PaymentMethod`.
 
-See `finance-domain-specification-v1.md` for the full rule set and `FINANCE_COMPLETION_REPORT.md`
-for the conformance review.
+See `finance-domain-specification-v1.md` for the full rule set.

@@ -6,9 +6,7 @@ The program was delivered in verified phases; each phase ships end-to-end (schem
 → RBAC → UI → tests → docs) and only proceeded once every validation gate was green.
 
 **All ten phases are complete.** The pre-implementation audit lives at
-[`/HR_ARCHITECTURE_AUDIT.md`](./architecture-audit.md); the final
-[**Implementation Report**](./IMPLEMENTATION_REPORT.md) summarises the whole program with a
-production-readiness checklist.
+[`/HR_ARCHITECTURE_AUDIT.md`](./architecture-audit.md).
 
 ## Phase status
 

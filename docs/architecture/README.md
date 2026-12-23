@@ -26,7 +26,6 @@ it is design, diagrams (Mermaid), and strategy.
 | 12 | [Disaster Recovery Strategy](./12-disaster-recovery-strategy.md) | DR tiers, failover runbook outline |
 | 13 | [Notification Architecture](./13-notification-architecture.md) | FCM, email (Resend), in-app, WhatsApp bridge |
 | 14 | [Attendance / Presence / Transport — Audit](./14-attendance-presence-transport-audit.md) | Pre-build compatibility audit (Phase 21) |
-| 14b | […Migration Report](./14b-attendance-presence-transport-migration-report.md) | Migration + RLS report (Phase 21) |
 | 15 | [Identity & Cross-Tenant Membership](./15-identity-and-cross-tenant-membership.md) | ADR — one human, many schools (deferred) |
 | 16 | [Document Engine](./16-document-engine.md) | Declarative document / PDF generation |
 
@@ -69,7 +68,7 @@ NestJS · TypeScript · PostgreSQL · Prisma · Firebase Auth · AWS S3 · FCM �
 Admin Portal: Next.js 15 (App Router) · TS · TailwindCSS · shadcn/ui.
 Mobile (Parent / Student / Teacher): Flutter · Riverpod · GoRouter.
 
-## Phase roadmap (from `MunaxaPrompts/`)
+## Phase roadmap
 0 Architecture → 1 Foundation → 2 Core DB → 3 Auth & RBAC → 4 School Structure →
 5 People → 6 Timetable → 7 Attendance → 8 Academics → 9 Finance → 10 Communication →
 11 Parent Portal → 12 Student App → 13 Reporting → 14 Advanced Modules → 15 Production Hardening.

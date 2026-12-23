@@ -83,7 +83,6 @@ Committed in `feat(finance): AR domain backend`. Greenfield — no old shapes pr
       campus/category) + admin Finance Reports page; aging + collection effectiveness already
       in Collections; per-student financial in Reporting.
 - [x] Performance: batched ledger reads (no N+1).
-- [x] Docs: see `FINANCE_COMPLETION_REPORT.md` (completion + architecture conformance review).
 
 **Status: COMPLETE.** All gates green — prisma validate, typecheck (api+admin), eslint,
 181 unit tests, 58 finance e2e (8 suites). See the completion report for the full summary.
