@@ -18,8 +18,7 @@ tokens or components.
 > | How Munaxa consumes and enforces all of it | [`../ui-governance.md`](../ui-governance.md) |
 >
 > Earlier revisions of this file documented a violet palette and a `packages/config-tailwind`
-> preset. Both were retired when the design system was extracted into the platform. The
-> historical record is in [`../archive/`](../archive/README.md).
+> preset. Both were retired when the design system was extracted into the platform.
 
 ---
 

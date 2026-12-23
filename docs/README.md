@@ -19,20 +19,16 @@ school/docs/
 ├── architecture/     binding system architecture (numbered) + adr/
 ├── domains/          per-domain design: hr, finance, attendance, transport, …
 ├── ux/               UX architecture and the enterprise pattern library
-├── phases/           delivery history, phase by phase
 ├── ops/              deployment, infrastructure, monitoring, runbooks
 ├── security/         audits and security-sensitive flows
 ├── integrations/     external systems (JoFotara e-invoicing)
-├── design-system/    Munaxa brand assets (colour lives in the platform)
-├── marketing/        campaign and creative material
-└── archive/          dated point-in-time reports — historical, never edited
+└── design-system/    Munaxa brand assets (colour lives in the platform)
 ```
 
 ## Where to start
 
 | I want to… | Go to |
 | --- | --- |
-| Resume work after a break | [HANDOFF.md](./HANDOFF.md) |
 | Understand the system | [architecture/00-system-architecture.md](./architecture/00-system-architecture.md) |
 | Find where code lives | [architecture/01-monorepo-architecture.md](./architecture/01-monorepo-architecture.md) |
 | Add a backend module | [architecture/02-domain-architecture.md](./architecture/02-domain-architecture.md), [capability-ownership-matrix.md](./architecture/capability-ownership-matrix.md) |
@@ -90,14 +86,3 @@ platform. See [`platform/README.md`](../../platform/README.md).
 - [ops/new-school.md](./ops/new-school.md) — adding a school; plans and licences live in Munaxa Control
 - [security/](./security/) — the June 2026 security audit and the password-reset flow
 - [integrations/jofotara/](./integrations/jofotara/) — Jordanian national e-invoicing
-
-## Delivery history
-
-[phases/](./phases/) records phases 1–15, from foundation to production hardening. Each phase
-document states what was built and what it superseded. These are historical but still useful as
-the reasoning behind current structures.
-
-## Archive
-
-[archive/README.md](./archive/README.md) — dated reports from completed programmes. **Historical
-evidence, not current guidance.** Several describe structures that no longer exist.

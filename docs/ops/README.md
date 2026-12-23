@@ -14,7 +14,6 @@ Operational documentation for running Munaxa in production. Architecture rationa
 | [infrastructure.md](./infrastructure.md) | Topology, DB roles, scaling, network/security boundaries, environments |
 | [security-review-checklist.md](./security-review-checklist.md) | Per-release security gate (OWASP-mapped) |
 | [load-testing.md](./load-testing.md) | k6 baseline test (`infra/loadtest/k6-smoke.js`) + thresholds |
-| [production-readiness-review.md](./production-readiness-review.md) | Go/no-go PRR gate |
 
 ## What Phase 15 hardened in code
 

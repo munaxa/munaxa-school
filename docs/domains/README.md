@@ -6,8 +6,7 @@
 [`../architecture/`](../architecture/README.md).
 
 Each folder holds the current intended design of one bounded context. These are **living**
-documents: when the design changes, they change. Dated reports of past programmes live in
-[`../archive/`](../archive/README.md) instead.
+documents: when the design changes, they change.
 
 Before adding a feature that spans two domains, read
 [`../architecture/capability-ownership-matrix.md`](../architecture/capability-ownership-matrix.md)
