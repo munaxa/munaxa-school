@@ -22,7 +22,7 @@
     "@school/contracts": "workspace:*",
     "@school/domain": "workspace:*",
     "@school/i18n": "workspace:*",
-    "@sentry/nextjs": "^9.47.2",
+    "@sentry/nextjs": "^10.78.2",
     "maplibre-gl": "6.19.0",
     "next": "15.5.29",
     "pmtiles": "4.5.0",
