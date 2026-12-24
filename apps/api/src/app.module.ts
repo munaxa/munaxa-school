@@ -6,6 +6,8 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { SentryModule } from '@sentry/nestjs/setup';
 import { validateEnv } from './config/env.validation';
 import { PrismaModule } from './prisma/prisma.module';
+import { PrismaService } from './prisma/prisma.service';
+import { SharedThrottlerStorage } from './common/shared-throttler.storage';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { StructureModule } from './structure/structure.module';
@@ -68,16 +70,22 @@ import { OnboardingModule } from './onboarding/onboarding.module';
   imports: [
     SentryModule.forRoot(),
     ConfigModule.forRoot({ isGlobal: true, cache: true, validate: validateEnv }),
-    ThrottlerModule.forRoot({
-      throttlers: [
-        {
-          ttl: Number(process.env.THROTTLE_TTL ?? '60') * 1000,
-          limit: Number(process.env.THROTTLE_LIMIT ?? '120'),
-        },
-      ],
-      // The e2e suite fires hundreds of requests from one IP in seconds; rate limiting is
-      // covered by its own dedicated assertions, not by destabilizing every other suite.
-      skipIf: () => process.env.NODE_ENV === 'test',
+    // Strict limits (sign-in and similar) are counted in the database so all API servers share
+    // one count; see SharedThrottlerStorage.
+    ThrottlerModule.forRootAsync({
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => ({
+        storage: new SharedThrottlerStorage(prisma),
+        throttlers: [
+          {
+            ttl: Number(process.env.THROTTLE_TTL ?? '60') * 1000,
+            limit: Number(process.env.THROTTLE_LIMIT ?? '120'),
+          },
+        ],
+        // The e2e suite fires hundreds of requests from one IP in seconds; rate limiting is
+        // covered by its own dedicated assertions, not by destabilizing every other suite.
+        skipIf: () => process.env.NODE_ENV === 'test',
+      }),
     }),
     PrismaModule,
     StorageModule,

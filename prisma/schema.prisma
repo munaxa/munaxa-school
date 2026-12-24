@@ -6058,3 +6058,15 @@ model BiometricRawPunch {
   @@index([tenantId, processedAt])
   @@index([employeeId])
 }
+
+/// Shared rate-limit counter for the strict limits (sign-in and similar), so every API server
+/// counts the same attempts. Not tenant data: `key` is the throttler name plus a hash of the
+/// route and caller. Written only by SharedThrottlerStorage.
+model RateLimitCounter {
+  key          String    @id
+  hits         Int
+  windowEndsAt DateTime  @db.Timestamptz(6)
+  blockedUntil DateTime? @db.Timestamptz(6)
+
+  @@index([windowEndsAt])
+}
