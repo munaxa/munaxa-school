@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { parseIdentityClients, parseIdentityKeys } from '../auth/identity-sign-in/identity-sign-in';
+import {
+  identityClientSecrets,
+  parseIdentityClients,
+  parseIdentityKeys,
+} from '../auth/identity-sign-in/identity-sign-in';
 
 /**
  * Strongly-typed, fail-fast environment validation. The app refuses to boot if required
@@ -125,6 +129,8 @@ export const envSchema = z
     SCHOOL_DELETION: z.enum(['enabled', 'disabled']).default('disabled'),
     /** A secret: `client-id=<secret>,...`. Never logged. */
     IDENTITY_SIGN_IN_CLIENT_SECRETS: z.string().optional(),
+    /** A secret, read together with the one above: the deployment client's own (AWS cloud setup). */
+    IDENTITY_SIGN_IN_CLIENT_SECRETS_CLOUD: z.string().optional(),
     /** JSON `[{"kid":"…","publicKey":"-----BEGIN PUBLIC KEY-----…"}]`. Identity's public keys only. */
     IDENTITY_PUBLIC_KEYS: z.string().optional(),
 
@@ -214,7 +220,11 @@ export const envSchema = z
         'IDENTITY_SIGN_IN_CLIENT_SECRETS',
         'IDENTITY_PUBLIC_KEYS',
       ] as const) {
-        if (!env[key]) {
+        const present =
+          key === 'IDENTITY_SIGN_IN_CLIENT_SECRETS'
+            ? identityClientSecrets(env[key], env.IDENTITY_SIGN_IN_CLIENT_SECRETS_CLOUD) !== ''
+            : Boolean(env[key]);
+        if (!present) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: [key],
@@ -232,7 +242,10 @@ export const envSchema = z
       }
       const { clients, deployment, problems } = parseIdentityClients(
         env.IDENTITY_SIGN_IN_CLIENTS ?? '',
-        env.IDENTITY_SIGN_IN_CLIENT_SECRETS ?? '',
+        identityClientSecrets(
+          env.IDENTITY_SIGN_IN_CLIENT_SECRETS,
+          env.IDENTITY_SIGN_IN_CLIENT_SECRETS_CLOUD,
+        ),
         env.IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT ?? '',
       );
       for (const problem of problems) {

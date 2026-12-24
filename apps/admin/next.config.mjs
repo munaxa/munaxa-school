@@ -1,4 +1,4 @@
-import { withSentryConfig } from '@sentry/nextjs';
+import { withSentryConfig } from '@sentry/nextjs/config';
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -22,9 +22,9 @@ const mapOrigins = (() => {
   }
 })();
 
-// Pragmatic CSP for a client-rendered Next app without nonce plumbing: blocks external
-// script injection, framing, and form exfiltration. 'unsafe-inline' for script/style is
-// required by Next's hydration bootstrap; tightening to nonces is a future refinement.
+// The baseline CSP of every response: blocks external script injection, framing, and form
+// exfiltration. Pages also get src/middleware.ts's policy (src/lib/content-security.ts), which
+// runs only scripts that carry the page's nonce; keep the other directives the same in both.
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",

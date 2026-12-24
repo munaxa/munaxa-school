@@ -184,6 +184,27 @@ describe('validateEnv', () => {
       );
     });
 
+    it('reads the deployment client secret from IDENTITY_SIGN_IN_CLIENT_SECRETS_CLOUD too', () => {
+      const cloud = {
+        ...enabled,
+        IDENTITY_SIGN_IN_CLIENTS: undefined,
+        IDENTITY_SIGN_IN_CLIENT_SECRETS: undefined,
+        IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT: 'school-nonprod',
+        IDENTITY_SIGN_IN_CLIENT_SECRETS_CLOUD: `school-nonprod=${'d'.repeat(40)}`,
+      };
+      expect(validateEnv(cloud).IDENTITY_SIGN_IN).toBe('enabled');
+      expect(
+        validateEnv({
+          ...cloud,
+          IDENTITY_SIGN_IN_CLIENTS: 'al-noor|school-al-noor|al-noor',
+          IDENTITY_SIGN_IN_CLIENT_SECRETS: `school-al-noor=${'s'.repeat(40)}`,
+        }).IDENTITY_SIGN_IN,
+      ).toBe('enabled');
+      expect(() =>
+        validateEnv({ ...cloud, IDENTITY_SIGN_IN_CLIENT_SECRETS_CLOUD: undefined }),
+      ).toThrow(/IDENTITY_SIGN_IN_CLIENT_SECRETS: required when IDENTITY_SIGN_IN=enabled/);
+    });
+
     it('takes a mobile app address that the app owns, and needs the sealing secret', () => {
       const app = { ...enabled, JWT_REFRESH_SECRET: 'r'.repeat(32) };
       expect(

@@ -41,7 +41,7 @@
     "@nestjs/terminus": "^11.0.0",
     "@nestjs/throttler": "^6.4.0",
     "@prisma/client": "^6.2.1",
-    "@sentry/nestjs": "^9.47.2",
+    "@sentry/nestjs": "^10.78.2",
     "bcryptjs": "^2.4.3",
     "bidi-js": "^1.0.3",
     "class-transformer": "^0.5.1",
