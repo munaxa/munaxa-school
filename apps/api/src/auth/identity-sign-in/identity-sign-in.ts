@@ -30,6 +30,12 @@ import {
  * school in configuration, the deployment's own client (Identity organisation `*`):
  *
  *     IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT  school-nonprod   (its secret in IDENTITY_SIGN_IN_CLIENT_SECRETS)
+ *     IDENTITY_SIGN_IN_CLIENT_SECRETS_CLOUD  school-nonprod=<secret>   (optional, a secret)
+ *
+ * The `_CLOUD` list is read together with IDENTITY_SIGN_IN_CLIENT_SECRETS. It lets a deployment
+ * keep the deployment client's secret in a secret of its own (the AWS stack's
+ * `<env>/school-cloud-setup-client`), written inside AWS like Docs' and Work's, without rewriting
+ * the bundle that holds the per-school clients' secrets.
  *
  * Each school's Identity organisation is then data (`Tenant.identityOrganisation`), written when
  * Munaxa Control's "New school" is carried out (`onboarding/`), so a new school needs no
@@ -163,6 +169,16 @@ export function parseIdentityClients(
   }
   return { clients: parsed, deployment, problems };
 }
+
+/** Both secret lists as one (`,` between), as {@link parseIdentityClients} reads them. */
+export const identityClientSecrets = (
+  secrets: string | undefined,
+  cloudSecrets: string | undefined,
+): string =>
+  [secrets ?? '', cloudSecrets ?? '']
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0)
+    .join(',');
 
 const split = (value: string, separator: string): string[] =>
   value

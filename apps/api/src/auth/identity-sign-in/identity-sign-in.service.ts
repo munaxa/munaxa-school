@@ -16,6 +16,7 @@ import {
   organisationsEndpoint,
   beginSignIn,
   deploymentClientFor,
+  identityClientSecrets,
   ORGANISATION_KEY,
   parseIdentityClients,
   parseIdentityKeys,
@@ -119,7 +120,10 @@ export class IdentitySignInService {
     const parsed = this.enabled
       ? parseIdentityClients(
           config.get<string>('IDENTITY_SIGN_IN_CLIENTS') ?? '',
-          config.get<string>('IDENTITY_SIGN_IN_CLIENT_SECRETS') ?? '',
+          identityClientSecrets(
+            config.get<string>('IDENTITY_SIGN_IN_CLIENT_SECRETS'),
+            config.get<string>('IDENTITY_SIGN_IN_CLIENT_SECRETS_CLOUD'),
+          ),
           config.get<string>('IDENTITY_SIGN_IN_DEPLOYMENT_CLIENT') ?? '',
         )
       : { clients: [], deployment: null };

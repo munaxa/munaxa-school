@@ -5,6 +5,7 @@ import {
   isLoginHint,
   decodePending,
   encodePending,
+  identityClientSecrets,
   parseIdentityClients,
   parseIdentityKeys,
   verifyIdToken,
@@ -375,6 +376,16 @@ describe('one Identity client for the whole deployment (walkthrough H-1)', () =>
   const realFetch = global.fetch;
   afterEach(() => {
     global.fetch = realFetch;
+  });
+
+  it('joins the cloud secret list to the bundle one', () => {
+    expect(identityClientSecrets(`a=${SECRET}`, ` school-nonprod=${DEPLOYMENT_SECRET} `)).toBe(
+      `a=${SECRET},school-nonprod=${DEPLOYMENT_SECRET}`,
+    );
+    expect(identityClientSecrets(undefined, `school-nonprod=${DEPLOYMENT_SECRET}`)).toBe(
+      `school-nonprod=${DEPLOYMENT_SECRET}`,
+    );
+    expect(identityClientSecrets('', undefined)).toBe('');
   });
 
   it('parses the deployment client and refuses one without a secret or reused as a school client', () => {
