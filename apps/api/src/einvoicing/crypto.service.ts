@@ -2,6 +2,9 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+/** AES-GCM tag size we write; a shorter stored tag is refused. */
+const AUTH_TAG_BYTES = 16;
+
 /**
  * AES-256-GCM encryption for integration secrets at rest (e.g. the JoFotara Secret-Key).
  * Ciphertext format `v1:<iv b64>:<tag b64>:<data b64>` — the version prefix allows key
@@ -39,8 +42,14 @@ export class CryptoService {
     if (version !== 'v1' || !ivB64 || !tagB64 || dataB64 === undefined) {
       throw new Error('Unrecognised ciphertext format');
     }
-    const decipher = createDecipheriv('aes-256-gcm', this.key(), Buffer.from(ivB64, 'base64'));
-    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+    const authTag = Buffer.from(tagB64, 'base64');
+    if (authTag.length !== AUTH_TAG_BYTES) {
+      throw new Error('Unrecognised ciphertext format');
+    }
+    const decipher = createDecipheriv('aes-256-gcm', this.key(), Buffer.from(ivB64, 'base64'), {
+      authTagLength: AUTH_TAG_BYTES,
+    });
+    decipher.setAuthTag(authTag);
     return Buffer.concat([
       decipher.update(Buffer.from(dataB64, 'base64')),
       decipher.final(),

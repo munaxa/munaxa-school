@@ -26,6 +26,12 @@ describe('CryptoService (AES-256-GCM secrets at rest)', () => {
     expect(() => crypto.decrypt(parts.join(':'))).toThrow();
   });
 
+  it('refuses a shortened auth tag', () => {
+    const parts = crypto.encrypt('secret').split(':');
+    parts[2] = Buffer.from(parts[2]!, 'base64').subarray(0, 4).toString('base64');
+    expect(() => crypto.decrypt(parts.join(':'))).toThrow('Unrecognised');
+  });
+
   it('rejects unknown formats and missing/short keys', () => {
     expect(() => crypto.decrypt('v9:a:b:c')).toThrow('Unrecognised');
     const noKey = new CryptoService({ get: () => undefined } as unknown as ConfigService);
