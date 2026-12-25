@@ -35,7 +35,8 @@ lockups. Each is keyed to transparent, with a light-theme and a dark-theme (whit
 | **Primary / stacked** | `primary-logo-{light,dark}.png`, `stacked-logo-{light,dark}.png` | Login, hero, splash, print (invoices, ID cards, letterhead) |
 | **Wordmark** | `wordmark-{light,dark}.png` | Footers, email signature, legal pages |
 | **Symbol (M mark)** | `symbol.png` (one asset, both themes) | Collapsed rail, loading and empty states, avatars, watermark |
-| **App icon** | `app-icon.png` (teal tile) | Mobile / desktop / PWA launcher |
+| **App icon** | `app-icon.png` (teal tile) | Desktop / PWA launcher |
+| **Mobile app icons** | platform `assets/school/app-icons/<app>/` | One per mobile app: Student (pencil), Parent (gold roof), Teacher (easel), Driver (road) |
 | **Favicon** | `favicon.png` (M mark) | Browser tab, small UI |
 
 Apps show the matching theme variant automatically — a `dark:` CSS swap on web,
@@ -55,8 +56,12 @@ convention and brand usage rules.
 - **Vendored copies:** each app keeps downscaled PNGs in its own `public/`, served `unoptimized`
   — the Cloudflare/OpenNext image optimizer cannot process the full-resolution art.
 - **Favicons and app icons** are generated from `favicon.png` (M mark → `favicon.ico`,
-  `icon.png`) and `app-icon.png` (tile → `apple-icon.png`, mobile launcher) by
+  `icon.png`) and `app-icon.png` (tile → `apple-icon.png`) by
   [`scripts/gen-icons.py`](../../scripts/gen-icons.py).
+- **Mobile launcher icons** come from the platform's `assets/school/app-icons/<app>/`, one per
+  app: `node scripts/sync-brand.mjs` copies them into `apps/mobile/assets/icon/<app>/` (CI checks
+  they match) and `python3 apps/mobile/tool/school_icons.py` writes each Android flavor's
+  `src/<app>/res/` and iOS `AppIcon-<app>` set.
 
 ## Brand rules
 

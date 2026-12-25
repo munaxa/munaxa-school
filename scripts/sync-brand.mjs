@@ -8,6 +8,10 @@
  *                                                        on the React design-system package)
  *   apps/mobile/lib/core/theme/school_palette.dart     the Flutter apps' colour scheme
  *   apps/mobile/assets/munaxa-*.png                      the Flutter apps' in-app logos
+ *   apps/mobile/assets/icon/<app>/*.png                  each app's launcher icon (Student,
+ *                                                        Parent, Teacher, Driver); then run
+ *                                                        `python3 apps/mobile/tool/school_icons.py`
+ *                                                        to build the Android and iOS icon files
  *
  * The platform is the single source of truth (`@munaxa/platform/palettes/school.json` and
  * `assets/school/**`). These files are generated copies: never edit them by hand, run
@@ -136,6 +140,12 @@ const ARTWORK = {
   'apps/mobile/assets/munaxa-logo-dark.png': 'logos/horizontal-lockup-on-dark.png',
   'apps/mobile/assets/munaxa-symbol.png': 'logos/symbol.png',
 };
+// One launcher icon per app (platform 1.9.0+). tool/school_icons.py builds the native files.
+for (const app of ['student', 'parent', 'teacher', 'driver']) {
+  for (const file of ['icon', 'icon-dark', 'adaptive-background', 'adaptive-foreground']) {
+    ARTWORK[`apps/mobile/assets/icon/${app}/${file}.png`] = `app-icons/${app}/${file}.png`;
+  }
+}
 
 const outputs = [
   ['apps/api/src/branding/school-palette.generated.ts', Buffer.from(apiTs)],
