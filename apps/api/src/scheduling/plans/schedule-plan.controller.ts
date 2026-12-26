@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import {
@@ -18,6 +29,7 @@ import {
   UpdateClassDto,
   UpdatePlanDto,
 } from './schedule-plan.dto';
+import { ApplyClassTimesDto } from '../class-times/class-times.dto';
 
 @ApiTags('schedule-plans')
 @ApiBearerAuth()
@@ -137,6 +149,13 @@ export class SchedulePlanController {
   @RequirePermissions(Permission.TIMETABLE_MANAGE)
   clearSection(@Param('id') id: string, @Body() dto: ClearSectionDto) {
     return this.service.clearSection(id, dto);
+  }
+
+  @Post(':id/apply-class-times')
+  @HttpCode(200)
+  @RequirePermissions(Permission.TIMETABLE_MANAGE)
+  applyClassTimes(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApplyClassTimesDto) {
+    return this.service.applyClassTimes(id, dto);
   }
 
   @Post(':id/bulk/replace-teacher')
