@@ -348,5 +348,103 @@ describe('Daily class summaries and exam schedules (e2e)', () => {
     expect((await http().get('/api/v1/me/exams').set(auth(studentToken)).expect(200)).body).toEqual(
       [],
     );
+    // Its alert left the families' inboxes too.
+    for (const token of [parentToken, otherParentToken]) {
+      const alerts = (await parentInbox(token)).filter((n) => n.title === 'First term final exams');
+      expect(alerts).toHaveLength(0);
+    }
+  });
+
+  it('keeps a published schedule in its grade', async () => {
+    const { campusId } = await withPlatform(prisma, (tx) =>
+      tx.grade.findUniqueOrThrow({ where: { id: gradeId }, select: { campusId: true } }),
+    );
+    const otherGrade = (
+      await http()
+        .post('/api/v1/grades')
+        .set(auth(adminToken))
+        .send({ campusId, nameEn: 'Grade 3', nameAr: 'الثالث', level: 3 })
+        .expect(201)
+    ).body.id as string;
+    const body = (g: string) => ({
+      gradeId: g,
+      title: 'Second term exams',
+      entries: [{ date: isoInDays(4), subject: 'Science', material: 'Pages 1 to 10' }],
+    });
+    const created = await http()
+      .post('/api/v1/exam-schedules')
+      .set(auth(adminToken))
+      .send(body(gradeId))
+      .expect(201);
+    // A draft can still move.
+    await http()
+      .put(`/api/v1/exam-schedules/${created.body.id}`)
+      .set(auth(adminToken))
+      .send(body(otherGrade))
+      .expect(200);
+    await http()
+      .put(`/api/v1/exam-schedules/${created.body.id}`)
+      .set(auth(adminToken))
+      .send(body(gradeId))
+      .expect(200);
+    await http()
+      .post(`/api/v1/exam-schedules/${created.body.id}/publish`)
+      .set(auth(adminToken))
+      .expect(201);
+    await http()
+      .put(`/api/v1/exam-schedules/${created.body.id}`)
+      .set(auth(adminToken))
+      .send(body(otherGrade))
+      .expect(409);
+  });
+
+  it('archives a sent summary’s alerts when it is deleted, and skips removed parents', async () => {
+    // The other family's parent is removed from the school.
+    await withPlatform(prisma, (tx) =>
+      tx.parent.updateMany({
+        where: { tenantId: TENANT, firstNameEn: 'Sami' },
+        data: { deletedAt: new Date() },
+      }),
+    );
+    const sent = await http()
+      .post('/api/v1/class-days')
+      .set(auth(adminToken))
+      .send({
+        date: isoInDays(-1),
+        sectionIds: [sectionB],
+        entries: [{ subject: 'Science', text: 'Activity page 12' }],
+        send: true,
+      })
+      .expect(201);
+    const sentTitle = (n: { title: string }) =>
+      n.title.startsWith('Today in class') && n.title.endsWith('B');
+    expect((await parentInbox(otherParentToken)).filter(sentTitle)).toHaveLength(0);
+    const rows = await withPlatform(prisma, (tx) =>
+      tx.notification.count({
+        where: { tenantId: TENANT, data: { path: ['classDayId'], equals: sent.body[0].id } },
+      }),
+    );
+    expect(rows).toBe(0);
+
+    // Back in the school: a new summary reaches them; deleting it takes the alert away.
+    await withPlatform(prisma, (tx) =>
+      tx.parent.updateMany({
+        where: { tenantId: TENANT, firstNameEn: 'Sami' },
+        data: { deletedAt: null },
+      }),
+    );
+    const again = await http()
+      .post('/api/v1/class-days')
+      .set(auth(adminToken))
+      .send({
+        date: isoInDays(-2),
+        sectionIds: [sectionB],
+        entries: [{ subject: 'Arabic', text: 'Booklet page 30' }],
+        send: true,
+      })
+      .expect(201);
+    expect((await parentInbox(otherParentToken)).filter(sentTitle)).toHaveLength(1);
+    await http().delete(`/api/v1/class-days/${again.body[0].id}`).set(auth(adminToken)).expect(204);
+    expect((await parentInbox(otherParentToken)).filter(sentTitle)).toHaveLength(0);
   });
 });

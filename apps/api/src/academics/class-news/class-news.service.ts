@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -156,8 +157,12 @@ export class ClassNewsService {
   }
 
   async updateExamSchedule(id: string, dto: SaveExamScheduleDto): Promise<ExamScheduleWithEntries> {
-    if (!(await this.repo.findExamSchedule(id)))
-      throw new NotFoundException('Exam schedule not found');
+    const schedule = await this.repo.findExamSchedule(id);
+    if (!schedule) throw new NotFoundException('Exam schedule not found');
+    // Its alerts went to this grade's families: a published schedule keeps its grade.
+    if (schedule.publishedAt && dto.gradeId !== schedule.gradeId) {
+      throw new ConflictException('A published exam schedule cannot move to another grade');
+    }
     return this.repo.replaceExamSchedule(id, await this.examInput(dto));
   }
 

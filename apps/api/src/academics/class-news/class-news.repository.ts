@@ -122,6 +122,11 @@ export class ClassNewsRepository extends TenantRepository {
   deleteClassDay(id: string): Promise<void> {
     return this.run(async (tx) => {
       await tx.classDay.delete({ where: { id } });
+      // Its alert leaves every family's inbox too.
+      await tx.notification.updateMany({
+        where: { archivedAt: null, data: { path: ['classDayId'], equals: id } },
+        data: { archivedAt: new Date(), status: 'ARCHIVED' },
+      });
     });
   }
 
@@ -212,6 +217,11 @@ export class ClassNewsRepository extends TenantRepository {
   deleteExamSchedule(id: string): Promise<void> {
     return this.run(async (tx) => {
       await tx.examSchedule.update({ where: { id }, data: { deletedAt: new Date() } });
+      // Its alerts leave every family's inbox too.
+      await tx.notification.updateMany({
+        where: { archivedAt: null, data: { path: ['examScheduleId'], equals: id } },
+        data: { archivedAt: new Date(), status: 'ARCHIVED' },
+      });
     });
   }
 
