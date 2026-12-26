@@ -338,7 +338,8 @@ class DriverMarksController extends Notifier<DriverMarksState> {
           _drop((o) => o.tripId == first.tripId);
         } on DioException catch (e) {
           final code = e.response?.statusCode;
-          if (code == null || code >= 500 || code == 408 || code == 429) rethrow;
+          // No signal, server busy, or signed out for now: keep it for the next try.
+          if (code == null || code >= 500 || const {401, 408, 429}.contains(code)) rethrow;
           // Refused for good (malformed, not the one who ticks, undo no longer fits): drop this
           // one request so the rest can go, then show what the server has.
           final refused = {for (final o in batch) o.clientRef};
