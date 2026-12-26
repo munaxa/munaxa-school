@@ -1,12 +1,12 @@
 {
   "_about": "Push notifications for the School apps in Testing. Fill these from the Firebase console (Project settings > Your apps > each Android app) once the four apps are added. They are not secrets: they ship inside every app, as google-services.json would. While any value is empty, the apps build without push.",
-  "FIREBASE_PROJECT_ID": "",
-  "FIREBASE_MESSAGING_SENDER_ID": "",
-  "FIREBASE_API_KEY": "",
+  "FIREBASE_PROJECT_ID": "munaxa-school",
+  "FIREBASE_MESSAGING_SENDER_ID": "410691652373",
+  "FIREBASE_API_KEY": "AIzaSyDhcKTp0BeS19z28lfPSItgi-ITP_0GEj8",
   "FIREBASE_APP_ID": {
-    "parent": "",
-    "student": "",
-    "teacher": "",
-    "driver": ""
+    "parent": "1:410691652373:android:d80f6f91603ddb97acf71c",
+    "student": "1:410691652373:android:fdcd6aeca2ac09b4acf71c",
+    "teacher": "1:410691652373:android:0470d94e859560cdacf71c",
+    "driver": "1:410691652373:android:8ffba6d3139883d9acf71c"
   }
 }
