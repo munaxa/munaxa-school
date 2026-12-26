@@ -7,6 +7,7 @@ import {
   canMark,
   eventKind,
   filterPoints,
+  LATE_MARK_MS,
   markEvent,
   riderStatus,
   servesRound,
@@ -83,16 +84,30 @@ export interface TripRiders {
 }
 
 export type TripAccess =
-  | { kind: 'ok'; trip: BusTrip; marker: boolean; busRound: number | null; routeId: string | null }
+  | {
+      kind: 'ok';
+      trip: BusTrip;
+      marker: boolean;
+      busRound: number | null;
+      routeId: string | null;
+      /** Set when the trip has ended (taps may still arrive for a short while). */
+      endedAt: Date | null;
+    }
   | { kind: 'not_found' }
   | { kind: 'ended' };
 
 export type MarkOutcome =
-  | { kind: 'ok'; created: { studentId: string; event: BusEvent; at: Date }[]; riders: Rider[] }
+  | {
+      kind: 'ok';
+      created: { studentId: string; event: BusEvent; at: Date }[];
+      /** Taps not stored: the child is not on this trip, or the tap no longer fits. */
+      skipped: string[];
+      busId: string;
+      riders: Rider[];
+    }
   | { kind: 'not_found' }
   | { kind: 'ended' }
   | { kind: 'not_marker' }
-  | { kind: 'not_rider' }
   | { kind: 'conflict' };
 
 /** A student's day on a calendar (UTC midnight of the school's day). */
@@ -186,7 +201,17 @@ export class BusTripRepository extends TenantRepository {
    * A trip the signed-in person may see: its driver or the bus's assistant. `marker` is whether
    * they tick the children (the assistant when the bus has one, otherwise the driver).
    */
-  private async tripAccess(tx: TxClient, employeeId: string, tripId: string): Promise<TripAccess> {
+  /**
+   * Who may see or tick a trip: its driver (while still the bus's driver) or the bus assistant.
+   * `late` lets taps made on a phone just before the trip ended still arrive (sent when signal
+   * came back, or by the phone flushing as the trip ends).
+   */
+  private async tripAccess(
+    tx: TxClient,
+    employeeId: string,
+    tripId: string,
+    opts: { late?: boolean } = {},
+  ): Promise<TripAccess> {
     const trip = await tx.busTrip.findFirst({
       where: { id: tripId },
       include: {
@@ -202,10 +227,17 @@ export class BusTripRepository extends TenantRepository {
       },
     });
     if (!trip || trip.bus.deletedAt) return { kind: 'not_found' };
-    const isDriver = trip.driverId === employeeId;
+    // A driver the office moved off the bus loses the trip at once (security review L-2).
+    const isDriver = trip.driverId === employeeId && trip.bus.driverId === employeeId;
     const isAssistant = trip.bus.assistantId === employeeId;
     if (!isDriver && !isAssistant) return { kind: 'not_found' };
-    if (trip.endedAt) return { kind: 'ended' };
+    const now = new Date();
+    const endedAt =
+      trip.endedAt ??
+      (isExpired(trip.startedAt, now) ? new Date(trip.startedAt.getTime() + MAX_TRIP_MS) : null);
+    if (endedAt && !(opts.late && now.getTime() - endedAt.getTime() <= LATE_MARK_MS)) {
+      return { kind: 'ended' };
+    }
     const marker = trip.bus.assistantId ? isAssistant : isDriver;
     return {
       kind: 'ok',
@@ -213,6 +245,7 @@ export class BusTripRepository extends TenantRepository {
       marker,
       busRound: trip.bus.tripRound,
       routeId: trip.routeId ?? trip.bus.routeId,
+      endedAt,
     };
   }
 
@@ -327,25 +360,34 @@ export class BusTripRepository extends TenantRepository {
     marks: { studentId: string; kind: MarkKind; at: Date; clientRef: string }[],
   ): Promise<MarkOutcome> {
     return this.runSerialized(`bus-marks:${tripId}`, async (tx, tenantId) => {
-      const access = await this.tripAccess(tx, employeeId, tripId);
+      const access = await this.tripAccess(tx, employeeId, tripId, { late: true });
       if (access.kind !== 'ok') return access;
       if (!access.marker) return { kind: 'not_marker' };
       let riders = await this.riders(tx, access, day);
       const byId = new Map(riders.map((r) => [r.studentId, r]));
-      if (marks.some((m) => !byId.has(m.studentId))) return { kind: 'not_rider' };
       const created: { studentId: string; event: BusEvent; at: Date }[] = [];
+      const skipped: string[] = [];
       for (const m of marks) {
         const replay = await tx.busAttendanceEvent.findUnique({
           where: { tenantId_clientRef: { tenantId, clientRef: m.clientRef } },
           select: { id: true },
         });
         if (replay) continue;
-        const rider = byId.get(m.studentId)!;
-        // A tap that no longer fits (a second phone already moved the child on) is skipped.
-        if (!canMark(rider.status, m.kind)) continue;
+        // One child who is no longer on the list (moved route, left) never holds up the rest.
+        const rider = byId.get(m.studentId);
+        if (!rider) {
+          skipped.push(m.studentId);
+          continue;
+        }
+        // A tap that no longer fits (a second phone already moved the child on) is skipped, and a
+        // child the parent said is not riding is never "not here" (security review L-1).
+        if (!canMark(rider.status, m.kind) || (m.kind === 'not_here' && rider.notRiding)) {
+          skipped.push(m.studentId);
+          continue;
+        }
         const event = markEvent(access.trip.tripRound, m.kind);
         // The phone's time, kept inside the trip (a wrong phone clock can't move it elsewhere).
-        const now = Date.now();
+        const now = access.endedAt?.getTime() ?? Date.now();
         const at = new Date(
           Math.min(now, Math.max(access.trip.startedAt.getTime(), m.at.getTime() || now)),
         );
@@ -373,7 +415,7 @@ export class BusTripRepository extends TenantRepository {
         });
         riders = await this.riders(tx, access, day);
       }
-      return { kind: 'ok', created, riders };
+      return { kind: 'ok', created, skipped, busId: access.trip.busId, riders };
     });
   }
 
@@ -389,7 +431,7 @@ export class BusTripRepository extends TenantRepository {
     kind: MarkKind,
   ): Promise<MarkOutcome> {
     return this.runSerialized(`bus-marks:${tripId}`, async (tx, tenantId) => {
-      const access = await this.tripAccess(tx, employeeId, tripId);
+      const access = await this.tripAccess(tx, employeeId, tripId, { late: true });
       if (access.kind !== 'ok') return access;
       if (!access.marker) return { kind: 'not_marker' };
       const own = await tx.busAttendanceEvent.findMany({
@@ -408,7 +450,13 @@ export class BusTripRepository extends TenantRepository {
           metadata: { studentId, kind },
         });
       }
-      return { kind: 'ok', created: [], riders: await this.riders(tx, access, day) };
+      return {
+        kind: 'ok',
+        created: [],
+        skipped: [],
+        busId: access.trip.busId,
+        riders: await this.riders(tx, access, day),
+      };
     });
   }
 

@@ -737,6 +737,8 @@ class _DriverTripTabState extends ConsumerState<DriverTripTab> {
       },
     );
     if (ok == true) {
+      // Send the last taps first ("All got off at school" just before ending).
+      await ref.read(driverMarksProvider.notifier).flushNow();
       await ref.read(driverTripProvider.notifier).end();
       ref.invalidate(driverHomeProvider);
     }

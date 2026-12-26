@@ -144,6 +144,12 @@ export function servesRound(
 
 /** What the driver (or bus assistant) taps for one child. */
 export type MarkKind = 'on' | 'off' | 'not_here';
+
+/**
+ * How long after a trip ends its taps are still taken: a phone that lost signal sends them when
+ * it comes back (the time stays inside the trip).
+ */
+export const LATE_MARK_MS = 2 * 60 * 60 * 1000;
 export const MARK_KINDS: readonly MarkKind[] = ['on', 'off', 'not_here'];
 
 export type BusEvent =

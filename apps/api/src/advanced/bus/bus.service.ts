@@ -106,8 +106,12 @@ export class BusService {
     if (assistantId === driverId) {
       throw new BadRequestException('The assistant must be someone other than the driver');
     }
-    if (!(await this.repo.isStaffWithLogin(assistantId))) {
-      throw new BadRequestException('The selected assistant has no staff login');
+    // Only someone who can open the Driver app (the Bus supervisor role) can tick the children;
+    // anyone else would leave the bus with nobody able to tick (security review L-4).
+    if (!(await this.repo.canUseDriverApp(assistantId))) {
+      throw new BadRequestException(
+        'The selected assistant needs a staff login with the Bus supervisor role',
+      );
     }
   }
 

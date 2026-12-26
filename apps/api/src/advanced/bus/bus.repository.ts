@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Bus, BusRoute, BusStop, Prisma, StudentBusAssignment } from '@prisma/client';
+import { Permission } from '@school/domain';
 import { TenantRepository } from '../../common/tenant.repository';
 
 /** Driver (Employee) fields surfaced with each bus so the UI can show name + phone. */
@@ -70,11 +71,24 @@ export class BusRepository extends TenantRepository {
   }
 
   /** An active staff member who can sign in (to use the Driver app as a bus assistant). */
-  isStaffWithLogin(employeeId: string): Promise<boolean> {
+  /** Staff with a login whose role lets them use the Driver app (the bus assistant role). */
+  canUseDriverApp(employeeId: string): Promise<boolean> {
     return this.run(
       async (tx) =>
         (await tx.employee.findFirst({
-          where: { id: employeeId, deletedAt: null, userId: { not: null } },
+          where: {
+            id: employeeId,
+            deletedAt: null,
+            user: {
+              userRoles: {
+                some: {
+                  role: {
+                    rolePermissions: { some: { permission: { key: Permission.BUS_DRIVE } } },
+                  },
+                },
+              },
+            },
+          },
           select: { id: true },
         })) !== null,
     );

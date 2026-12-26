@@ -258,12 +258,13 @@ describe('Bus student list (e2e)', () => {
     expect(events.map((e) => e.eventType).sort()).toEqual(['BOARD_AM', 'NOT_HERE_AM']);
   });
 
-  it('refuses a child who is not on this trip, and a got off for a child not on the bus', async () => {
-    await http()
+  it('skips a child who is not on this trip, and a got off for a child not on the bus', async () => {
+    const other = await http()
       .post(`/api/v1/driver/trips/${tripId}/marks`)
       .set(auth('d1'))
       .send({ marks: [mark(otherRouteKid, 'on')] })
-      .expect(400);
+      .expect(200);
+    expect(other.body).toMatchObject({ saved: 0, skipped: [otherRouteKid] });
     const res = await http()
       .post(`/api/v1/driver/trips/${tripId}/marks`)
       .set(auth('d1'))
@@ -311,6 +312,19 @@ describe('Bus student list (e2e)', () => {
       .set(auth('d9'))
       .send({ marks: [mark(omar, 'on')] })
       .expect(404);
+  });
+
+  it('a driver moved off the bus loses the trip', async () => {
+    const before = await withPlatform(prisma, (tx) =>
+      tx.bus.findUniqueOrThrow({ where: { id: busId }, select: { driverId: true } }),
+    );
+    await withPlatform(prisma, (tx) =>
+      tx.bus.update({ where: { id: busId }, data: { driverId: null } }),
+    );
+    await http().get(`/api/v1/driver/trips/${tripId}/riders`).set(auth('d1')).expect(404);
+    await withPlatform(prisma, (tx) =>
+      tx.bus.update({ where: { id: busId }, data: { driverId: before.driverId } }),
+    );
   });
 
   it('lets only the bus assistant tick when the bus has one', async () => {
@@ -386,6 +400,26 @@ describe('Bus student list (e2e)', () => {
     const row = riders.body.riders.find((r: { studentId: string }) => r.studentId === lina);
     expect(row.notRiding).toBe(true);
 
+    // A child the parent said is not riding is never ticked "not here" (no false alert).
+    await withPlatform(prisma, (tx) =>
+      tx.studentBusSkip.create({
+        data: {
+          tenantId: TENANT,
+          studentId: sara,
+          date: new Date(`${today()}T00:00:00Z`),
+          morning: true,
+          afternoon: false,
+          remind: false,
+        },
+      }),
+    );
+    const notHere = await http()
+      .post(`/api/v1/driver/trips/${tripId}/marks`)
+      .set(auth('a1'))
+      .send({ marks: [mark(sara, 'not_here')] })
+      .expect(200);
+    expect(notHere.body).toMatchObject({ saved: 0, skipped: [sara] });
+
     // The reminder: Lina's stop is at 00:30, so it is due from 00:00 school time: once.
     const sent = await worker.tick();
     expect(sent).toBeGreaterThanOrEqual(1);
@@ -433,5 +467,24 @@ describe('Bus student list (e2e)', () => {
       tx.busAttendanceEvent.findMany({ where: { tenantId: TENANT, tripId: start.body.id } }),
     );
     expect(events.map((e) => e.eventType)).toEqual(['BOARD_PM']);
+
+    // Taps made just before the trip ended still arrive when the phone sends them late.
+    await http().post(`/api/v1/driver/trips/${start.body.id}/end`).set(auth('d1')).expect(200);
+    await http().get(`/api/v1/driver/trips/${start.body.id}/riders`).set(auth('a1')).expect(409);
+    const late = await http()
+      .post(`/api/v1/driver/trips/${start.body.id}/marks`)
+      .set(auth('a1'))
+      .send({ marks: [mark(omar, 'off')] })
+      .expect(200);
+    expect(late.body.saved).toBe(1);
+    const trip = await withPlatform(prisma, (tx) =>
+      tx.busTrip.findUniqueOrThrow({ where: { id: start.body.id } }),
+    );
+    const off = await withPlatform(prisma, (tx) =>
+      tx.busAttendanceEvent.findFirstOrThrow({
+        where: { tripId: start.body.id, eventType: 'ARRIVE_HOME' },
+      }),
+    );
+    expect(off.occurredAt.getTime()).toBeLessThanOrEqual(trip.endedAt!.getTime());
   });
 });

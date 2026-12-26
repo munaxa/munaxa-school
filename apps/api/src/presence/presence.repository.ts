@@ -258,4 +258,6 @@ const BUS_LABEL: Record<string, string> = {
   ARRIVE_SCHOOL: 'Arrived school',
   BOARD_PM: 'Boarded bus (PM)',
   ARRIVE_HOME: 'Arrived home',
+  NOT_HERE_AM: 'Not at the bus stop (AM)',
+  NOT_HERE_PM: 'Not on the bus home (PM)',
 };

@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { PresenceService } from '../../presence/presence.service';
 import { NotificationEventBus } from '../../communication/engine/notification-event-bus';
 import { NotificationEventType } from '../../communication/engine/notification-events';
 import { ParentScopeService } from '../../parent-portal/common/parent-scope.service';
@@ -76,6 +77,7 @@ export class BusTripService {
     private readonly parents: ParentScopeService,
     private readonly students: StudentScopeService,
     private readonly bus: NotificationEventBus,
+    private readonly presence: PresenceService,
   ) {}
 
   private readonly logger = new Logger(BusTripService.name);
@@ -156,8 +158,6 @@ export class BusTripService {
         throw new ConflictException('This trip has ended');
       case 'not_marker':
         throw new ForbiddenException('The bus assistant ticks the children on this bus');
-      case 'not_rider':
-        throw new BadRequestException('A child is not on this trip');
       case 'conflict':
         throw new ConflictException('Undo got off first');
       default:
@@ -182,10 +182,11 @@ export class BusTripService {
         })),
       ),
     );
-    const trip = await this.repo.tripRiders(me.id, tripId, day);
-    const busId = 'trip' in trip ? trip.trip.busId : null;
-    for (const c of outcome.created) await this.tellParents(c, busId, timeZone);
-    return { riders: outcome.riders, saved: outcome.created.length };
+    for (const c of outcome.created) {
+      if (c.event === 'ARRIVE_SCHOOL') await this.arrived(c.studentId, c.at);
+      await this.tellParents(c, outcome.busId, timeZone);
+    }
+    return { riders: outcome.riders, saved: outcome.created.length, skipped: outcome.skipped };
   }
 
   async undoMark(tripId: string, dto: UndoMarkDto) {
@@ -195,6 +196,15 @@ export class BusTripService {
       await this.repo.undoMark(me.id, tripId, day, dto.studentId, dto.kind),
     );
     return { riders: outcome.riders };
+  }
+
+  /** At school by bus: the school's attendance source may mark the child present. */
+  private async arrived(studentId: string, at: Date): Promise<void> {
+    try {
+      await this.presence.busArrivedAtSchool(studentId, at);
+    } catch (err) {
+      this.logger.warn(`Arrival mark for ${studentId} failed: ${(err as Error).message}`);
+    }
   }
 
   /** One short message to the child's parents. A failed delivery never undoes the tap. */

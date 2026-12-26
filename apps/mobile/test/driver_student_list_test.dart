@@ -199,4 +199,53 @@ void main() {
     expect(find.text('End trip'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('taps made with no signal wait and go with the same refs', (tester) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 12, 27, 7, 15);
+    var online = false;
+    final fake = FakeBusSchool({
+      '/driver/me': (_) => (200, driverHome(round: null)),
+      '/driver/trips/t1/riders': (_) => (200, tripRiders()),
+      '/driver/trips/t1/marks': (_) =>
+          online ? (201, {'riders': tripRiders()['riders'], 'saved': 3}) : (503, null),
+    });
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...busOverrides(fake),
+          driverTripProvider.overrideWith(
+            () => _FixedTrip(
+              DriverTripState(tripId: 't1', busId: 'bus-7', tripRound: 0, startedAt: now),
+            ),
+          ),
+        ],
+        child: MaterialApp(home: DriverShell(now: now)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('All 3 got on'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All 3 got on'));
+    await tester.pumpAndSettle();
+    await tester.dragUntilVisible(
+      find.text('3 taps wait for signal'),
+      find.byType(CustomScrollView).first,
+      const Offset(0, -200),
+    );
+    expect(find.text('3 taps wait for signal'), findsOneWidget);
+    online = true;
+    await tester.pump(const Duration(seconds: 21));
+    await tester.pumpAndSettle();
+    final sends = fake.requests.where((r) => r.path == '/driver/trips/t1/marks').toList();
+    expect(sends.length, 2);
+    List<Object?> refs(int i) => [
+      for (final m in (sends[i].data as Map)['marks'] as List) m['clientRef'],
+    ];
+    expect(refs(1), refs(0));
+    expect(find.text('3 taps wait for signal'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
