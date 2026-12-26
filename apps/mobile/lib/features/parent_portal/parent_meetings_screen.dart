@@ -1,109 +1,117 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../core/theme/tokens.dart';
+import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
-import '../shell/dashboard_widgets.dart';
+import '../student/student_ui.dart';
 import 'parent_portal_providers.dart';
+import 'parent_requests_screen.dart';
+import 'parent_ui.dart';
 
-/// Parent–teacher meetings: book an open slot for the selected child, and manage bookings.
-class ParentMeetingsTab extends ConsumerWidget {
-  const ParentMeetingsTab({super.key});
+/// The Meetings folder of Requests: the parent's bookings and the teachers' open times for the
+/// selected child.
+class ParentMeetingsFolder extends ConsumerWidget {
+  const ParentMeetingsFolder({super.key});
+
+  String _when(AppFormats f, String iso) {
+    final d = DateTime.tryParse(iso)?.toLocal();
+    if (d == null) return iso;
+    return '${DateFormat.MMMEd(f.lang).format(d)} · ${DateFormat.jm(f.lang).format(d)}';
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final slotsAsync = ref.watch(openPtmSlotsProvider);
-    final bookingsAsync = ref.watch(ptmBookingsProvider);
-    final selectedChild = ref.watch(selectedChildIdProvider);
     final s = ref.watch(stringsProvider);
+    final f = ref.watch(formatsProvider);
+    final bookings = ref.watch(ptmBookingsProvider);
+    final slots = ref.watch(openPtmSlotsProvider);
+    final child = ref.watch(selectedChildIdProvider);
+    final active = (bookings.valueOrNull ?? const []).where((b) => b.status != 'CANCELLED').toList();
+    final open = slots.valueOrNull ?? const [];
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(openPtmSlotsProvider);
-        ref.invalidate(ptmBookingsProvider);
-      },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(s.t('meetings.yourBookings'), style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          bookingsAsync.when(
-            loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
-            error: (e, _) => AsyncSection(
-              loading: false,
-              error: e,
-              onRetry: () => ref.invalidate(ptmBookingsProvider),
-              child: const SizedBox(),
-            ),
-            data: (bookings) {
-              if (bookings.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(s.t('empty.noBookings')),
-                );
-              }
-              return Column(
-                children: [
-                  for (final b in bookings)
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.event),
-                        title: Text('${s.t('meetings.booking')} · ${b.status}'),
-                        subtitle:
-                            Text('Slot ${b.slotId}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                        trailing: b.status != 'CANCELLED'
-                            ? TextButton(
-                                onPressed: () async {
-                                  await ref.read(parentPortalApiProvider).cancelBooking(b.id);
-                                  ref.invalidate(ptmBookingsProvider);
-                                  ref.invalidate(openPtmSlotsProvider);
-                                },
-                                child: Text(s.t('common.cancel')),
-                              )
-                            : null,
-                      ),
-                    ),
-                ],
-              );
-            },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ParentLeadCard(
+          label: s.t('parent.meetings.booked'),
+          value: f.number(active.length),
+          note: open.isEmpty
+              ? s.t('empty.noOpenSlots')
+              : s.f('parent.meetings.openN', {'n': f.number(open.length)}),
+        ),
+        StudentSectionTitle(title: s.t('meetings.yourBookings')),
+        bookings.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => StudentQuiet(
+            text: s.t('common.loadError'),
+            action: s.t('common.retry'),
+            onAction: () => ref.invalidate(ptmBookingsProvider),
           ),
-          const SizedBox(height: 24),
-          Text(s.t('meetings.openSlots'), style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          slotsAsync.when(
-            loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
-            error: (e, _) => AsyncSection(
-              loading: false,
-              error: e,
-              onRetry: () => ref.invalidate(openPtmSlotsProvider),
-              child: const SizedBox(),
-            ),
-            data: (slots) {
-              if (slots.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(s.t('empty.noOpenSlots')),
-                );
-              }
-              return Column(
-                children: [
-                  for (final slot in slots)
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.schedule),
-                        title: Text('${slot.startsAt} → ${slot.endsAt}'),
-                        subtitle: Text(slot.location ?? s.t('meetings.locationTbd')),
-                        trailing: FilledButton(
-                          onPressed: selectedChild == null
+          data: (list) => list.isEmpty
+              ? StudentQuiet(text: s.t('empty.noBookings'))
+              : StudentPanelRows(
+                  children: [
+                    for (final b in list)
+                      ParentRow(
+                        icon: Icons.groups_outlined,
+                        title: s.t('parent.meetings.meeting'),
+                        trailing: ParentStatusWord(
+                          text: b.status == 'CANCELLED'
+                              ? s.t('parent.status.cancelled')
+                              : s.t('parent.status.booked'),
+                          tone: b.status == 'CANCELLED' ? StatusTone.quiet : StatusTone.done,
+                        ),
+                        chevron: false,
+                        onTap: b.status == 'CANCELLED'
+                            ? null
+                            : () async {
+                                final ok = await confirmParentStep(
+                                  context,
+                                  s,
+                                  title: s.t('parent.meetings.cancelAsk'),
+                                  action: s.t('parent.meetings.cancel'),
+                                );
+                                if (!ok) return;
+                                await ref.read(parentPortalApiProvider).cancelBooking(b.id);
+                                ref.invalidate(ptmBookingsProvider);
+                                ref.invalidate(openPtmSlotsProvider);
+                                ref.invalidate(childDashboardProvider);
+                              },
+                      ),
+                  ],
+                ),
+        ),
+        StudentSectionTitle(title: s.t('parent.meetings.open')),
+        slots.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => StudentQuiet(
+            text: s.t('common.loadError'),
+            action: s.t('common.retry'),
+            onAction: () => ref.invalidate(openPtmSlotsProvider),
+          ),
+          data: (list) => list.isEmpty
+              ? StudentQuiet(text: s.t('empty.noOpenSlots'))
+              : StudentPanelRows(
+                  children: [
+                    for (final slot in list)
+                      ParentRow(
+                        icon: Icons.schedule_rounded,
+                        title: _when(f, slot.startsAt),
+                        subtitle: slot.location ?? s.t('meetings.locationTbd'),
+                        trailing: FilledButton.tonal(
+                          onPressed: child == null
                               ? null
                               : () async {
                                   final messenger = ScaffoldMessenger.of(context);
                                   try {
-                                    await ref.read(parentPortalApiProvider).bookSlot(
-                                          slotId: slot.id,
-                                          studentId: selectedChild,
-                                        );
+                                    await ref
+                                        .read(parentPortalApiProvider)
+                                        .bookSlot(slotId: slot.id, studentId: child);
                                     ref.invalidate(ptmBookingsProvider);
                                     ref.invalidate(openPtmSlotsProvider);
+                                    ref.invalidate(childDashboardProvider);
                                   } catch (_) {
                                     messenger.showSnackBar(
                                       SnackBar(content: Text(s.t('meetings.bookFailed'))),
@@ -113,13 +121,11 @@ class ParentMeetingsTab extends ConsumerWidget {
                           child: Text(s.t('meetings.book')),
                         ),
                       ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
+                  ],
+                ),
+        ),
+        const SizedBox(height: AppSpace.sm),
+      ],
     );
   }
 }

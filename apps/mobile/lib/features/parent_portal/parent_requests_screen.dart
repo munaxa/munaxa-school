@@ -1,105 +1,207 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/tokens.dart';
+import '../../data/parent_portal/parent_portal_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
-import '../shell/dashboard_widgets.dart';
+import '../student/student_ui.dart';
+import 'parent_documents_screen.dart';
+import 'parent_meetings_screen.dart';
 import 'parent_portal_providers.dart';
-import '../../data/parent_portal/parent_portal_api.dart';
+import 'parent_ui.dart';
 
-/// Leave / absence requests for the parent's children: list, submit, and cancel.
+/// Opens the form for a new leave or absence request for the selected child.
+Future<void> showNewLeaveSheet(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _NewRequestSheet(),
+    );
+
+/// Asks before a step that cannot be undone (owner rule: every Delete or Cancel confirms).
+Future<bool> confirmParentStep(
+  BuildContext context,
+  AppStrings s, {
+  required String title,
+  required String action,
+}) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text(s.t('parent.keep'))),
+        TextButton(
+          onPressed: () => Navigator.of(c).pop(true),
+          style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Requests (owner, 26 Dec 2026): folder tabs for Leave, Meetings and Documents.
 class ParentRequestsTab extends ConsumerWidget {
   const ParentRequestsTab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final requestsAsync = ref.watch(leaveRequestsProvider);
     final s = ref.watch(stringsProvider);
-    return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(leaveRequestsProvider),
-        child: requestsAsync.when(
-          loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
-          error: (e, _) => AsyncSection(
-            loading: false,
-            error: e,
-            onRetry: () => ref.invalidate(leaveRequestsProvider),
-            child: const SizedBox(),
-          ),
-          data: (requests) {
-            if (requests.isEmpty) {
-              return ListView(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(s.t('empty.noRequests')),
-                  ),
+    final f = ref.watch(formatsProvider);
+    final folder = ref.watch(parentRequestsFolderProvider);
+    final requests = ref.watch(leaveRequestsProvider).valueOrNull;
+    final waiting = (requests ?? const []).where((r) => r.status == 'PENDING').length;
+    return ParentTealPage(
+      title: s.t('parent.tab.requests'),
+      chip: requests == null
+          ? null
+          : StudentStatusChip(
+              text: waiting == 0
+                  ? s.t('parent.requests.noneWaiting')
+                  : s.f('parent.requests.waitingN', {'n': f.number(waiting)}),
+            ),
+      onRefresh: () async {
+        ref.invalidate(leaveRequestsProvider);
+        ref.invalidate(openPtmSlotsProvider);
+        ref.invalidate(ptmBookingsProvider);
+        ref.invalidate(childDocumentsProvider);
+      },
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: AppSpace.md),
+              ParentFolderTabs(
+                labels: [
+                  s.t('requests.leave'),
+                  s.t('parent.tab.meetings'),
+                  s.t('parent.tab.documents'),
                 ],
-              );
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.all(8),
-              itemCount: requests.length,
-              itemBuilder: (context, i) => _RequestTile(request: requests[i]),
-            );
-          },
+                index: folder,
+                onSelect: (i) => ref.read(parentRequestsFolderProvider.notifier).state = i,
+              ),
+              const SizedBox(height: AppSpace.lg),
+              switch (folder) {
+                1 => const ParentMeetingsFolder(),
+                2 => const ParentDocumentsFolder(),
+                _ => const _LeaveFolder(),
+              },
+            ],
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openCreateSheet(context, ref),
-        icon: const Icon(Icons.add),
-        label: Text(s.t('requests.new')),
-      ),
-    );
-  }
-
-  Future<void> _openCreateSheet(BuildContext context, WidgetRef ref) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _NewRequestSheet(),
+      ],
     );
   }
 }
 
-class _RequestTile extends ConsumerWidget {
-  const _RequestTile({required this.request});
-
-  final LeaveRequest request;
+class _LeaveFolder extends ConsumerWidget {
+  const _LeaveFolder();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
+    final s = ref.watch(stringsProvider);
     final f = ref.watch(formatsProvider);
-    final color = switch (request.status) {
-      'APPROVED' => scheme.tertiary,
-      'REJECTED' => scheme.error,
-      'CANCELLED' => scheme.onSurfaceVariant,
-      _ => scheme.secondary,
-    };
-    return Card(
-      child: ListTile(
-        title: Text('${request.type} · ${f.isoDate(request.startDate)} → ${f.isoDate(request.endDate)}'),
-        subtitle: Text(request.reason, maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
+    final async = ref.watch(leaveRequestsProvider);
+    final children = ref.watch(childrenProvider).valueOrNull ?? const [];
+    return async.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.all(AppSpace.xl),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (e, _) => StudentQuiet(
+        text: s.t('common.loadError'),
+        action: s.t('common.retry'),
+        onAction: () => ref.invalidate(leaveRequestsProvider),
+      ),
+      data: (requests) {
+        final waiting = requests.where((r) => r.status == 'PENDING').toList();
+        final next = waiting.isEmpty ? null : waiting.first;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Chip(
-              label: Text(request.status, style: TextStyle(color: color, fontSize: 11)),
-              visualDensity: VisualDensity.compact,
+            ParentLeadCard(
+              label: s.t('parent.requests.waiting'),
+              value: f.number(waiting.length),
+              note: next == null ? s.t('parent.requests.nothingWaiting') : _dates(f, next),
+              action: s.t('parent.new'),
+              actionIcon: Icons.add_rounded,
+              onAction: () => showNewLeaveSheet(context),
             ),
-            if (request.status == 'PENDING')
-              TextButton(
-                onPressed: () async {
-                  await ref.read(parentPortalApiProvider).cancelLeaveRequest(request.id);
-                  ref.invalidate(leaveRequestsProvider);
-                },
-                child: Text(ref.read(stringsProvider).t('common.cancel')),
+            StudentSectionTitle(title: s.t('parent.requests.all')),
+            if (requests.isEmpty)
+              StudentQuiet(text: s.t('empty.noRequests'))
+            else
+              StudentPanelRows(
+                children: [
+                  for (final r in requests)
+                    _RequestRow(
+                      request: r,
+                      childName: children.length > 1
+                          ? children
+                                .where((c) => c.studentId == r.studentId)
+                                .map((c) => s.lang == 'ar' ? c.firstNameAr : c.firstNameEn)
+                                .firstOrNull
+                          : null,
+                    ),
+                ],
               ),
           ],
-        ),
-      ),
+        );
+      },
+    );
+  }
+}
+
+String _dates(AppFormats f, LeaveRequest r) {
+  final a = f.isoDate(r.startDate);
+  final b = f.isoDate(r.endDate);
+  return a == b ? a : '$a – $b';
+}
+
+class _RequestRow extends ConsumerWidget {
+  const _RequestRow({required this.request, this.childName});
+
+  final LeaveRequest request;
+  final String? childName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final f = ref.watch(formatsProvider);
+    final (word, tone) = switch (request.status) {
+      'APPROVED' => (s.t('parent.status.approved'), StatusTone.done),
+      'REJECTED' => (s.t('parent.status.rejected'), StatusTone.quiet),
+      'CANCELLED' => (s.t('parent.status.cancelled'), StatusTone.quiet),
+      _ => (s.t('parent.status.waiting'), StatusTone.waiting),
+    };
+    return ParentRow(
+      icon: Icons.event_outlined,
+      title: _dates(f, request),
+      subtitle: [
+        if (childName != null) childName!,
+        request.type == 'ABSENCE' ? s.t('requests.absence') : s.t('requests.leave'),
+        if (request.reason.isNotEmpty) request.reason,
+      ].join(' · '),
+      trailing: ParentStatusWord(text: word, tone: tone),
+      chevron: false,
+      onTap: request.status != 'PENDING'
+          ? null
+          : () async {
+              final ok = await confirmParentStep(
+                context,
+                s,
+                title: s.t('parent.requests.cancelAsk'),
+                action: s.t('parent.requests.cancel'),
+              );
+              if (!ok) return;
+              await ref.read(parentPortalApiProvider).cancelLeaveRequest(request.id);
+              ref.invalidate(leaveRequestsProvider);
+              ref.invalidate(childDashboardProvider);
+            },
     );
   }
 }
@@ -171,6 +273,7 @@ class _NewRequestSheetState extends ConsumerState<_NewRequestSheet> {
             reason: _reason.text.trim(),
           );
       ref.invalidate(leaveRequestsProvider);
+      ref.invalidate(childDashboardProvider);
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       setState(() => _error = strings.t('requests.submitFailed'));
