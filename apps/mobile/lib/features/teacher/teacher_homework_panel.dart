@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/teacher/teacher_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
-import '../shell/dashboard_widgets.dart';
 import 'teacher_hand_ins_screen.dart';
 import 'teacher_providers.dart';
+import 'teacher_today_screen.dart';
+import 'teacher_ui.dart';
 
-/// Homework for one class: the list, and setting new homework in a subject the teacher teaches.
-/// Only homework the teacher set can be removed (the server enforces the same rule).
+/// Homework for one class: a teal card to set new homework in a subject the teacher teaches,
+/// then what is waiting to be checked, what is coming up and what came before. Only homework the
+/// teacher set can be removed, after a confirmation (the server enforces the same rule).
 class TeacherHomeworkPanel extends ConsumerWidget {
   const TeacherHomeworkPanel({super.key, required this.teacherClass});
 
@@ -18,89 +20,134 @@ class TeacherHomeworkPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    final f = ref.watch(formatsProvider);
     final id = teacherClass.sectionId;
     final homework = ref.watch(classHomeworkProvider(id));
+    final classes = ref.watch(myClassesProvider).valueOrNull ?? [teacherClass];
 
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final created = await showModalBottomSheet<bool>(
-            context: context,
-            isScrollControlled: true,
-            builder: (_) => _NewHomeworkSheet(teacherClass: teacherClass),
-          );
-          if (created == true) ref.invalidate(classHomeworkProvider(id));
-        },
-        icon: const Icon(Icons.add),
-        label: Text(s.t('teacher.setHomework')),
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(classHomeworkProvider(id)),
-        child: homework.when(
-          loading: () => ListView(
-            children: const [AsyncSection(loading: true, error: null, child: SizedBox())],
+    Future<void> create() async {
+      final created = await showNewHomeworkSheet(context, teacherClass);
+      if (created == true) {
+        ref.invalidate(classHomeworkProvider(id));
+        ref.invalidate(allHomeworkProvider);
+      }
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(classHomeworkProvider(id)),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+        children: [
+          LeadCard(
+            label: s.t('teacher.setHomework'),
+            line: s.t('teacher.homeworkWhoSees'),
+            buttonLabel: s.t('teacher.new'),
+            buttonIcon: Icons.add,
+            onButton: create,
           ),
-          error: (e, _) => ListView(
-            children: [
-              AsyncSection(
-                loading: false,
-                error: e,
-                onRetry: () => ref.invalidate(classHomeworkProvider(id)),
-                child: const SizedBox(),
+          ...homework.when(
+            loading: () => const [
+              Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
               ),
             ],
-          ),
-          data: (items) => ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            children: [
-              if (items.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(s.t('teacher.noHomework'), textAlign: TextAlign.center),
-                ),
-              for (final h in items)
-                Card(
-                  child: ListTile(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => TeacherHandInsScreen(homework: h),
-                      ),
-                    ),
-                    title: Text(h.title),
-                    subtitle: Text(
-                      [
-                        h.subject,
-                        '${s.t('teacher.due')} ${f.isoDate(h.dueDate)}',
-                        if (h.description != null && h.description!.isNotEmpty) h.description!,
-                      ].join(' · '),
-                    ),
-                    trailing: h.mine
-                        ? IconButton(
-                            tooltip: s.t('teacher.remove'),
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              try {
-                                await ref.read(teacherApiProvider).deleteHomework(h.id);
-                                ref.invalidate(classHomeworkProvider(id));
-                              } catch (_) {
-                                messenger.showSnackBar(
-                                  SnackBar(content: Text(s.t('teacher.saveFailed'))),
-                                );
-                              }
-                            },
-                          )
-                        : null,
-                  ),
-                ),
+            error: (e, _) => [
+              PanelNote(
+                s.t('common.loadError'),
+                retryLabel: s.t('common.retry'),
+                onRetry: () => ref.invalidate(classHomeworkProvider(id)),
+              ),
             ],
+            data: (items) => homeworkSections(
+              context: context,
+              ref: ref,
+              s: s,
+              items: items,
+              classes: classes,
+              onChanged: () {
+                ref.invalidate(classHomeworkProvider(id));
+                ref.invalidate(allHomeworkProvider);
+              },
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
+
+/// Homework grouped as To check, Coming up and Earlier, each row opening its hand-ins.
+List<Widget> homeworkSections({
+  required BuildContext context,
+  required WidgetRef ref,
+  required AppStrings s,
+  required List<TeacherHomework> items,
+  required List<TeacherClass> classes,
+  required VoidCallback onChanged,
+}) {
+  if (items.isEmpty) return [PanelNote(s.t('teacher.noHomework'))];
+  final today = TeacherApi.isoDate(DateTime.now());
+  String day(TeacherHomework h) => h.dueDate.length >= 10 ? h.dueDate.substring(0, 10) : h.dueDate;
+  int size(String sectionId) =>
+      classes.where((c) => c.sectionId == sectionId).firstOrNull?.studentCount ?? 0;
+  final toCheck = items
+      .where((h) => day(h).compareTo(today) <= 0 && h.mine && h.markedCount < size(h.sectionId))
+      .toList();
+  final coming = items.where((h) => day(h).compareTo(today) > 0).toList()
+    ..sort((a, b) => day(a).compareTo(day(b)));
+  final earlier = items.where((h) => !toCheck.contains(h) && !coming.contains(h)).take(20).toList();
+
+  Widget row(TeacherHomework h, {bool progress = true}) => HomeworkRow(
+    homework: h,
+    classes: classes,
+    showProgress: progress,
+    onTap: () => Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => TeacherHandInsScreen(homework: h)))
+        .then((_) => onChanged()),
+    onDelete: h.mine
+        ? () async {
+            final messenger = ScaffoldMessenger.of(context);
+            if (!await confirmDelete(
+              context,
+              s,
+              s.f('teacher.deleteHomeworkQ', {'title': h.title}),
+            )) {
+              return;
+            }
+            try {
+              await ref.read(teacherApiProvider).deleteHomework(h.id);
+              onChanged();
+            } catch (_) {
+              messenger.showSnackBar(SnackBar(content: Text(s.t('teacher.saveFailed'))));
+            }
+          }
+        : null,
+  );
+
+  return [
+    if (toCheck.isNotEmpty) ...[
+      PanelSection(s.t('teacher.toCheck')),
+      PanelGroup(indent: 66, children: [for (final h in toCheck) row(h)]),
+    ],
+    if (coming.isNotEmpty) ...[
+      PanelSection(s.t('teacher.comingUp')),
+      PanelGroup(indent: 66, children: [for (final h in coming) row(h, progress: false)]),
+    ],
+    if (earlier.isNotEmpty) ...[
+      PanelSection(s.t('teacher.earlier')),
+      PanelGroup(indent: 66, children: [for (final h in earlier) row(h)]),
+    ],
+  ];
+}
+
+/// Opens the sheet to set homework in [teacherClass]; true when homework was created.
+Future<bool?> showNewHomeworkSheet(BuildContext context, TeacherClass teacherClass) =>
+    showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _NewHomeworkSheet(teacherClass: teacherClass),
+    );
 
 class _NewHomeworkSheet extends ConsumerStatefulWidget {
   const _NewHomeworkSheet({required this.teacherClass});

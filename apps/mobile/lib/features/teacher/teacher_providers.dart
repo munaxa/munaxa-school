@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../data/teacher/teacher_api.dart';
 import '../auth/auth_providers.dart';
@@ -61,3 +62,32 @@ final homeworkHandInsProvider = FutureProvider.autoDispose.family<HandIns, Strin
 ) async {
   return ref.watch(teacherApiProvider).handIns(homeworkId);
 });
+
+/// Homework across all of the teacher's classes (the Homework tab and Today).
+final allHomeworkProvider = FutureProvider<List<TeacherHomework>>((ref) async {
+  return ref.watch(teacherApiProvider).homework();
+});
+
+/// Behaviour notes this teacher wrote in one class (last 30 days).
+final classBehaviourProvider = FutureProvider.autoDispose.family<List<BehaviourNote>, String>((
+  ref,
+  sectionId,
+) async {
+  return ref.watch(teacherApiProvider).behaviourNotes(sectionId);
+});
+
+/// A short code for a class badge: the grade's number (or first letters) and the section ("6B").
+String classCode(TeacherClass c) => sectionCode(c.gradeNameEn, c.sectionName);
+
+String sectionCode(String gradeNameEn, String sectionName) {
+  final digits = RegExp(r'\d+').firstMatch(gradeNameEn)?.group(0);
+  final grade = digits ?? (gradeNameEn.isEmpty ? '' : gradeNameEn.characters.first.toUpperCase());
+  final section = sectionName.length <= 2 ? sectionName : sectionName.characters.first;
+  return '$grade$section';
+}
+
+/// The badge colour of a class: its place in the teacher's class list picks a brand shade.
+int classColorIndex(List<TeacherClass> classes, String sectionId) {
+  final i = classes.indexWhere((c) => c.sectionId == sectionId);
+  return i < 0 ? 0 : i;
+}

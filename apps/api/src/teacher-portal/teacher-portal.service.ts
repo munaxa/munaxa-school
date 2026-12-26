@@ -49,7 +49,14 @@ export interface TeacherProfile {
 
 export interface TeacherHomework extends Homework {
   mine: boolean;
+  /** Students with a hand-in mark (handed in, late, missing or excused). */
+  markedCount: number;
 }
+
+export type TeacherDayWithAttendance = Omit<TeacherDay, 'classes'> & {
+  /** Each lesson also says whether any attendance is saved for it on this day. */
+  classes: Array<TeacherDay['classes'][number] & { attendanceTaken: boolean }>;
+};
 
 export interface HandInRow extends RosterStudent {
   /** null until the teacher marks the student for this homework. */
@@ -161,9 +168,22 @@ export class TeacherPortalService {
    * The teacher's day. `date` (YYYY-MM-DD) is resolved at 12:00 UTC, which falls on the same
    * calendar day in every school timezone between UTC-11 and UTC+11; without it, "now".
    */
-  async day(date?: string): Promise<TeacherDay> {
+  async day(date?: string): Promise<TeacherDayWithAttendance> {
     const teacher = await this.scope.requireTeacher();
-    return this.scheduling.getTeacherDay(teacher.id, toInstant(date));
+    const day = await this.scheduling.getTeacherDay(teacher.id, toInstant(date));
+    // Only the teacher's own classes are looked up: the lessons come from their own timetable.
+    const mine = new Set(await this.scope.sectionIdsForTeacher(teacher.id));
+    const sectionIds = [...new Set(day.classes.map((c) => c.sectionId))].filter((id) =>
+      mine.has(id),
+    );
+    const taken = await this.repo.attendanceTaken(sectionIds, day.date);
+    return {
+      ...day,
+      classes: day.classes.map((c) => ({
+        ...c,
+        attendanceTaken: taken.has(`${c.sectionId}:${c.classNumber}`),
+      })),
+    };
   }
 
   /** Seven consecutive days from `from` (default today). */
@@ -185,7 +205,19 @@ export class TeacherPortalService {
     if (sectionId && !sectionIds.includes(sectionId)) throw new ForbiddenException(NOT_YOUR_CLASS);
     const me = this.actorUserId();
     const rows = await this.repo.homework(sectionId ? [sectionId] : sectionIds);
-    return rows.map((h) => ({ ...h, mine: h.assignedById === me }));
+    const marked = await this.repo.markedCounts(rows.map((h) => h.id));
+    return rows.map((h) => ({
+      ...h,
+      mine: h.assignedById === me,
+      markedCount: marked.get(h.id) ?? 0,
+    }));
+  }
+
+  /** Behaviour notes this teacher wrote in the last 30 days for students in one of their classes. */
+  async myBehaviorNotes(sectionId: string) {
+    await this.requireMyClass(sectionId);
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    return this.repo.behaviorNotesBy(this.actorUserId(), sectionId, since);
   }
 
   async createHomework(dto: TeacherHomeworkDto): Promise<Homework> {

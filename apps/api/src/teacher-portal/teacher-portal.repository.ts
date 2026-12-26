@@ -94,6 +94,53 @@ export class TeacherPortalRepository extends TenantRepository {
     );
   }
 
+  /** How many students have a hand-in mark, per homework. */
+  async markedCounts(homeworkIds: string[]): Promise<Map<string, number>> {
+    if (homeworkIds.length === 0) return new Map();
+    const rows = await this.run((tx) =>
+      tx.homeworkHandIn.groupBy({
+        by: ['homeworkId'],
+        where: { homeworkId: { in: homeworkIds } },
+        _count: { _all: true },
+      }),
+    );
+    return new Map(rows.map((r) => [r.homeworkId, r._count._all]));
+  }
+
+  /** Which (section, lesson number) pairs already have attendance on one calendar day. */
+  async attendanceTaken(sectionIds: string[], date: string): Promise<Set<string>> {
+    if (sectionIds.length === 0) return new Set();
+    const rows = await this.run((tx) =>
+      tx.studentAttendance.groupBy({
+        by: ['sectionId', 'classNumber'],
+        where: { sectionId: { in: sectionIds }, date: new Date(`${date}T00:00:00.000Z`) },
+      }),
+    );
+    return new Set(rows.map((r) => `${r.sectionId}:${r.classNumber}`));
+  }
+
+  /** Behaviour notes one user recorded for students now in one class, newest first. */
+  behaviorNotesBy(recordedById: string, sectionId: string, since: Date) {
+    return this.run((tx) =>
+      tx.behaviorLog.findMany({
+        where: { recordedById, date: { gte: since }, student: { sectionId, deletedAt: null } },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        take: 100,
+        include: {
+          student: {
+            select: {
+              id: true,
+              firstNameEn: true,
+              lastNameEn: true,
+              firstNameAr: true,
+              lastNameAr: true,
+            },
+          },
+        },
+      }),
+    );
+  }
+
   findHomework(id: string): Promise<Homework | null> {
     return this.run((tx) => tx.homework.findFirst({ where: { id, deletedAt: null } }));
   }

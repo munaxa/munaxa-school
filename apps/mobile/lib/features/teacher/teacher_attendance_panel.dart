@@ -1,35 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n/formats.dart';
+import '../../data/teacher/teacher_api.dart';
 import '../../l10n/strings.dart';
 import '../attendance/attendance_controller.dart';
-import '../shell/dashboard_widgets.dart';
 import 'teacher_providers.dart';
+import 'teacher_ui.dart';
 
 const _statuses = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'];
-const _statusLabels = {'PRESENT': 'P', 'LATE': 'L', 'ABSENT': 'A', 'EXCUSED': 'E'};
 
-/// Attendance for one of the teacher's own classes: pick date + period, mark the roster, and save
-/// through the offline-first queue (optimistic; synced on reconnect; the server bulk endpoint is
-/// idempotent and refuses classes the teacher does not teach).
+/// Attendance for one of the teacher's own classes: pick the day and lesson, tap a word for each
+/// student, and save through the offline-first queue (optimistic; synced on reconnect; the server
+/// bulk endpoint is idempotent and refuses classes the teacher does not teach). What was already
+/// saved for that lesson is shown first.
 class TeacherAttendancePanel extends ConsumerStatefulWidget {
-  const TeacherAttendancePanel({super.key, required this.sectionId, this.initialPeriod});
+  const TeacherAttendancePanel({
+    super.key,
+    required this.sectionId,
+    this.initialPeriod,
+    this.initialDate,
+  });
 
   final String sectionId;
   final int? initialPeriod;
+  final DateTime? initialDate;
 
   @override
   ConsumerState<TeacherAttendancePanel> createState() => _TeacherAttendancePanelState();
 }
 
 class _TeacherAttendancePanelState extends ConsumerState<TeacherAttendancePanel> {
-  DateTime _date = DateTime.now();
+  late DateTime _date = widget.initialDate ?? DateTime.now();
   late int _period = widget.initialPeriod ?? 1;
+
+  /// Marks changed here and not saved yet.
   final Map<String, String> _marks = {};
+
+  /// Marks already saved on the server for this lesson.
+  Map<String, String> _saved = const {};
   bool _saving = false;
 
-  String get _dateIso => _date.toIso8601String().substring(0, 10);
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+  }
+
+  Future<void> _loadSaved() async {
+    final date = _date;
+    final period = _period;
+    try {
+      final saved = await ref
+          .read(teacherApiProvider)
+          .savedAttendance(widget.sectionId, date, period);
+      if (!mounted || date != _date || period != _period) return;
+      setState(() => _saved = saved);
+    } catch (_) {
+      // Offline or not allowed: start from a blank roster, as before.
+    }
+  }
+
+  void _setLesson({DateTime? date, int? period}) {
+    setState(() {
+      _date = date ?? _date;
+      _period = period ?? _period;
+      _marks.clear();
+      _saved = const {};
+    });
+    _loadSaved();
+  }
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -38,16 +77,10 @@ class _TeacherAttendancePanelState extends ConsumerState<TeacherAttendancePanel>
       firstDate: DateTime.now().subtract(const Duration(days: 60)),
       lastDate: DateTime.now().add(const Duration(days: 1)),
     );
-    if (picked != null) {
-      setState(() {
-        _date = picked;
-        _marks.clear();
-      });
-    }
+    if (picked != null) _setLesson(date: picked);
   }
 
   Future<void> _save() async {
-    final sectionId = widget.sectionId;
     if (_marks.isEmpty) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
@@ -56,8 +89,8 @@ class _TeacherAttendancePanelState extends ConsumerState<TeacherAttendancePanel>
       await ref
           .read(attendanceControllerProvider.notifier)
           .markMany(
-            sectionId: sectionId,
-            date: _dateIso,
+            sectionId: widget.sectionId,
+            date: TeacherApi.isoDate(_date),
             classNumber: _period,
             statusByStudentId: Map.of(_marks),
           );
@@ -71,6 +104,11 @@ class _TeacherAttendancePanelState extends ConsumerState<TeacherAttendancePanel>
           ),
         ),
       );
+      setState(() {
+        _saved = {..._saved, ..._marks};
+        _marks.clear();
+      });
+      ref.invalidate(teacherDayProvider(TeacherApi.isoDate(_date)));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -80,159 +118,248 @@ class _TeacherAttendancePanelState extends ConsumerState<TeacherAttendancePanel>
   Widget build(BuildContext context) {
     final pending = ref.watch(attendanceControllerProvider);
     final s = ref.watch(stringsProvider);
-    final f = ref.watch(formatsProvider);
+    final rosterAsync = ref.watch(classRosterProvider(widget.sectionId));
+    final shown = {..._saved, ..._marks};
+    int count(String st) => shown.values.where((v) => v == st).length;
+    final others = [
+      if (count('LATE') > 0) s.f('teacher.nLate', {'n': '${count('LATE')}'}),
+      if (count('ABSENT') > 0) s.f('teacher.nAbsent', {'n': '${count('ABSENT')}'}),
+      if (count('EXCUSED') > 0) s.f('teacher.nExcused', {'n': '${count('EXCUSED')}'}),
+      if (_marks.isNotEmpty)
+        s.t('teacher.notSavedYet')
+      else if (_saved.isNotEmpty)
+        s.t('teacher.saved'),
+    ];
 
-    return Scaffold(
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (pending > 0)
-            Card(
-              color: Theme.of(context).colorScheme.secondaryContainer,
-              child: ListTile(
-                leading: const Icon(Icons.cloud_off),
-                title: Text('$pending ${s.t('class.pendingSync')}'),
-                trailing: TextButton(
-                  onPressed: () => ref.read(attendanceControllerProvider.notifier).sync(),
-                  child: Text(s.t('common.syncNow')),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
+      children: [
+        if (pending > 0)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: PanelGroup(
+              children: [
+                PanelRow(
+                  leading: Icon(Icons.cloud_off, color: TeacherColors.warning(context)),
+                  title: '$pending ${s.t('class.pendingSync')}',
+                  trailing: TextButton(
+                    onPressed: () => ref.read(attendanceControllerProvider.notifier).sync(),
+                    child: Text(s.t('common.syncNow')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        LeadCard(
+          label: s.f('teacher.periodOnDay', {
+            'n': '$_period',
+            'day': '${weekdayName(_date, s.lang)}, ${shortDate(_date, s.lang)}',
+          }),
+          value: '${count('PRESENT')}',
+          unit: s.t('teacher.present'),
+          line: others.isEmpty ? s.t('teacher.tapAWord') : others.join(' · '),
+          buttonLabel: _saving ? s.t('auth.saving') : s.t('teacher.save'),
+          busy: _saving || _marks.isEmpty,
+          onButton: _save,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _Picker(
+                label: s.t('teacher.day'),
+                value: '${weekdayName(_date, s.lang)}, ${shortDate(_date, s.lang)}',
+                onTap: _pickDate,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: PopupMenuButton<int>(
+                tooltip: s.t('class.period'),
+                onSelected: (p) => _setLesson(period: p),
+                itemBuilder: (_) => [
+                  for (var p = 1; p <= 8; p++)
+                    PopupMenuItem(value: p, child: Text(s.f('teacher.periodN', {'n': '$p'}))),
+                ],
+                child: _Picker(
+                  label: s.t('class.period'),
+                  value: s.f('teacher.periodN', {'n': '$_period'}),
                 ),
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.calendar_today, size: 16),
-                  label: Text(f.date(_date)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButtonFormField<int>(
-                  initialValue: _period,
-                  decoration: InputDecoration(
-                    labelText: s.t('class.period'),
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: [
-                    for (var p = 1; p <= 8; p++) DropdownMenuItem(value: p, child: Text('P$p')),
-                  ],
-                  onChanged: (v) => setState(() {
-                    _period = v ?? 1;
-                    _marks.clear();
+          ],
+        ),
+        rosterAsync.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (e, _) => PanelNote(
+            s.t('common.loadError'),
+            retryLabel: s.t('common.retry'),
+            onRetry: () => ref.invalidate(classRosterProvider(widget.sectionId)),
+          ),
+          data: (students) {
+            if (students.isEmpty) return PanelNote(s.t('empty.noStudents'));
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PanelSection(
+                  s.t('teacher.studentsTitle'),
+                  action: s.t('class.markAllPresent'),
+                  onAction: () => setState(() {
+                    for (final st in students) {
+                      if (shown[st.id] == null) _marks[st.id] = 'PRESENT';
+                    }
                   }),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _Roster(
-            sectionId: widget.sectionId,
-            marks: _marks,
-            onChanged: (studentId, status) => setState(() => _marks[studentId] = status),
-            onMarkAll: (ids) => setState(() {
-              for (final id in ids) {
-                _marks[id] = 'PRESENT';
-              }
-            }),
-          ),
-        ],
-      ),
-      bottomNavigationBar: _marks.isEmpty
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(
-                    _saving ? s.t('auth.saving') : '${s.t('class.save')} (${_marks.length})',
-                  ),
+                PanelGroup(
+                  indent: 16,
+                  children: [
+                    for (final st in students)
+                      _StudentMarkRow(
+                        student: st,
+                        status: shown[st.id],
+                        onChanged: (status) => setState(() => _marks[st.id] = status),
+                      ),
+                  ],
                 ),
-              ),
-            ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
 
-class _Roster extends ConsumerWidget {
-  const _Roster({
-    required this.sectionId,
-    required this.marks,
-    required this.onChanged,
-    required this.onMarkAll,
-  });
+class _Picker extends StatelessWidget {
+  const _Picker({required this.label, required this.value, this.onTap});
 
-  final String sectionId;
-  final Map<String, String> marks;
-  final void Function(String studentId, String status) onChanged;
-  final void Function(List<String> studentIds) onMarkAll;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final rosterAsync = ref.watch(classRosterProvider(sectionId));
-    final strings = ref.watch(stringsProvider);
-    return rosterAsync.when(
-      loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
-      error: (e, _) => AsyncSection(
-        loading: false,
-        error: e,
-        onRetry: () => ref.invalidate(classRosterProvider(sectionId)),
-        child: const SizedBox(),
-      ),
-      data: (students) {
-        if (students.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(strings.t('empty.noStudents')),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget build(BuildContext context) {
+    final body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(label, style: TextStyle(fontSize: 12.5, color: TeacherColors.muted(context))),
                 Text(
-                  '${marks.length}/${students.length} ${strings.t('class.marked')}',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                TextButton(
-                  onPressed: () => onMarkAll(students.map((s) => s.id).toList()),
-                  child: Text(strings.t('class.markAllPresent')),
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ],
             ),
-            for (final s in students)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.fullNameEn, style: Theme.of(context).textTheme.titleSmall),
-                      Text(s.fullNameAr, style: Theme.of(context).textTheme.bodySmall),
-                      const SizedBox(height: 8),
-                      SegmentedButton<String>(
-                        showSelectedIcon: false,
-                        emptySelectionAllowed: true,
-                        segments: [
-                          for (final st in _statuses)
-                            ButtonSegment(value: st, label: Text(_statusLabels[st]!), tooltip: st),
-                        ],
-                        selected: marks.containsKey(s.id) ? {marks[s.id]!} : <String>{},
-                        onSelectionChanged: (sel) {
-                          if (sel.isNotEmpty) onChanged(s.id, sel.first);
-                        },
+          ),
+          Icon(Icons.expand_more, size: 20, color: TeacherColors.muted(context)),
+        ],
+      ),
+    );
+    return Material(
+      color: TeacherColors.cell(context),
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? body : InkWell(onTap: onTap, child: body),
+    );
+  }
+}
+
+class _StudentMarkRow extends ConsumerWidget {
+  const _StudentMarkRow({required this.student, required this.status, required this.onChanged});
+
+  final RosterStudent student;
+  final String? status;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final other = s.lang == 'ar' ? student.fullNameEn : student.fullNameAr;
+    Color colorOf(String st) => switch (st) {
+      'PRESENT' => TeacherColors.success(context),
+      'LATE' => TeacherColors.warning(context),
+      'ABSENT' => TeacherColors.danger(context),
+      _ => TeacherColors.tint(context),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              InitialsAvatar(name: student.fullNameEn, size: 32),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      student.name(s.lang),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                    ),
+                    if (other.trim().isNotEmpty)
+                      Text(
+                        other,
+                        style: TextStyle(fontSize: 14, color: TeacherColors.muted(context)),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
-          ],
-        );
-      },
+            ],
+          ),
+          const SizedBox(height: 9),
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: TeacherColors.fill(context),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                for (final st in _statuses)
+                  Expanded(
+                    child: Semantics(
+                      selected: status == st,
+                      button: true,
+                      child: Material(
+                        color: status == st ? colorOf(st) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => onChanged(st),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            child: Text(
+                              s.t('attendance.status.$st'),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: status == st ? FontWeight.w600 : FontWeight.w500,
+                                color: status == st ? Colors.white : TeacherColors.muted(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
