@@ -12,11 +12,10 @@ import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
 import '../bus/bus_providers.dart';
 import '../bus/family_bus_tab.dart';
-import '../communication/messages_screen.dart';
-import '../settings/app_lock_widgets.dart';
-import '../settings/locale_toggle.dart';
 import '../shell/dashboard_widgets.dart';
+import 'student_homework_screen.dart';
 import 'student_providers.dart';
+import 'student_ui.dart';
 
 /// The student's own bus view, read once for the Today screen's bus row.
 final _myBusProvider = FutureProvider<FamilyBusView>((ref) => ref.watch(busApiProvider).myBus());
@@ -92,45 +91,18 @@ class _Header extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
     final lang = ref.watch(formatsProvider).lang;
-    final theme = Theme.of(context);
     final name = lang == 'ar' ? (dash?.firstNameAr ?? dash?.firstNameEn) : dash?.firstNameEn;
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.screen, AppSpace.sm, AppSpace.sm, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  DateFormat.MMMMEEEEd(lang).format(DateTime.now()),
-                  style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: AppSpace.xxs),
-                Text(
-                  name == null || name.isEmpty
-                      ? s.t('student.tab.today')
-                      : s.f('student.home.hi', {'name': name}),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-          ),
-          const MessagesBellButton(),
-          const LocaleToggleButton(),
-          const AccountMenuButton(),
-        ],
-      ),
+    return StudentPageHeader(
+      eyebrow: DateFormat.MMMMEEEEd(lang).format(DateTime.now()),
+      title: name == null || name.isEmpty ? s.t('student.tab.today') : s.f('student.home.hi', {'name': name}),
     );
   }
 }
 
 // Notebook card: next class and a pencil along the day ----------------------------------------
 
-const _apiDays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+/// The API's day names (Prisma DayOfWeek: SUN, MON, ...), indexed by DateTime.weekday - 1.
+const _apiDays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
 /// Minutes since midnight of an "HH:mm" time, or null.
 int? _minutes(String hhmm) {
@@ -194,7 +166,7 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
             painter: _PaperPainter(
               paper: dark
                   ? colors.surfaceContainerHigh
-                  : Color.alphaBlend(_Warm.light.withValues(alpha: 0.05), colors.surface),
+                  : Color.alphaBlend(StudentWarm.light.withValues(alpha: 0.05), colors.surface),
               rule: colors.outlineVariant.withValues(alpha: 0.6),
               margin: colors.error.withValues(alpha: 0.3),
               border: colors.outlineVariant,
@@ -217,7 +189,7 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
     for (var i = 0; i < 8; i++) {
       day = now.add(Duration(days: i));
       final name = _apiDays[day.weekday - 1];
-      final list = entries.where((e) => e.dayOfWeek.toUpperCase() == name).toList()
+      final list = entries.where((e) => studentDayKey(e.dayOfWeek) == name).toList()
         ..sort((a, b) => a.classNumber.compareTo(b.classNumber));
       final over = i == 0 && list.isNotEmpty && (_minutes(list.last.endTime) ?? 0) * 60 <= nowSec;
       if (list.isNotEmpty && !over) {
@@ -310,7 +282,7 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
                       textDirection: TextDirection.ltr,
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: inClass ? (dark ? _Warm.dark : _Warm.ink) : colors.onSurface,
+                        color: inClass ? (dark ? StudentWarm.dark : StudentWarm.ink) : colors.onSurface,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -397,13 +369,6 @@ class _PaperPainter extends CustomPainter {
       old.paper != paper || old.rule != rule || old.margin != margin || old.border != border || old.rtl != rtl;
 }
 
-/// The warm accent of the platform school palette (`accent-warm`).
-abstract final class _Warm {
-  static const light = Color(0xFFE29020); // accent-warm, light scheme
-  static const dark = Color(0xFFFFBB71); // accent-warm, dark scheme
-  static const ink = Color(0xFF8A5A00); // text on the warm accent in light mode
-}
-
 /// One segment per class of the day: full when the class is over, filling while it is on.
 class _ClassBar extends StatelessWidget {
   const _ClassBar({required this.filled, required this.labels, required this.current});
@@ -416,7 +381,7 @@ class _ClassBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final fill = theme.brightness == Brightness.dark ? _Warm.dark : _Warm.light;
+    final fill = theme.brightness == Brightness.dark ? StudentWarm.dark : StudentWarm.light;
     return ExcludeSemantics(
       child: Row(
         children: [
@@ -468,59 +433,6 @@ class _ClassBar extends StatelessWidget {
   }
 }
 
-// Shared pieces ------------------------------------------------------------------------------
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, this.action, this.onAction});
-
-  final String title;
-  final String? action;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = action;
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(AppSpace.screen, AppSpace.xl, AppSpace.sm, AppSpace.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-          if (label != null) TextButton(onPressed: onAction, child: Text(label)),
-        ],
-      ),
-    );
-  }
-}
-
-/// A grouped panel: the surface colour, a hairline edge and a large radius.
-class _Panel extends StatelessWidget {
-  const _Panel({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-      child: Material(
-        color: Theme.of(context).brightness == Brightness.dark ? colors.surfaceContainerHigh : colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: BorderSide(color: colors.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
-    );
-  }
-}
-
 // Homework -----------------------------------------------------------------------------------
 
 class _HomeworkSection extends ConsumerWidget {
@@ -540,12 +452,12 @@ class _HomeworkSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SectionTitle(
+          StudentSectionTitle(
             title: s.t('student.home.homework'),
             action: items.isEmpty ? null : s.f('student.home.seeAll', {'n': f.number(items.length)}),
             onAction: onOpenHomework,
           ),
-          _Panel(
+          StudentPanel(
             child: shown.isEmpty
                 ? Padding(
                     padding: const EdgeInsets.all(AppSpace.lg),
@@ -555,104 +467,12 @@ class _HomeworkSection extends ConsumerWidget {
                     children: [
                       for (var i = 0; i < shown.length; i++) ...[
                         if (i > 0) const Divider(height: 1, indent: 54),
-                        _HomeworkRow(item: shown[i], onTap: onOpenHomework),
+                        StudentHomeworkRow(item: shown[i], onTap: onOpenHomework),
                       ],
                     ],
                   ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _HomeworkRow extends ConsumerWidget {
-  const _HomeworkRow({required this.item, this.onTap});
-
-  final HomeworkItem item;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
-    final lang = ref.watch(formatsProvider).lang;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final accent = dark ? colors.primaryFixedDim : colors.primary;
-    final due = DateTime.tryParse(item.dueDate);
-    final days =
-        due == null ? null : DateUtils.dateOnly(due).difference(DateUtils.dateOnly(DateTime.now())).inDays;
-    final (label, urgent) = switch (days) {
-      null => (item.dueDate, false),
-      < 0 => (s.t('student.home.late'), true),
-      0 => (s.t('student.home.dueToday'), true),
-      1 => (s.t('student.home.dueTomorrow'), false),
-      < 7 => (DateFormat.E(lang).format(due!), false),
-      _ => (DateFormat.MMMd(lang).format(due!), false),
-    };
-    final description = item.description;
-    final subtitle =
-        description == null || description.isEmpty ? item.subject : '${item.subject} · $description';
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
-        child: Row(
-          children: [
-            // The subject's first letter, like the label on an exercise book.
-            Container(
-              width: 26,
-              height: 26,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                border: Border.all(color: accent, width: 2),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: Text(
-                item.subject.characters.first,
-                style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: accent),
-              ),
-            ),
-            const SizedBox(width: AppSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: urgent ? _Warm.dark.withValues(alpha: dark ? 0.22 : 0.4) : colors.primaryContainer,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: AppSpace.xs),
-                child: Text(
-                  label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: urgent ? (dark ? _Warm.dark : _Warm.ink) : colors.onPrimaryContainer,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -675,7 +495,7 @@ class _ProgressSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionTitle(title: s.t('student.home.progress')),
+        StudentSectionTitle(title: s.t('student.home.progress')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
           child: Column(
@@ -809,7 +629,7 @@ class _StreakPips extends StatelessWidget {
               child: Container(
                 height: 8,
                 decoration: BoxDecoration(
-                  color: i < math.min(days, 7) ? _Warm.light : off,
+                  color: i < math.min(days, 7) ? StudentWarm.light : off,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -848,8 +668,8 @@ class _AttendanceBar extends StatelessWidget {
           );
     return ExcludeSemantics(
       child: Row(children: [
-        part(present, _Warm.light),
-        part(late, _Warm.dark.withValues(alpha: 0.6)),
+        part(present, StudentWarm.light),
+        part(late, StudentWarm.dark.withValues(alpha: 0.6)),
         part(absent, colors.error),
       ]),
     );
@@ -873,7 +693,7 @@ class _BusRow extends ConsumerWidget {
     final stop = view.stop?.name;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.md),
-      child: _Panel(
+      child: StudentPanel(
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xs),
           leading: Container(

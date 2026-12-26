@@ -1,76 +1,330 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
-import '../../l10n/strings.dart';
-import '../shell/dashboard_widgets.dart';
+import '../../core/theme/tokens.dart';
 import '../../data/student/student_api.dart';
+import '../../l10n/formats.dart';
+import '../../l10n/strings.dart';
 import 'student_providers.dart';
+import 'student_ui.dart';
 
-/// Weekly timetable grouped by day (Sun–Thu first), ordered by period.
-class StudentTimetableTab extends ConsumerWidget {
+const _weekOrder = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+/// Indexed by DateTime.weekday - 1.
+const _isoDays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+int? _minutes(String hhmm) {
+  final parts = hhmm.split(':');
+  if (parts.length < 2) return null;
+  final h = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  return h == null || m == null ? null : h * 60 + m;
+}
+
+/// The weekly timetable: a strip of school days (today, or the next school day, picked first)
+/// and that day's classes. Today's class on now is marked and fills as it goes.
+class StudentTimetableTab extends ConsumerStatefulWidget {
   const StudentTimetableTab({super.key});
 
-  static const _dayOrder = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'SATURDAY'];
+  @override
+  ConsumerState<StudentTimetableTab> createState() => _StudentTimetableTabState();
+}
+
+class _StudentTimetableTabState extends ConsumerState<StudentTimetableTab> {
+  String? _picked;
+  Timer? _tick;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ttAsync = ref.watch(studentTimetableProvider);
-    return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(studentTimetableProvider),
-      child: ttAsync.when(
-        loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
-        error: (e, _) => AsyncSection(
-          loading: false,
-          error: e,
-          onRetry: () => ref.invalidate(studentTimetableProvider),
-          child: const SizedBox(),
-        ),
-        data: (entries) {
-          if (entries.isEmpty) {
-            return ListView(
-              children: [
-                Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(ref.read(stringsProvider).t('empty.noTimetable'))),
-              ],
-            );
-          }
-          final byDay = <String, List<TimetableEntry>>{};
-          for (final e in entries) {
-            byDay.putIfAbsent(e.dayOfWeek.toUpperCase(), () => <TimetableEntry>[]).add(e);
-          }
-          final days = byDay.keys.toList()
-            ..sort((a, b) {
-              final ia = _dayOrder.indexOf(a);
-              final ib = _dayOrder.indexOf(b);
-              return (ia == -1 ? 99 : ia).compareTo(ib == -1 ? 99 : ib);
-            });
-          return ListView(
-            padding: const EdgeInsets.all(12),
-            children: [
-              for (final day in days) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-                  child: Text(_titleCase(day), style: Theme.of(context).textTheme.titleMedium),
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  /// A date in the coming week that falls on [day], for its localized name.
+  static DateTime _dateFor(String day) {
+    final now = DateTime.now();
+    for (var i = 0; i < 7; i++) {
+      final d = now.add(Duration(days: i));
+      if (_isoDays[d.weekday - 1] == day) return d;
+    }
+    return now;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(stringsProvider);
+    final lang = ref.watch(formatsProvider).lang;
+    final async = ref.watch(studentTimetableProvider);
+    final entries = async.valueOrNull;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+
+    final byDay = <String, List<TimetableEntry>>{};
+    for (final e in entries ?? const <TimetableEntry>[]) {
+      byDay.putIfAbsent(studentDayKey(e.dayOfWeek), () => []).add(e);
+    }
+    for (final list in byDay.values) {
+      list.sort((a, b) => a.classNumber.compareTo(b.classNumber));
+    }
+    final days = [for (final d in _weekOrder) if (byDay.containsKey(d)) d];
+    final today = _isoDays[DateTime.now().weekday - 1];
+    // Default: today, else the next day that has classes.
+    String? defaultDay;
+    for (var i = 0; i < 7 && defaultDay == null; i++) {
+      final d = _isoDays[DateTime.now().add(Duration(days: i)).weekday - 1];
+      if (byDay.containsKey(d)) defaultDay = d;
+    }
+    final picked = (_picked != null && byDay.containsKey(_picked)) ? _picked! : defaultDay;
+    final classes = picked == null ? const <TimetableEntry>[] : byDay[picked]!;
+
+    return RefreshIndicator.adaptive(
+      onRefresh: () async {
+        ref.invalidate(studentTimetableProvider);
+        await ref.read(studentTimetableProvider.future);
+      },
+      child: CustomScrollView(
+        slivers: [
+          SliverSafeArea(
+            bottom: false,
+            sliver: SliverToBoxAdapter(child: StudentPageHeader(title: s.t('student.tab.timetable'))),
+          ),
+          if (async.isLoading && entries == null)
+            const SliverToBoxAdapter(child: SizedBox(height: 240))
+          else if (async.hasError && entries == null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpace.lg),
+                child: StudentQuiet(
+                  text: s.t('student.loadFailed'),
+                  action: s.t('common.retry'),
+                  onAction: () => ref.invalidate(studentTimetableProvider),
                 ),
-                for (final e in (byDay[day]!
-                  ..sort((a, b) => a.classNumber.compareTo(b.classNumber))))
-                  Card(
-                    child: ListTile(
-                      dense: true,
-                      leading: CircleAvatar(child: Text('${e.classNumber}')),
-                      title: Text(e.subject),
-                      subtitle: Text('${e.startTime} – ${e.endTime}'),
-                    ),
-                  ),
-              ],
-            ],
-          );
-        },
+              ),
+            )
+          else if (days.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpace.lg),
+                child: StudentQuiet(text: s.t('student.home.noClasses')),
+              ),
+            )
+          else ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
+                child: Row(
+                  children: [
+                    for (final d in days)
+                      Expanded(
+                        child: _DayButton(
+                          short: DateFormat.E(lang).format(_dateFor(d)),
+                          long: DateFormat.EEEE(lang).format(_dateFor(d)),
+                          count: byDay[d]!.length,
+                          selected: d == picked,
+                          isToday: d == today,
+                          onTap: () => setState(() => _picked = d),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: StudentSectionTitle(
+                title: picked == today
+                    ? s.t('student.tt.today')
+                    : DateFormat.EEEE(lang).format(_dateFor(picked!)),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: StudentPanelRows(
+                indent: 58,
+                children: [
+                  for (final c in classes) _ClassRow(entry: c, today: picked == today),
+                ],
+              ),
+            ),
+          ],
+          SliverPadding(padding: EdgeInsets.only(bottom: bottom + AppSpace.xxl)),
+        ],
       ),
     );
   }
+}
 
-  static String _titleCase(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).toLowerCase();
+class _DayButton extends StatelessWidget {
+  const _DayButton({
+    required this.short,
+    required this.long,
+    required this.count,
+    required this.selected,
+    required this.isToday,
+    required this.onTap,
+  });
+
+  final String short;
+  final String long;
+  final int count;
+  final bool selected;
+  final bool isToday;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = studentAccent(context);
+    final dark = theme.brightness == Brightness.dark;
+    final fg = selected ? (dark ? colors.surface : colors.onPrimary) : colors.onSurface;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: long,
+        child: ExcludeSemantics(
+          child: Material(
+            color: selected ? accent : studentPanelColor(context),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              side: BorderSide(color: selected ? accent : colors.outlineVariant),
+            ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              onTap: onTap,
+              child: SizedBox(
+                height: 64,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      short,
+                      maxLines: 1,
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: fg),
+                    ),
+                    const SizedBox(height: AppSpace.xs),
+                    // A warm dot marks today.
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: isToday ? StudentWarm.of(context) : Colors.transparent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ClassRow extends ConsumerWidget {
+  const _ClassRow({required this.entry, required this.today});
+
+  final TimetableEntry entry;
+  final bool today;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+    final start = _minutes(entry.startTime) ?? 0;
+    final end = _minutes(entry.endTime) ?? 0;
+    final on = today && start <= nowMin && nowMin < end;
+    final over = today && nowMin >= end;
+    final teacher = entry.teacherName;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: StudentBadge(text: '${entry.classNumber}', filled: on),
+          ),
+          const SizedBox(width: AppSpace.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        entry.subject,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: over ? colors.onSurfaceVariant : null,
+                        ),
+                      ),
+                    ),
+                    if (on) ...[
+                      const SizedBox(width: AppSpace.sm),
+                      StudentChip(label: s.t('student.tt.now'), urgent: true),
+                    ],
+                  ],
+                ),
+                if (teacher != null)
+                  Text(
+                    teacher,
+                    style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                if (on) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: ((nowMin - start) / (end - start).clamp(1, 1 << 20)).clamp(0.0, 1.0),
+                      minHeight: 6,
+                      color: StudentWarm.of(context),
+                      backgroundColor: colors.outlineVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                entry.startTime,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              Text(
+                entry.endTime,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

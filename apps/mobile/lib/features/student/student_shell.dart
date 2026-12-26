@@ -5,9 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/tokens.dart';
 import '../../l10n/strings.dart';
-import '../communication/messages_screen.dart';
-import '../settings/app_lock_widgets.dart';
-import '../settings/locale_toggle.dart';
 import 'student_grades_screen.dart';
 import 'student_home_screen.dart';
 import 'student_timetable_screen.dart';
@@ -15,8 +12,7 @@ import 'student_homework_screen.dart';
 import 'student_resources_screen.dart';
 
 /// The student app frame: Today, Timetable, Homework, Grades and Study tabs in a floating
-/// glass bar. Today draws its own header (and opens the bus from its bus row); the other tabs
-/// get an app bar with the messages bell, the language switch and the account menu.
+/// glass bar. Each tab draws its own header; Today opens the bus from its bus row.
 class StudentShell extends ConsumerStatefulWidget {
   const StudentShell({super.key});
 
@@ -41,16 +37,7 @@ class _StudentShellState extends ConsumerState<StudentShell> {
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
     return Scaffold(
-      appBar: _index == 0
-          ? null
-          : AppBar(
-              title: Text(s.t(_tabs[_index].key)),
-              actions: const [
-                MessagesBellButton(),
-                LocaleToggleButton(),
-                AccountMenuButton(),
-              ],
-            ),
+      // Every tab draws its own large-title header with the bell, language and account buttons.
       body: IndexedStack(
         index: _index,
         children: [
