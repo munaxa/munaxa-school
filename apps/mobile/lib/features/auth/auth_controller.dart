@@ -9,6 +9,7 @@ import '../../data/auth/auth_api.dart';
 import '../../data/auth/munaxa_sign_in.dart';
 import '../communication/notifications_providers.dart';
 import '../driver/driver_trip_controller.dart';
+import '../settings/locale_controller.dart';
 import 'auth_providers.dart';
 
 /// Authentication status for the app.
@@ -56,6 +57,7 @@ class AuthController extends Notifier<AuthStatus> {
       await storage.clear();
       state = const AuthUnauthenticated();
       unawaited(ref.read(appLockProvider.notifier).clear());
+      unawaited(PushService.instance.forgetLocally());
     }
   }
 
@@ -120,7 +122,12 @@ class AuthController extends Notifier<AuthStatus> {
 
   /// Best-effort FCM device registration for the signed-in user.
   void _registerPush() {
-    unawaited(PushService.instance.registerForUser(ref.read(notificationsApiProvider)));
+    unawaited(
+      PushService.instance.registerForUser(
+        ref.read(notificationsApiProvider),
+        language: ref.read(localeProvider).languageCode,
+      ),
+    );
   }
 
   /// Called after a successful first-login password change to clear the gate.
@@ -137,6 +144,8 @@ class AuthController extends Notifier<AuthStatus> {
     // must never upload with the next person's session). The server ends the trip after 20 idle
     // minutes.
     unawaited(_stopDriverTrip(endOnServer: false));
+    // Nor does it keep getting the signed-out person's notifications (security review L-1).
+    unawaited(PushService.instance.forgetLocally());
     state = const AuthUnauthenticated();
   }
 
@@ -157,6 +166,8 @@ class AuthController extends Notifier<AuthStatus> {
 
   Future<void> logout() async {
     await _stopDriverTrip(endOnServer: true);
+    // While still signed in: this phone stops getting their notifications.
+    await PushService.instance.forget();
     final storage = ref.read(tokenStorageProvider);
     final refresh = await storage.readRefresh();
     if (refresh != null) {

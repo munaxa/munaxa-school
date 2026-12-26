@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AnnouncementController } from './announcements/announcement.controller';
 import { AnnouncementService } from './announcements/announcement.service';
 import { AnnouncementRepository } from './announcements/announcement.repository';
+import { AnnouncementScheduleWorker } from './announcements/announcement-schedule.worker';
 import { NotificationController } from './notifications/notification.controller';
 import { NotificationService } from './notifications/notification.service';
 import { NotificationRepository } from './notifications/notification.repository';
@@ -53,6 +54,7 @@ import { InProcessQueue } from './queue/in-process-queue.service';
   providers: [
     AnnouncementService,
     AnnouncementRepository,
+    AnnouncementScheduleWorker,
     NotificationService,
     NotificationRepository,
     DeviceRepository,

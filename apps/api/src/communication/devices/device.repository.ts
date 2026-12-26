@@ -10,6 +10,7 @@ export class DeviceRepository extends TenantRepository {
     token: string,
     platform: DevicePlatform,
     deviceType?: string,
+    language?: 'en' | 'ar',
   ): Promise<DeviceToken> {
     return this.run(async (tx, tenantId) => {
       const existing = await tx.deviceToken.findUnique({ where: { token } });
@@ -22,11 +23,19 @@ export class DeviceRepository extends TenantRepository {
             active: true,
             lastSeenAt: new Date(),
             ...(deviceType !== undefined ? { deviceType } : {}),
+            ...(language !== undefined ? { language } : {}),
           },
         });
       }
       return tx.deviceToken.create({
-        data: { tenantId, userId, token, platform, deviceType: deviceType ?? null },
+        data: {
+          tenantId,
+          userId,
+          token,
+          platform,
+          deviceType: deviceType ?? null,
+          language: language ?? null,
+        },
       });
     });
   }

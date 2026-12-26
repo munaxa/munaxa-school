@@ -441,6 +441,13 @@ enum AnnouncementAudience {
   SECTION
 }
 
+enum AnnouncementStatus {
+  DRAFT
+  SCHEDULED
+  SENT
+  WITHDRAWN
+}
+
 enum DevicePlatform {
   IOS
   ANDROID
@@ -3143,13 +3150,25 @@ model FinancialAccountPlan {
 // Communication
 // ----------------------------------------------------------------------------
 
+// An announcement the school office writes (or a teacher's class message). `title`/`body` are what a
+// reader sees when their language is missing: the English text, else the Arabic. `titleEn`..`bodyAr`
+// hold each language as written (null on rows from before 26 Dec 2026 and on class messages).
+// Drafts and scheduled ones reach nobody until sent; a sent one is never edited, only withdrawn.
 model Announcement {
   id            String               @id @default(uuid()) @db.Uuid
   tenantId      String               @db.Uuid
   title         String
   body          String
+  titleEn       String?
+  titleAr       String?
+  bodyEn        String?
+  bodyAr        String?
   audience      AnnouncementAudience @default(ALL)
   sectionId     String?              @db.Uuid
+  status        AnnouncementStatus   @default(SENT)
+  publishAt     DateTime?            @db.Timestamptz(6)
+  sentAt        DateTime?            @db.Timestamptz(6)
+  withdrawnAt   DateTime?            @db.Timestamptz(6)
   publishedById String?              @db.Uuid
   createdAt     DateTime             @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime             @updatedAt @db.Timestamptz(6)
@@ -3160,6 +3179,7 @@ model Announcement {
 
   @@index([tenantId, createdAt])
   @@index([sectionId])
+  @@index([status, publishAt])
 }
 
 // A per-user item in the in-app notification center. Fanned out from announcements/events.
@@ -3442,6 +3462,7 @@ model DeviceToken {
   token      String         @unique
   platform   DevicePlatform
   deviceType String? // free-form device label (e.g. "Pixel 8", "iPad")
+  language   String? // "en" | "ar": the app's language, so a push arrives in it
   active     Boolean        @default(true)
   lastSeenAt DateTime       @default(now()) @db.Timestamptz(6)
   createdAt  DateTime       @default(now()) @db.Timestamptz(6)

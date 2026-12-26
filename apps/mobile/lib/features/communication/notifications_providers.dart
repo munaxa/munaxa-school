@@ -15,3 +15,9 @@ final myNotificationsProvider = FutureProvider<List<AppNotification>>((ref) asyn
 final unreadCountProvider = FutureProvider<int>((ref) async {
   return ref.watch(notificationsApiProvider).unreadCount();
 });
+
+/// Reload the messages and the unread number (after opening one, a push, or pull-to-refresh).
+void refreshMessages(WidgetRef ref) {
+  ref.invalidate(myNotificationsProvider);
+  ref.invalidate(unreadCountProvider);
+}

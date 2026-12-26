@@ -7,6 +7,7 @@ import '../widgets/munaxa_logo.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/change_password_screen.dart';
+import '../../features/communication/messages_screen.dart';
 import '../../features/parent_portal/parent_shell.dart';
 import '../../features/student/student_shell.dart';
 import '../../features/teacher/teacher_shell.dart';
@@ -49,6 +50,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/change-password', builder: (_, __) => const ChangePasswordScreen()),
       GoRoute(path: '/', builder: (_, __) => const _FlavorHome()),
+      // A tapped phone notification opens the person's messages (announcements, class messages).
+      GoRoute(path: '/messages', builder: (_, __) => const MessagesScreen()),
     ],
   );
 });

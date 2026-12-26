@@ -76,7 +76,7 @@ export class ClassroomRepository extends TenantRepository {
   recentAnnouncements(sectionId: string): Promise<Announcement[]> {
     return this.run((tx) =>
       tx.announcement.findMany({
-        where: { sectionId },
+        where: { sectionId, status: 'SENT' },
         orderBy: { createdAt: 'desc' },
         take: 3,
       }),

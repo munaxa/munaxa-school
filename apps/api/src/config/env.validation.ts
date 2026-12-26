@@ -26,6 +26,10 @@ export const envSchema = z
     EINVOICE_MASTER_KEY: z.string().optional(),
     /** Set to '0' to disable the e-invoicing submission worker (tests). */
     EINVOICE_WORKER: z.string().optional(),
+    /** Set to '0' to turn off the once-a-minute send of planned announcements (tests). */
+    ANNOUNCEMENT_SCHEDULER: z.string().optional(),
+    /** The Google service account key (JSON) that sends School's push notifications. */
+    FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
     /** SMS gateway for fee reminders (no-op until both are set). */
     SMS_PROVIDER: z.string().optional(),
     SMS_API_KEY: z.string().optional(),

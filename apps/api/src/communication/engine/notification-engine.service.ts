@@ -63,7 +63,7 @@ export class NotificationEngine {
     // Render once (variables are event-level; recipient name vars may already be in context).
     const vars = normalizeVars(event.context);
     const overrides = await this.templates.overridesFor(event.type, 'IN_APP');
-    const rendered = this.renderer.render(event.type, vars, overrides);
+    const rendered = event.content ?? this.renderer.render(event.type, vars, overrides);
     const title = event.title ?? rendered.titleEn;
     const body = event.body ?? rendered.bodyEn;
 
@@ -113,18 +113,23 @@ export class NotificationEngine {
 
         if (channel === 'PUSH') {
           if (!contact?.tokens.length) continue;
-          const delivery = await this.deliveries.enqueue(notification.id, 'PUSH', 'fcm');
-          jobs.push({
-            tenantId: notification.tenantId,
-            notificationId: notification.id,
-            deliveryId: delivery.id,
-            channel: 'PUSH',
-            tokens: contact.tokens,
-            title,
-            body,
-            language: 'en',
-            data: stringData(event.data),
-          });
+          // One push per language the recipient's phones are set to; a phone that never said
+          // keeps the older behaviour (the notification's own title and message).
+          for (const [language, tokens] of tokensByLanguage(contact.tokens)) {
+            const text = pushText(language, rendered, event.content);
+            const delivery = await this.deliveries.enqueue(notification.id, 'PUSH', 'fcm');
+            jobs.push({
+              tenantId: notification.tenantId,
+              notificationId: notification.id,
+              deliveryId: delivery.id,
+              channel: 'PUSH',
+              tokens,
+              title: text.title,
+              body: shorten(text.body, event.pushBodyChars ?? DEFAULT_PUSH_BODY_CHARS),
+              language: language === 'ar' ? 'ar' : 'en',
+              data: { ...stringData(event.data), notificationId: notification.id },
+            });
+          }
           queued = true;
         } else if (channel === 'EMAIL') {
           if (!contact?.email) continue;
@@ -160,6 +165,49 @@ export class NotificationEngine {
       event.recipients.sectionId,
     );
   }
+}
+
+/** Group a recipient's phones by the language each app is set to (null = not said). */
+function tokensByLanguage(
+  tokens: Array<{ token: string; language: string | null }>,
+): Map<string | null, string[]> {
+  const groups = new Map<string | null, string[]>();
+  for (const t of tokens) {
+    const language = t.language === 'ar' || t.language === 'en' ? t.language : null;
+    groups.set(language, [...(groups.get(language) ?? []), t.token]);
+  }
+  return groups;
+}
+
+/** A push message is cut to this many characters unless the event says otherwise. */
+const DEFAULT_PUSH_BODY_CHARS = 160;
+
+/**
+ * The push text for one language. Text the school wrote for a whole audience (an announcement, a
+ * class message) shows as written. Every other notice is about one child or one person, and lock
+ * screens are seen by others: the push carries only the kind of notice (the template's title, which
+ * names no person) and "open the app"; names, dates, reasons and amounts stay in the app (Work's
+ * rule, security review of school#79 M-2).
+ */
+function pushText(
+  language: string | null,
+  rendered: { titleEn: string; titleAr: string },
+  content?: { titleEn: string; titleAr: string; bodyEn: string; bodyAr: string },
+): { title: string; body: string } {
+  const arabic = language === 'ar';
+  if (content) {
+    return arabic
+      ? { title: content.titleAr, body: content.bodyAr }
+      : { title: content.titleEn, body: content.bodyEn };
+  }
+  return arabic
+    ? { title: rendered.titleAr, body: 'افتح التطبيق لمعرفة التفاصيل.' }
+    : { title: rendered.titleEn, body: 'Open the app to see it.' };
+}
+
+function shorten(text: string, max?: number): string {
+  if (!max || text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
 function normalizeVars(ctx?: Record<string, string | number>): Record<string, string | number> {

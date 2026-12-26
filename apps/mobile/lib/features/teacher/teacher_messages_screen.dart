@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/teacher/teacher_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
+import '../communication/messages_screen.dart';
 import '../communication/notifications_providers.dart';
 import '../shell/dashboard_widgets.dart';
 import 'teacher_message_compose.dart';
@@ -49,58 +50,13 @@ class _Inbox extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = ref.watch(unreadCountProvider);
-    final feed = ref.watch(myNotificationsProvider);
     final s = ref.watch(stringsProvider);
-
-    return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(unreadCountProvider);
-        ref.invalidate(myNotificationsProvider);
-      },
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-        children: [
-          MetricCard(
-            label: s.t('metric.unreadNotifications'),
-            value: unread.maybeWhen(data: (n) => '$n', orElse: () => '—'),
-            icon: Icons.notifications,
-          ),
-          const SizedBox(height: 8),
-          feed.when(
-            loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
-            error: (e, _) => AsyncSection(
-              loading: false,
-              error: e,
-              onRetry: () => ref.invalidate(myNotificationsProvider),
-              child: const SizedBox(),
-            ),
-            data: (items) {
-              if (items.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(s.t('empty.noNotifications')),
-                );
-              }
-              return Column(
-                children: [
-                  for (final n in items)
-                    Card(
-                      child: ListTile(
-                        leading: Icon(
-                          n.read ? Icons.mark_email_read : Icons.mark_email_unread,
-                          color: n.read
-                              ? Theme.of(context).colorScheme.onSurfaceVariant
-                              : Theme.of(context).colorScheme.primary,
-                        ),
-                        title: Text(n.title),
-                        subtitle: Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
+    // The same list as the Parent and Student apps: open a message to read all of it.
+    return MessageList(
+      header: MetricCard(
+        label: s.t('metric.unreadNotifications'),
+        value: unread.maybeWhen(data: (n) => '$n', orElse: () => '—'),
+        icon: Icons.notifications,
       ),
     );
   }

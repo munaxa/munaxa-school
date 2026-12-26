@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/strings.dart';
+import '../communication/messages_screen.dart';
 import '../settings/app_lock_widgets.dart';
 import '../settings/locale_toggle.dart';
 import 'parent_grades_screen.dart';
@@ -41,6 +42,7 @@ class _ParentShellState extends ConsumerState<ParentShell> {
         title: Text(s.t(_titleKeys[_index])),
         actions: [
           const _ChildSwitcherAction(),
+          const MessagesBellButton(),
           const LocaleToggleButton(),
           const AccountMenuButton(),
         ],

@@ -290,14 +290,21 @@ export class TeacherPortalRepository extends TenantRepository {
     publishedById: string;
   }): Promise<Announcement> {
     return this.run((tx, tenantId) =>
-      tx.announcement.create({ data: { ...data, tenantId, audience: 'SECTION' } }),
+      tx.announcement.create({
+        data: { ...data, tenantId, audience: 'SECTION', status: 'SENT', sentAt: new Date() },
+      }),
     );
   }
 
   sentMessages(publishedById: string, sectionIds: string[]): Promise<Announcement[]> {
     return this.run((tx) =>
       tx.announcement.findMany({
-        where: { publishedById, audience: 'SECTION', sectionId: { in: sectionIds } },
+        where: {
+          publishedById,
+          audience: 'SECTION',
+          sectionId: { in: sectionIds },
+          status: 'SENT',
+        },
         orderBy: { createdAt: 'desc' },
         take: 100,
       }),

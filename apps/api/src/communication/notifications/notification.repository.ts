@@ -12,7 +12,8 @@ import { TenantRepository } from '../../common/tenant.repository';
 
 export interface RecipientContact {
   email: string | null;
-  tokens: string[];
+  /** Active phones, with the language each app is set to ("en" | "ar", or null when not said). */
+  tokens: Array<{ token: string; language: string | null }>;
 }
 
 export interface CreateNotificationInput {
@@ -118,13 +119,15 @@ export class NotificationRepository extends TenantRepository {
         tx.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } }),
         tx.deviceToken.findMany({
           where: { userId: { in: userIds }, active: true },
-          select: { userId: true, token: true },
+          select: { userId: true, token: true, language: true },
         }),
       ]).then(([users, tokens]) => ({ users, tokens })),
     );
     const map = new Map<string, RecipientContact>();
     for (const u of users) map.set(u.id, { email: u.email, tokens: [] });
-    for (const t of tokens) map.get(t.userId)?.tokens.push(t.token);
+    for (const t of tokens) {
+      map.get(t.userId)?.tokens.push({ token: t.token, language: t.language });
+    }
     return map;
   }
 
@@ -164,6 +167,14 @@ export class NotificationRepository extends TenantRepository {
         ...(filters.cursor ? { skip: 1, cursor: { id: filters.cursor } } : {}),
       });
     });
+  }
+
+  /** Whether a notification was archived (a withdrawn announcement): its push is not sent. */
+  async isArchived(id: string): Promise<boolean> {
+    const row = await this.run((tx) =>
+      tx.notification.findFirst({ where: { id }, select: { archivedAt: true } }),
+    );
+    return row?.archivedAt != null;
   }
 
   unreadCount(userId: string): Promise<number> {
