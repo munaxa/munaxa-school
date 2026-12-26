@@ -14,7 +14,7 @@ const PUSH_APP = 'munaxa-school-push';
 const INVALID_TOKEN_CODES = new Set([
   'messaging/invalid-registration-token',
   'messaging/registration-token-not-registered',
-  'messaging/invalid-argument',
+  // Not 'messaging/invalid-argument': that is a bad message (too long, say), not a dead phone.
 ]);
 
 /** The Google service account that sends School's pushes. */

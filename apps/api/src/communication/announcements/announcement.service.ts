@@ -78,12 +78,10 @@ export class AnnouncementService {
    * their own classes (or their children's), and anything they published.
    */
   async list(): Promise<Announcement[]> {
-    const scope = await this.teacherScope.scope();
     const context = TenantContextStore.get();
-    if (!scope) {
-      const manages = context?.permissions?.includes(Permission.ANNOUNCEMENT_MANAGE) ?? false;
-      return this.repo.findMany(manages ? undefined : { status: 'SENT' });
-    }
+    if (context?.permissions?.includes(Permission.ANNOUNCEMENT_MANAGE)) return this.repo.findMany();
+    const scope = await this.teacherScope.scope();
+    if (!scope) return this.repo.findMany({ status: 'SENT' });
     const audiences: Array<'ALL' | 'PARENTS' | 'TEACHERS' | 'STUDENTS'> = ['ALL'];
     if (scope.teacher) audiences.push('TEACHERS');
     if (scope.parent) audiences.push('PARENTS');
@@ -123,6 +121,11 @@ export class AnnouncementService {
       announcementId: a.id,
       data: { route: '/messages', announcementId: a.id },
     });
+    // Withdrawn while it was being sent: the rows written after the withdraw go too (their pushes
+    // are dropped by the queue, which skips archived notifications).
+    if ((await this.repo.findById(a.id))?.status === 'WITHDRAWN') {
+      await this.repo.archiveNotifications(a.id);
+    }
     return recipients;
   }
 

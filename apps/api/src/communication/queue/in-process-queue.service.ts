@@ -3,6 +3,7 @@ import { TenantContextStore } from '../../prisma/tenant-context';
 import { ChannelDispatcher } from '../dispatch/dispatcher.service';
 import { DeliveryRepository } from '../delivery/delivery.repository';
 import { DeviceRepository } from '../devices/device.repository';
+import { NotificationRepository } from '../notifications/notification.repository';
 import { NotificationQueuePort } from './notification-queue.port';
 import type { ChannelJob } from './channel-job';
 
@@ -25,6 +26,7 @@ export class InProcessQueue extends NotificationQueuePort {
     private readonly dispatcher: ChannelDispatcher,
     private readonly deliveries: DeliveryRepository,
     private readonly devices: DeviceRepository,
+    private readonly notifications: NotificationRepository,
   ) {
     super();
   }
@@ -55,6 +57,16 @@ export class InProcessQueue extends NotificationQueuePort {
 
   private async process(job: ChannelJob): Promise<void> {
     await TenantContextStore.run({ tenantId: job.tenantId }, async () => {
+      // A withdrawn announcement's notifications are archived: their pushes are not sent.
+      if (
+        job.channel === 'PUSH' &&
+        (await this.notifications.isArchived(job.notificationId).catch(() => false))
+      ) {
+        await this.deliveries
+          .record(job.deliveryId, 'FAILED', { skipped: 'withdrawn' })
+          .catch(() => undefined);
+        return;
+      }
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
         try {
           const result = await this.dispatcher.deliver(job);

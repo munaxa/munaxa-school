@@ -398,7 +398,15 @@ export class TeacherPortalService {
       title: message.title,
       body: message.body,
       context: { Body: message.body },
+      // The teacher's own words for the class, in the language they wrote them.
+      content: {
+        titleEn: message.title,
+        titleAr: message.title,
+        bodyEn: message.body,
+        bodyAr: message.body,
+      },
       announcementId: message.id,
+      data: { route: '/messages', announcementId: message.id },
     });
     return { ...message, recipients };
   }

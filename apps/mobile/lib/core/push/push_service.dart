@@ -125,9 +125,33 @@ class PushService {
     _refresh = null;
     _api = null;
     _token = null;
-    if (api == null || token == null) return;
+    if (api != null && token != null) {
+      try {
+        await api.removeDevice(token);
+      } catch (_) {
+        // best-effort: offline, or the session already ended (see below)
+      }
+    }
+    await _dropToken();
+  }
+
+  /// The session ended without a sign-out call (it expired or was ended elsewhere): the server
+  /// can no longer be told, so this phone's push address is thrown away instead. A server-side
+  /// send to the old address then fails and the server forgets it.
+  Future<void> forgetLocally() async {
+    await _refresh?.cancel();
+    _refresh = null;
+    _api = null;
+    _token = null;
+    await _dropToken();
+  }
+
+  /// Delete this install's push address, so nothing sent to it reaches the phone any more. The
+  /// next person who signs in gets a new one.
+  Future<void> _dropToken() async {
+    if (!_ready) return;
     try {
-      await api.removeDevice(token);
+      await FirebaseMessaging.instance.deleteToken();
     } catch (_) {
       // best-effort
     }

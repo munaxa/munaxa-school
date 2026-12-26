@@ -57,6 +57,7 @@ class AuthController extends Notifier<AuthStatus> {
       await storage.clear();
       state = const AuthUnauthenticated();
       unawaited(ref.read(appLockProvider.notifier).clear());
+      unawaited(PushService.instance.forgetLocally());
     }
   }
 
@@ -143,6 +144,8 @@ class AuthController extends Notifier<AuthStatus> {
     // must never upload with the next person's session). The server ends the trip after 20 idle
     // minutes.
     unawaited(_stopDriverTrip(endOnServer: false));
+    // Nor does it keep getting the signed-out person's notifications (security review L-1).
+    unawaited(PushService.instance.forgetLocally());
     state = const AuthUnauthenticated();
   }
 

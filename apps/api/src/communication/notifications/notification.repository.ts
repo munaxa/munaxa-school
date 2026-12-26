@@ -169,6 +169,14 @@ export class NotificationRepository extends TenantRepository {
     });
   }
 
+  /** Whether a notification was archived (a withdrawn announcement): its push is not sent. */
+  async isArchived(id: string): Promise<boolean> {
+    const row = await this.run((tx) =>
+      tx.notification.findFirst({ where: { id }, select: { archivedAt: true } }),
+    );
+    return row?.archivedAt != null;
+  }
+
   unreadCount(userId: string): Promise<number> {
     return this.run((tx) =>
       tx.notification.count({ where: { userId, readAt: null, archivedAt: null } }),

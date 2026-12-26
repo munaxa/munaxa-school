@@ -116,7 +116,7 @@ export class NotificationEngine {
           // One push per language the recipient's phones are set to; a phone that never said
           // keeps the older behaviour (the notification's own title and message).
           for (const [language, tokens] of tokensByLanguage(contact.tokens)) {
-            const text = pushText(language, { title, body }, rendered, event.content);
+            const text = pushText(language, rendered, event.content);
             const delivery = await this.deliveries.enqueue(notification.id, 'PUSH', 'fcm');
             jobs.push({
               tenantId: notification.tenantId,
@@ -125,7 +125,7 @@ export class NotificationEngine {
               channel: 'PUSH',
               tokens,
               title: text.title,
-              body: shorten(text.body, event.pushBodyChars),
+              body: shorten(text.body, event.pushBodyChars ?? DEFAULT_PUSH_BODY_CHARS),
               language: language === 'ar' ? 'ar' : 'en',
               data: { ...stringData(event.data), notificationId: notification.id },
             });
@@ -179,19 +179,30 @@ function tokensByLanguage(
   return groups;
 }
 
-/** The push text for one language: the exact text when given, else the template's rendering. */
+/** A push message is cut to this many characters unless the event says otherwise. */
+const DEFAULT_PUSH_BODY_CHARS = 160;
+
+/**
+ * The push text for one language. Text the school wrote for a whole audience (an announcement, a
+ * class message) shows as written. Every other notice is about one child or one person, and lock
+ * screens are seen by others: the push carries only the kind of notice (the template's title, which
+ * names no person) and "open the app"; names, dates, reasons and amounts stay in the app (Work's
+ * rule, security review of school#79 M-2).
+ */
 function pushText(
   language: string | null,
-  fallback: { title: string; body: string },
-  rendered: { titleEn: string; titleAr: string; bodyEn: string; bodyAr: string },
+  rendered: { titleEn: string; titleAr: string },
   content?: { titleEn: string; titleAr: string; bodyEn: string; bodyAr: string },
 ): { title: string; body: string } {
-  if (language === 'ar') {
-    const source = content ?? rendered;
-    return { title: source.titleAr || fallback.title, body: source.bodyAr || fallback.body };
+  const arabic = language === 'ar';
+  if (content) {
+    return arabic
+      ? { title: content.titleAr, body: content.bodyAr }
+      : { title: content.titleEn, body: content.bodyEn };
   }
-  if (language === 'en' && content) return { title: content.titleEn, body: content.bodyEn };
-  return fallback;
+  return arabic
+    ? { title: rendered.titleAr, body: 'افتح التطبيق لمعرفة التفاصيل.' }
+    : { title: rendered.titleEn, body: 'Open the app to see it.' };
 }
 
 function shorten(text: string, max?: number): string {

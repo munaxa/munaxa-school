@@ -63,9 +63,18 @@ export class AnnouncementScheduleWorker implements OnModuleInit, OnModuleDestroy
     for (const r of released) {
       await TenantContextStore.run({ tenantId: r.tenantId }, async () => {
         const announcement = await this.repo.findById(r.id);
-        if (!announcement) return;
-        await this.service.fanOut(announcement);
-        told += 1;
+        // Withdrawn (or deleted) between the check and now: tell nobody.
+        if (announcement?.status !== 'SENT') return;
+        try {
+          const recipients = await this.service.fanOut(announcement);
+          this.logger.log(`Planned announcement ${r.id} sent to ${recipients} recipient(s)`);
+          told += 1;
+        } catch (e) {
+          // It is already marked sent: say which one, so the office can be told to send it again.
+          this.logger.error(
+            `Planned announcement ${r.id} (school ${r.tenantId}) was not delivered: ${e instanceof Error ? e.message : String(e)}`,
+          );
+        }
       });
     }
     return told;

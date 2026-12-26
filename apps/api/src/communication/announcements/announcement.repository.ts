@@ -82,6 +82,16 @@ export class AnnouncementRepository extends TenantRepository {
     });
   }
 
+  /** Archive every notification of a withdrawn announcement (again, after a late fan-out). */
+  archiveNotifications(id: string): Promise<unknown> {
+    return this.run((tx) =>
+      tx.notification.updateMany({
+        where: { announcementId: id, archivedAt: null },
+        data: { archivedAt: new Date(), status: 'ARCHIVED' },
+      }),
+    );
+  }
+
   /**
    * The once-a-minute check: mark due scheduled announcements of active schools as sent, oldest
    * first, at most `limit`, and return them so their readers can be told. The conditional update
