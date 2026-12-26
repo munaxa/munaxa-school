@@ -53,8 +53,10 @@ class _MunaxaAppState extends ConsumerState<MunaxaApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      // The Student app follows the phone's light or dark setting; the others stay dark.
-      themeMode: AppConfig.instance.flavor == Flavor.student ? ThemeMode.system : ThemeMode.dark,
+      // The Student and Parent apps follow the phone's light or dark setting; the others stay dark.
+      themeMode: AppConfig.instance.flavor == Flavor.student || AppConfig.instance.flavor == Flavor.parent
+          ? ThemeMode.system
+          : ThemeMode.dark,
       locale: ref.watch(localeProvider),
       routerConfig: router,
       // The fingerprint or face lock covers every screen while it is closed.

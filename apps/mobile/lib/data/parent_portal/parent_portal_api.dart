@@ -185,6 +185,49 @@ class VaultDocument {
       );
 }
 
+/// One mark the school entered for a child: the subject, the mark's name as the school wrote
+/// it (for example "First month exam"), the score out of its own maximum, and its semester.
+class GradeMark {
+  const GradeMark({
+    required this.subject,
+    required this.assessment,
+    required this.score,
+    required this.maxScore,
+    required this.semesterId,
+    required this.semesterName,
+    required this.semesterSequence,
+    required this.createdAt,
+  });
+
+  final String subject;
+  final String assessment;
+  final double score;
+  final double maxScore;
+  final String? semesterId;
+
+  /// Sent only once the school system includes the semester with each mark.
+  final String? semesterName;
+  final int? semesterSequence;
+  final DateTime? createdAt;
+
+  double get percent => maxScore <= 0 ? 0 : score / maxScore * 100;
+
+  factory GradeMark.fromJson(Map<String, dynamic> json) {
+    final semester = json['semester'] as Map<String, dynamic>?;
+    double n(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
+    return GradeMark(
+      subject: json['subject'] as String,
+      assessment: json['assessment'] as String,
+      score: n(json['score']),
+      maxScore: n(json['maxScore']),
+      semesterId: json['semesterId'] as String?,
+      semesterName: semester?['name'] as String?,
+      semesterSequence: (semester?['sequence'] as num?)?.toInt(),
+      createdAt: DateTime.tryParse('${json['createdAt']}'),
+    );
+  }
+}
+
 /// Parent-app access to the Parent Portal: multi-child switcher + dashboard,
 /// leave/absence requests, PTM slot booking, and the document vault. Every call is
 /// row-scoped server-side to the parent's own children.
@@ -207,6 +250,19 @@ class ParentPortalApi {
       queryParameters: {'studentId': studentId},
     );
     return ChildDashboard.fromJson(res.data!);
+  }
+
+  /// Every mark of the child, in the order the school entered them.
+  Future<List<GradeMark>> gradeMarks(String studentId) async {
+    final res = await _dio.get<List<dynamic>>(
+      '/grade-records',
+      queryParameters: {'studentId': studentId},
+    );
+    final marks = (res.data ?? [])
+        .map((e) => GradeMark.fromJson(e as Map<String, dynamic>))
+        .toList();
+    marks.sort((a, b) => (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0)));
+    return marks;
   }
 
   // ----- Leave / absence requests -------------------------------------------
