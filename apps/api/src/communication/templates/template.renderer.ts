@@ -33,6 +33,22 @@ const DEFAULTS: Record<string, DefaultTemplate> = {
     bodyEn: '{{StudentName}} was marked absent on {{AttendanceDate}}.',
     bodyAr: 'تم تسجيل غياب {{StudentNameAr}} بتاريخ {{AttendanceDate}}.',
   },
+  StudentAtSchool: {
+    titleEn: 'Your child is at school',
+    titleAr: 'طفلكم في المدرسة',
+    bodyEn:
+      '{{StudentName}} is at school today ({{AttendanceDate}}). The absence alert you received was a mistake and has been corrected.',
+    bodyAr:
+      '{{StudentNameAr}} في المدرسة اليوم ({{AttendanceDate}}). تنبيه الغياب الذي وصلكم كان خطأً وتم تصحيحه.',
+  },
+  StudentAbsentOnBus: {
+    titleEn: 'Please check: absent but was on the bus',
+    titleAr: 'يرجى التحقق: غائب لكنه كان في الحافلة',
+    bodyEn:
+      '{{StudentName}} was marked absent today ({{AttendanceDate}}), but the driver had them on the bus this morning. The parents have not been told. Please find out where the student is, then send the alert or close it on the Attendance page.',
+    bodyAr:
+      'تم تسجيل غياب {{StudentNameAr}} اليوم ({{AttendanceDate}})، لكن السائق سجّل وجوده في الحافلة صباح اليوم. لم يتم إبلاغ وليّ الأمر. يرجى التحقق من مكان الطالب، ثم إرسال التنبيه أو إغلاقه من صفحة الحضور.',
+  },
   StudentLate: {
     titleEn: 'Late arrival',
     titleAr: 'تأخر في الوصول',

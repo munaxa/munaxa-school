@@ -1,15 +1,45 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 import { StudentAttendanceService } from './student-attendance.service';
+import { AbsenceAlertService } from './absence-alert.service';
 import { BulkMarkDto, QrMarkDto } from './student-attendance.dto';
 
 @ApiTags('attendance')
 @ApiBearerAuth()
 @Controller({ path: 'attendance/students', version: '1' })
 export class StudentAttendanceController {
-  constructor(private readonly service: StudentAttendanceService) {}
+  constructor(
+    private readonly service: StudentAttendanceService,
+    private readonly alerts: AbsenceAlertService,
+  ) {}
+
+  @Get('absence-alerts/held')
+  @RequirePermissions(Permission.ATTENDANCE_CONFIGURE)
+  @ApiOperation({
+    summary:
+      "Today's absence alerts held for the office: marked absent, but the driver had them on the bus",
+  })
+  heldAlerts() {
+    return this.alerts.held();
+  }
+
+  @Post('absence-alerts/:id/send')
+  @HttpCode(200)
+  @RequirePermissions(Permission.ATTENDANCE_CONFIGURE)
+  @ApiOperation({ summary: "Send a held absence alert to the student's parents now" })
+  sendHeld(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.alerts.resolveHeld(id, 'send');
+  }
+
+  @Post('absence-alerts/:id/dismiss')
+  @HttpCode(200)
+  @RequirePermissions(Permission.ATTENDANCE_CONFIGURE)
+  @ApiOperation({ summary: 'Close a held absence alert without telling the parents' })
+  dismissHeld(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.alerts.resolveHeld(id, 'dismiss');
+  }
 
   @Post('bulk')
   @HttpCode(200)

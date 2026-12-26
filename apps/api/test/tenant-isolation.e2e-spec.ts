@@ -97,6 +97,8 @@ describe('Tenant isolation (RLS) e2e', () => {
       'BusAttendanceEvent',
       // Academics: the exams each grade has (Settings > Exams).
       'GradeExam',
+      // Attendance: absence alerts to parents (waiting, held for the office, sent, corrected).
+      'StudentAbsenceAlert',
     ];
     const rows = await withPlatform(
       prisma,
