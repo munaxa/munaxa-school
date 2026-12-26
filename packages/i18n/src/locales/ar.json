@@ -248,7 +248,8 @@
     "myClasses": "صفوفي",
     "lessonPlans": "خطط الدروس",
     "signIn": "تسجيل الدخول ومفاتيح المرور",
-    "classTimes": "أوقات الحصص"
+    "classTimes": "أوقات الحصص",
+    "exams": "الامتحانات"
   },
   "dashboard": {
     "inToday": "طالبًا حاضرون اليوم",
@@ -942,7 +943,7 @@
     "noBehavior": "لا توجد سجلات سلوك لهذا الطالب.",
     "pageHint": "الواجبات والعلامات والسلوك لصفوفك.",
     "importGrades": "استيراد العلامات",
-    "importHint": "الصق الصفوف بالترتيب: studentId, subject, assessment, score, maxScore.",
+    "importHint": "الصق الصفوف بالشكل studentId, subject, assessment, score, maxScore. للصف الذي ضُبطت امتحاناته في الإعدادات > الامتحانات، اترك assessment وmaxScore فارغين وأدخل semesterId وexamKind (FIRST_MONTH أو SECOND_MONTH أو PARTICIPATION أو FINAL).",
     "importedSummary": "تم استيراد {imported}؛ فشل {failed}",
     "pastDue": "انتهى موعده",
     "dueToday": "اليوم",
@@ -973,7 +974,8 @@
     "behaviourPoints": "نقاط السلوك",
     "fromNotes": "من {n} ملاحظات",
     "merits": "إيجابي",
-    "demerits": "سلبي"
+    "demerits": "سلبي",
+    "total": "المجموع"
   },
   "communication": {
     "newAnnouncement": "إعلان جديد",
@@ -2622,5 +2624,20 @@
     "applied": "تم تغيير الأوقات",
     "breakRow": "استراحة {m} دقيقة",
     "lunchRow": "غداء {m} دقيقة"
+  },
+  "exams": {
+    "title": "الامتحانات",
+    "subtitle": "اختر الامتحانات لكل صف والعلامة القصوى لكل امتحان. الفصلان الأول والثاني يتبعان نفس الاختيار. يختار المعلم منها عند إدخال العلامات، ولا يرى الأهل والطلاب غيرها.",
+    "grade": "الصف",
+    "firstMonth": "امتحان الشهر الأول",
+    "secondMonth": "امتحان الشهر الثاني",
+    "participation": "علامات المشاركة للفصل",
+    "final": "الامتحان النهائي",
+    "outOf": "من",
+    "turnOnForAll": "تفعيل لكل الصفوف",
+    "semesterTotal": "مجموع الفصل",
+    "notSetUp": "لم يُضبط بعد: يسمّي المعلم علاماته بنفسه",
+    "noGrades": "أضف الصفوف أولاً من الهيكل.",
+    "note": "تغيير العلامة القصوى يسري على العلامات التي تُدخل من الآن. العلامات المُدخلة سابقاً تبقى من العلامة التي أُدخلت عليها."
   }
 }

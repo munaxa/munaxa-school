@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { ExamKind } from '@prisma/client';
 import {
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -9,6 +11,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { EXAM_KINDS } from '../exams/exam-kinds';
 
 export class CreateGradeDto {
   @ApiProperty({ format: 'uuid' })
@@ -20,10 +23,22 @@ export class CreateGradeDto {
   @MaxLength(120)
   subject!: string;
 
-  @ApiProperty({ example: 'Midterm' })
+  @ApiPropertyOptional({
+    example: 'Midterm',
+    description: "The mark's name, for a grade with no exams set up",
+  })
+  @IsOptional()
   @IsString()
   @MaxLength(120)
-  assessment!: string;
+  assessment?: string;
+
+  @ApiPropertyOptional({
+    enum: EXAM_KINDS,
+    description: "One of the grade's exams (Settings > Exams); required once the grade is set up",
+  })
+  @IsOptional()
+  @IsIn([...EXAM_KINDS])
+  examKind?: ExamKind;
 
   @ApiProperty({ example: 85 })
   @IsNumber()
@@ -31,11 +46,15 @@ export class CreateGradeDto {
   @Max(100000)
   score!: number;
 
-  @ApiProperty({ example: 100 })
+  @ApiPropertyOptional({
+    example: 100,
+    description: 'For a grade with no exams set up; otherwise the exam sets it',
+  })
+  @IsOptional()
   @IsNumber()
   @Min(1)
   @Max(100000)
-  maxScore!: number;
+  maxScore?: number;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
@@ -58,7 +77,8 @@ export class CreateGradeDto {
 export class ImportGradesDto {
   @ApiProperty({
     description:
-      'CSV text. Header: studentId,subject,assessment,score,maxScore[,semesterId,weight]',
+      'CSV text. Header: studentId,subject,assessment,score,maxScore[,semesterId,weight,examKind]. ' +
+      'For a grade with exams set up, give examKind and semesterId; the exam sets the name and maximum.',
   })
   @IsString()
   @MinLength(1)

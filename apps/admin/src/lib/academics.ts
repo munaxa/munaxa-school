@@ -12,7 +12,14 @@ export interface Homework {
 export interface GradeReport {
   studentId: string;
   overallPercent: number;
-  subjects: Array<{ subject: string; count: number; averagePercent: number }>;
+  subjects: Array<{
+    subject: string;
+    count: number;
+    averagePercent: number;
+    /** Set when every mark is one of the school's exams (Settings > Exams): e.g. 53 of 60. */
+    totalScore: number | null;
+    totalMax: number | null;
+  }>;
 }
 
 async function json<T>(res: Response): Promise<T> {
