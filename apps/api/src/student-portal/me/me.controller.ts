@@ -13,7 +13,6 @@ import { MeService } from './me.service';
 @Controller({ path: 'me', version: '1' })
 @RequireAnyPermission(
   Permission.HOMEWORK_READ,
-  Permission.ATTENDANCE_READ,
   Permission.TIMETABLE_READ,
   Permission.GAMIFICATION_READ,
 )
@@ -21,7 +20,7 @@ export class MeController {
   constructor(private readonly service: MeService) {}
 
   @Get('dashboard')
-  @ApiOperation({ summary: 'Student dashboard (attendance, homework, grades, gamification)' })
+  @ApiOperation({ summary: 'Student dashboard (homework, grades, gamification)' })
   dashboard() {
     return this.service.dashboard();
   }
@@ -30,12 +29,6 @@ export class MeController {
   @ApiOperation({ summary: "The student's homework list" })
   homework() {
     return this.service.homework();
-  }
-
-  @Get('attendance')
-  @ApiOperation({ summary: "The student's attendance history" })
-  attendance() {
-    return this.service.attendance();
   }
 
   @Get('timetable')

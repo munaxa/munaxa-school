@@ -352,10 +352,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, Permission[] | '*'> = {
     Permission.ACHIEVEMENT_READ,
     Permission.GAMIFICATION_READ,
   ],
+  // No attendance or behaviour notes: those are for the student's parents (owner, 26 Dec 2026).
   Student: [
-    Permission.ATTENDANCE_READ,
     Permission.HOMEWORK_READ,
-    Permission.BEHAVIOR_READ,
     Permission.GRADE_READ,
     Permission.TIMETABLE_READ,
     Permission.ANNOUNCEMENT_READ,

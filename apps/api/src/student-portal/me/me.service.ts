@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { GradeRecord, Homework, StudentAttendance } from '@prisma/client';
+import type { GradeRecord, Homework } from '@prisma/client';
 import { StudentScopeService } from '../common/student-scope.service';
 import { ResourceService, type ResourceView } from '../resources/resource.service';
 import { ClassNewsReader } from '../../academics/class-news/class-news.service';
@@ -8,7 +8,7 @@ import {
   type GamificationSummary,
 } from '../gamification/gamification.service';
 import { SchedulingService } from '../../scheduling/scheduling.service';
-import { MeRepository, type AttendanceSummary } from './me.repository';
+import { MeRepository } from './me.repository';
 
 export interface StudentDashboard {
   student: {
@@ -20,7 +20,6 @@ export interface StudentDashboard {
     sectionId: string | null;
     status: string;
   };
-  attendanceLast30Days: AttendanceSummary;
   upcomingHomework: number;
   recentGrades: GradeRecord[];
   gamification: {
@@ -47,10 +46,10 @@ export class MeService {
   async dashboard(): Promise<StudentDashboard> {
     const student = await this.scope.requireStudent();
     const now = new Date();
-    const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    const [attendance, upcomingHomework, recentGrades, gami, unread] = await Promise.all([
-      this.repo.attendanceSummary(student.id, since),
+    // No attendance here: a student does not see their own attendance, their parents do
+    // (owner, 26 Dec 2026).
+    const [upcomingHomework, recentGrades, gami, unread] = await Promise.all([
       student.sectionId
         ? this.repo.upcomingHomeworkCount(student.sectionId, now)
         : Promise.resolve(0),
@@ -69,7 +68,6 @@ export class MeService {
         sectionId: student.sectionId,
         status: student.status,
       },
-      attendanceLast30Days: attendance,
       upcomingHomework,
       recentGrades,
       gamification: {
@@ -87,11 +85,6 @@ export class MeService {
     const student = await this.scope.requireStudent();
     if (!student.sectionId) return [];
     return this.repo.homeworkForSection(student.sectionId);
-  }
-
-  async attendance(): Promise<StudentAttendance[]> {
-    const studentId = await this.scope.requireStudentId();
-    return this.repo.attendanceHistory(studentId);
   }
 
   // The student's weekly timetable is inherited from their section's PUBLISHED SchedulePlan, resolved

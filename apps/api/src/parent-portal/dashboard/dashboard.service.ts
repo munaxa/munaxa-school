@@ -55,6 +55,24 @@ export class DashboardService {
     return this.classNews.classDays(student.sectionId);
   }
 
+  /** A child's attendance history (parents only: students do not see their own). */
+  async childAttendance(studentId: string) {
+    await this.scope.assertChildAccess(studentId);
+    return this.repo.attendanceHistory(studentId);
+  }
+
+  /** A child's behaviour notes (parents only, owner 26 Dec 2026). */
+  async childBehavior(studentId: string) {
+    await this.scope.assertChildAccess(studentId);
+    return this.repo.behaviorNotes(studentId);
+  }
+
+  /** The badges a child has earned. */
+  async childAchievements(studentId: string) {
+    await this.scope.assertChildAccess(studentId);
+    return this.repo.achievements(studentId);
+  }
+
   /** A child's upcoming exam schedules (published, for the child's grade). */
   async childExams(studentId: string) {
     await this.scope.assertChildAccess(studentId);

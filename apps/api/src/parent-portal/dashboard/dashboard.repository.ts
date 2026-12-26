@@ -1,8 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { GradeRecord, Student } from '@prisma/client';
+import type {
+  Achievement,
+  BehaviorLog,
+  GradeRecord,
+  Student,
+  StudentAchievement,
+  StudentAttendance,
+} from '@prisma/client';
 import { TenantRepository } from '../../common/tenant.repository';
 import { TenantContextStore } from '../../prisma/tenant-context';
+
+/** A behaviour note for a parent, with who wrote it. */
+export type BehaviorNote = BehaviorLog & {
+  writtenBy: {
+    firstNameEn: string | null;
+    lastNameEn: string | null;
+    firstNameAr: string | null;
+    lastNameAr: string | null;
+  } | null;
+};
 
 export interface AttendanceSummary {
   PRESENT: number;
@@ -32,6 +49,57 @@ export interface FamilyFinance {
 
 @Injectable()
 export class DashboardRepository extends TenantRepository {
+  /** A child's attendance records, newest first (each class, and 0 for the whole day). */
+  attendanceHistory(studentId: string): Promise<StudentAttendance[]> {
+    return this.run((tx) =>
+      tx.studentAttendance.findMany({
+        where: { studentId },
+        orderBy: [{ date: 'desc' }, { classNumber: 'asc' }],
+        take: 300,
+      }),
+    );
+  }
+
+  /** A child's behaviour notes, newest first, with the name of the staff member who wrote each. */
+  async behaviorNotes(studentId: string): Promise<BehaviorNote[]> {
+    return this.run(async (tx) => {
+      const logs = await tx.behaviorLog.findMany({
+        where: { studentId },
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        take: 100,
+      });
+      const ids = [...new Set(logs.map((l) => l.recordedById).filter((id): id is string => !!id))];
+      const users = await tx.user.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          firstNameEn: true,
+          lastNameEn: true,
+          firstNameAr: true,
+          lastNameAr: true,
+        },
+      });
+      const byId = new Map(users.map(({ id, ...name }) => [id, name]));
+      return logs.map((l) => ({
+        ...l,
+        writtenBy: (l.recordedById && byId.get(l.recordedById)) || null,
+      }));
+    });
+  }
+
+  /** The badges a child has earned, newest first. */
+  achievements(
+    studentId: string,
+  ): Promise<Array<StudentAchievement & { achievement: Achievement }>> {
+    return this.run((tx) =>
+      tx.studentAchievement.findMany({
+        where: { studentId },
+        include: { achievement: true },
+        orderBy: { earnedAt: 'desc' },
+      }),
+    );
+  }
+
   student(studentId: string): Promise<Student | null> {
     return this.run((tx) => tx.student.findFirst({ where: { id: studentId, deletedAt: null } }));
   }
