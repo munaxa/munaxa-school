@@ -526,6 +526,17 @@ const Map<String, Map<String, String>> _catalog = {
   'teacher.messageClass': {'en': 'Message the class', 'ar': 'مراسلة الصف'},
   'teacher.newMessage': {'en': 'New message', 'ar': 'رسالة جديدة'},
   'teacher.inbox': {'en': 'Inbox', 'ar': 'الوارد'},
+
+  // Messages: announcements from the school, class messages and notices (Parent, Student, Teacher)
+  'messages.title': {'en': 'Messages', 'ar': 'الرسائل'},
+  'messages.markAllRead': {'en': 'Mark all read', 'ar': 'تحديد الكل كمقروء'},
+  'messages.empty': {
+    'en': 'No messages yet. Announcements from the school will appear here.',
+    'ar': 'لا توجد رسائل بعد. ستظهر هنا إعلانات المدرسة.',
+  },
+  'messages.unread': {'en': 'Unread', 'ar': 'غير مقروءة'},
+  'messages.announcement': {'en': 'Announcement', 'ar': 'إعلان'},
+  'messages.notice': {'en': 'Notice', 'ar': 'تنبيه'},
   'teacher.sent': {'en': 'Sent', 'ar': 'المرسلة'},
   'teacher.noSent': {'en': 'You have not sent any messages yet.', 'ar': 'لم ترسل أي رسائل بعد.'},
   'teacher.toClass': {'en': 'To class', 'ar': 'إلى الصف'},

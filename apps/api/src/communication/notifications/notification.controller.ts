@@ -66,7 +66,13 @@ export class NotificationController {
   @Post('devices')
   @ApiOperation({ summary: 'Register this device for push notifications' })
   registerDevice(@CurrentUser() user: AuthenticatedUser, @Body() dto: RegisterDeviceDto) {
-    return this.devices.register(user.userId, dto.token, dto.platform, dto.deviceType);
+    return this.devices.register(
+      user.userId,
+      dto.token,
+      dto.platform,
+      dto.deviceType,
+      dto.language,
+    );
   }
 
   @Delete('devices/:token')

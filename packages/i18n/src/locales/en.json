@@ -996,8 +996,46 @@
       "STUDENTS": "Students",
       "SECTION": "One class"
     },
-    "pageHint": "Announcements reach parents and staff in the app.",
-    "sent": "Sent announcements"
+    "pageHint": "Announcements reach parents, students and staff in the app, and on their phones.",
+    "sent": "Announcements",
+    "titleEn": "Title in English",
+    "bodyEn": "Message in English",
+    "titleAr": "Title in Arabic",
+    "bodyAr": "Message in Arabic",
+    "languagesHint": "Write it in English, Arabic or both. People see their app's language; if it is missing they see the other one.",
+    "lockScreenHint": "Phones show the title and the start of the message, even on the lock screen. Write nothing private.",
+    "when": "When",
+    "sendAt": "Send at",
+    "sends": {
+      "NOW": "Send now",
+      "LATER": "Send at a set time",
+      "DRAFT": "Save as a draft"
+    },
+    "save": {
+      "NOW": "Send",
+      "LATER": "Plan it",
+      "DRAFT": "Save draft"
+    },
+    "state": {
+      "sent": "Sent {when}",
+      "planned": "Planned for {when}",
+      "draft": "Draft",
+      "withdrawn": "Withdrawn"
+    },
+    "stateLabel": "State",
+    "more": "More",
+    "change": "Change",
+    "sendNow": "Send now",
+    "withdraw": "Withdraw",
+    "changeAnnouncement": "Change announcement",
+    "bothLanguages": "English and Arabic",
+    "writeOne": "Write the title and the message in English, Arabic or both.",
+    "chooseTime": "Choose when to send it.",
+    "plannedDone": "Planned. It goes out {when}.",
+    "draftSaved": "Draft saved. Nobody sees it until you send it.",
+    "deleteConfirm": "Delete this announcement? Nobody has received it.",
+    "withdrawConfirm": "Withdraw this announcement? It disappears from everybody's app. The phone notifications already shown stay on the phones.",
+    "withdrawn": "Withdrawn. It is no longer in anybody's app."
   },
   "clinic": {
     "recordVisit": "Record a visit",

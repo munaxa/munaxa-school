@@ -63,7 +63,7 @@ export class NotificationEngine {
     // Render once (variables are event-level; recipient name vars may already be in context).
     const vars = normalizeVars(event.context);
     const overrides = await this.templates.overridesFor(event.type, 'IN_APP');
-    const rendered = this.renderer.render(event.type, vars, overrides);
+    const rendered = event.content ?? this.renderer.render(event.type, vars, overrides);
     const title = event.title ?? rendered.titleEn;
     const body = event.body ?? rendered.bodyEn;
 
@@ -113,18 +113,23 @@ export class NotificationEngine {
 
         if (channel === 'PUSH') {
           if (!contact?.tokens.length) continue;
-          const delivery = await this.deliveries.enqueue(notification.id, 'PUSH', 'fcm');
-          jobs.push({
-            tenantId: notification.tenantId,
-            notificationId: notification.id,
-            deliveryId: delivery.id,
-            channel: 'PUSH',
-            tokens: contact.tokens,
-            title,
-            body,
-            language: 'en',
-            data: stringData(event.data),
-          });
+          // One push per language the recipient's phones are set to; a phone that never said
+          // keeps the older behaviour (the notification's own title and message).
+          for (const [language, tokens] of tokensByLanguage(contact.tokens)) {
+            const text = pushText(language, { title, body }, rendered, event.content);
+            const delivery = await this.deliveries.enqueue(notification.id, 'PUSH', 'fcm');
+            jobs.push({
+              tenantId: notification.tenantId,
+              notificationId: notification.id,
+              deliveryId: delivery.id,
+              channel: 'PUSH',
+              tokens,
+              title: text.title,
+              body: shorten(text.body, event.pushBodyChars),
+              language: language === 'ar' ? 'ar' : 'en',
+              data: { ...stringData(event.data), notificationId: notification.id },
+            });
+          }
           queued = true;
         } else if (channel === 'EMAIL') {
           if (!contact?.email) continue;
@@ -160,6 +165,38 @@ export class NotificationEngine {
       event.recipients.sectionId,
     );
   }
+}
+
+/** Group a recipient's phones by the language each app is set to (null = not said). */
+function tokensByLanguage(
+  tokens: Array<{ token: string; language: string | null }>,
+): Map<string | null, string[]> {
+  const groups = new Map<string | null, string[]>();
+  for (const t of tokens) {
+    const language = t.language === 'ar' || t.language === 'en' ? t.language : null;
+    groups.set(language, [...(groups.get(language) ?? []), t.token]);
+  }
+  return groups;
+}
+
+/** The push text for one language: the exact text when given, else the template's rendering. */
+function pushText(
+  language: string | null,
+  fallback: { title: string; body: string },
+  rendered: { titleEn: string; titleAr: string; bodyEn: string; bodyAr: string },
+  content?: { titleEn: string; titleAr: string; bodyEn: string; bodyAr: string },
+): { title: string; body: string } {
+  if (language === 'ar') {
+    const source = content ?? rendered;
+    return { title: source.titleAr || fallback.title, body: source.bodyAr || fallback.body };
+  }
+  if (language === 'en' && content) return { title: content.titleEn, body: content.bodyEn };
+  return fallback;
+}
+
+function shorten(text: string, max?: number): string {
+  if (!max || text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
 function normalizeVars(ctx?: Record<string, string | number>): Record<string, string | number> {

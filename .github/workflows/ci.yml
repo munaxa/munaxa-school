@@ -170,11 +170,14 @@ jobs:
         env:
           API_URL: https://school.test.munaxa.com/api/v1
           IDENTITY_URL: https://id.test.munaxa.com
+        # Push notifications: each app's Firebase settings come from config/firebase_testing.json
+        # (tool/firebase_defines.sh prints nothing while they are empty, and the app builds without
+        # push).
         run: |
-          flutter build apk --profile --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL="$API_URL" --dart-define=IDENTITY_URL="$IDENTITY_URL"
-          flutter build apk --profile --flavor driver -t lib/main_driver.dart --dart-define=API_URL="$API_URL" --dart-define=IDENTITY_URL="$IDENTITY_URL"
-          flutter build apk --profile --flavor parent -t lib/main_parent.dart --dart-define=API_URL="$API_URL"
-          flutter build apk --profile --flavor student -t lib/main_student.dart --dart-define=API_URL="$API_URL"
+          flutter build apk --profile --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL="$API_URL" --dart-define=IDENTITY_URL="$IDENTITY_URL" $(tool/firebase_defines.sh teacher)
+          flutter build apk --profile --flavor driver -t lib/main_driver.dart --dart-define=API_URL="$API_URL" --dart-define=IDENTITY_URL="$IDENTITY_URL" $(tool/firebase_defines.sh driver)
+          flutter build apk --profile --flavor parent -t lib/main_parent.dart --dart-define=API_URL="$API_URL" $(tool/firebase_defines.sh parent)
+          flutter build apk --profile --flavor student -t lib/main_student.dart --dart-define=API_URL="$API_URL" $(tool/firebase_defines.sh student)
           mkdir -p ../../test-apps
           cp build/app/outputs/flutter-apk/app-teacher-profile.apk ../../test-apps/munaxa-teacher-testing.apk
           cp build/app/outputs/flutter-apk/app-driver-profile.apk ../../test-apps/munaxa-driver-testing.apk

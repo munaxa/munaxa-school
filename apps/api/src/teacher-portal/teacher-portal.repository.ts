@@ -290,7 +290,9 @@ export class TeacherPortalRepository extends TenantRepository {
     publishedById: string;
   }): Promise<Announcement> {
     return this.run((tx, tenantId) =>
-      tx.announcement.create({ data: { ...data, tenantId, audience: 'SECTION' } }),
+      tx.announcement.create({
+        data: { ...data, tenantId, audience: 'SECTION', status: 'SENT', sentAt: new Date() },
+      }),
     );
   }
 

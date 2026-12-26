@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DevicePlatform } from '@prisma/client';
-import { IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDeviceDto {
   @ApiProperty({ description: 'FCM device token' })
@@ -18,4 +18,9 @@ export class RegisterDeviceDto {
   @IsString()
   @MaxLength(120)
   deviceType?: string;
+
+  @ApiPropertyOptional({ enum: ['en', 'ar'], description: "The app's language: pushes use it" })
+  @IsOptional()
+  @IsIn(['en', 'ar'])
+  language?: 'en' | 'ar';
 }

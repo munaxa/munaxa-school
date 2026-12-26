@@ -126,6 +126,13 @@ export interface NotificationEvent {
   mandatory?: boolean;
   /** Dedupe key; defaults to `${type}:${entityId}` when omitted by the producer. */
   idempotencyKey?: string;
+  /**
+   * The exact text in each language (an announcement as the office wrote it). Replaces the
+   * template's rendering, so the app and the push show the reader's language.
+   */
+  content?: { titleEn: string; titleAr: string; bodyEn: string; bodyAr: string };
+  /** Cut the push message to this many characters (the full text stays in the app). */
+  pushBodyChars?: number;
   /** Link back to an announcement, when applicable. */
   announcementId?: string;
   /** Arbitrary structured payload stored on the notification (deep-link ids, etc.). */
