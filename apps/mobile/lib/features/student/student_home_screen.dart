@@ -10,6 +10,8 @@ import '../../data/bus/bus_api.dart';
 import '../../data/student/student_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
+import '../academics/child_record_providers.dart';
+import '../academics/child_record_view.dart';
 import '../bus/bus_providers.dart';
 import '../bus/family_bus_tab.dart';
 import '../shell/dashboard_widgets.dart';
@@ -505,8 +507,7 @@ class _ProgressSection extends ConsumerWidget {
     final s = ref.watch(stringsProvider);
     final f = ref.watch(formatsProvider);
     final grades = ref.watch(studentGradeReportProvider).valueOrNull;
-    final counts = dash.attendanceLast30Days;
-    final rate = attendanceRate(counts);
+    final badges = ref.watch(badgesProvider).valueOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -527,11 +528,26 @@ class _ProgressSection extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpace.sm),
+                    // Badges, not attendance: a student does not see their own attendance
+                    // (owner, 26 Dec 2026).
                     Expanded(
-                      child: _Tile(
-                        label: s.t('student.home.attendance'),
-                        value: rate == null ? '—' : '${f.number(rate)}%',
-                        footer: _AttendanceBar(counts: counts),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(AppRadius.lg),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const BadgesScreen()),
+                        ),
+                        child: _Tile(
+                          label: s.t('student.home.badges'),
+                          value: f.number(badges?.length ?? dash.achievementCount),
+                          footer: badges == null || badges.isEmpty
+                              ? const SizedBox(height: 22)
+                              : Row(children: [
+                                  for (final b in badges.take(4)) ...[
+                                    BadgeMedal(badge: b, size: 22),
+                                    const SizedBox(width: 4),
+                                  ],
+                                ]),
+                        ),
                       ),
                     ),
                   ],
@@ -652,41 +668,6 @@ class _StreakPips extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Present, late and absent days of the last 30, as one split bar.
-class _AttendanceBar extends StatelessWidget {
-  const _AttendanceBar({required this.counts});
-
-  final Map<String, int> counts;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final present = counts['PRESENT'] ?? 0;
-    final late = counts['LATE'] ?? 0;
-    final absent = (counts['ABSENT'] ?? 0) + (counts['EXCUSED'] ?? 0);
-    if (present + late + absent == 0) return const SizedBox(height: 8);
-    Widget part(int flex, Color color) => flex == 0
-        ? const SizedBox.shrink()
-        : Expanded(
-            flex: flex,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: 3),
-              child: Container(
-                height: 8,
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
-              ),
-            ),
-          );
-    return ExcludeSemantics(
-      child: Row(children: [
-        part(present, StudentWarm.light),
-        part(late, StudentWarm.dark.withValues(alpha: 0.6)),
-        part(absent, colors.error),
-      ]),
     );
   }
 }

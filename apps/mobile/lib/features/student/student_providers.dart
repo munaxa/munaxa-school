@@ -23,10 +23,6 @@ final studentHomeworkProvider = FutureProvider<List<HomeworkItem>>((ref) async {
   return ref.watch(studentApiProvider).homework();
 });
 
-final studentAttendanceProvider = FutureProvider<List<AttendanceEntry>>((ref) async {
-  return ref.watch(studentApiProvider).attendance();
-});
-
 final studentTimetableWeekProvider = FutureProvider<TimetableWeek>((ref) async {
   return ref.watch(studentApiProvider).timetableWeek();
 });

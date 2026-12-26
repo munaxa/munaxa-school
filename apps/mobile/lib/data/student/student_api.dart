@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 class StudentDashboard {
   const StudentDashboard({
     required this.studentId,
-    required this.attendanceLast30Days,
     required this.upcomingHomework,
     required this.totalPoints,
     required this.level,
@@ -21,7 +20,6 @@ class StudentDashboard {
   /// The student's first name, for the greeting (null when the server sends none).
   final String? firstNameEn;
   final String? firstNameAr;
-  final Map<String, int> attendanceLast30Days;
   final int upcomingHomework;
   final int totalPoints;
   final int level;
@@ -37,8 +35,6 @@ class StudentDashboard {
       studentId: student['id'] as String,
       firstNameEn: student['firstNameEn'] as String?,
       firstNameAr: student['firstNameAr'] as String?,
-      attendanceLast30Days: (json['attendanceLast30Days'] as Map<String, dynamic>)
-          .map((k, v) => MapEntry(k, v as int)),
       upcomingHomework: json['upcomingHomework'] as int,
       totalPoints: g['totalPoints'] as int,
       level: g['level'] as int,
@@ -71,27 +67,6 @@ class HomeworkItem {
         title: json['title'] as String,
         dueDate: json['dueDate'] as String,
         description: json['description'] as String?,
-      );
-}
-
-class AttendanceEntry {
-  const AttendanceEntry({
-    required this.id,
-    required this.date,
-    required this.status,
-    required this.classNumber,
-  });
-
-  final String id;
-  final String date;
-  final String status;
-  final int classNumber;
-
-  factory AttendanceEntry.fromJson(Map<String, dynamic> json) => AttendanceEntry(
-        id: json['id'] as String,
-        date: json['date'] as String,
-        status: json['status'] as String,
-        classNumber: json['classNumber'] as int,
       );
 }
 
@@ -270,13 +245,6 @@ class StudentApi {
   Future<List<HomeworkItem>> homework() async {
     final res = await _dio.get<List<dynamic>>('/me/homework');
     return (res.data ?? []).map((e) => HomeworkItem.fromJson(e as Map<String, dynamic>)).toList();
-  }
-
-  Future<List<AttendanceEntry>> attendance() async {
-    final res = await _dio.get<List<dynamic>>('/me/attendance');
-    return (res.data ?? [])
-        .map((e) => AttendanceEntry.fromJson(e as Map<String, dynamic>))
-        .toList();
   }
 
   /// The inherited weekly timetable, returned grouped by day `[{dayOfWeek, classes:[...]}]`
