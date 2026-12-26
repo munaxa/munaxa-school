@@ -37,24 +37,34 @@ class _StudentShellState extends ConsumerState<StudentShell> {
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(s.t(_titleKeys[_index])),
-        actions: [
-          const MessagesBellButton(),
-          const LocaleToggleButton(),
-          const AccountMenuButton(),
-        ],
-      ),
-      body: IndexedStack(
+      // My day draws its own large-title header (with the same buttons).
+      appBar: _index == 0
+          ? null
+          : AppBar(
+              title: Text(s.t(_titleKeys[_index])),
+              actions: [
+                const MessagesBellButton(),
+                const LocaleToggleButton(),
+                const AccountMenuButton(),
+              ],
+            ),
+      body: SafeArea(
+        top: _index != 0,
+        bottom: false,
+        child: IndexedStack(
         index: _index,
         children: [
-          const StudentDashboardTab(),
+          StudentDashboardTab(
+            onOpenHomework: () => setState(() => _index = 3),
+            onOpenTimetable: () => setState(() => _index = 2),
+          ),
           FamilyBusTab(active: _index == 1, loaderKey: 'me', loader: (api) => api.myBus()),
           const StudentTimetableTab(),
           const StudentHomeworkTab(),
           const StudentResourcesTab(),
           const StudentGradesTab(),
         ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         // Six tabs: only the open tab shows its name, so none is cut off.
