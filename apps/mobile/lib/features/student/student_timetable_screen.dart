@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
@@ -36,6 +37,7 @@ class StudentTimetableTab extends ConsumerStatefulWidget {
 
 class _StudentTimetableTabState extends ConsumerState<StudentTimetableTab> {
   String? _picked;
+  bool _week = false;
   Timer? _tick;
 
   @override
@@ -91,6 +93,12 @@ class _StudentTimetableTabState extends ConsumerState<StudentTimetableTab> {
         ? _picked!
         : defaultDay;
     final classes = picked == null ? const <TimetableEntry>[] : byDay[picked]!;
+    // The next school day after today, for packing the bag the night before.
+    String? tomorrow;
+    for (var i = 1; i < 8 && tomorrow == null; i++) {
+      final d = _isoDays[DateTime.now().add(Duration(days: i)).weekday - 1];
+      if (byDay.containsKey(d)) tomorrow = d;
+    }
 
     return StudentTealPage(
       title: s.t('student.tab.timetable'),
@@ -128,39 +136,101 @@ class _StudentTimetableTabState extends ConsumerState<StudentTimetableTab> {
                 AppSpace.lg,
                 0,
               ),
-              child: Row(
-                children: [
-                  for (final d in days)
-                    Expanded(
-                      child: _DayButton(
-                        short: DateFormat.E(lang).format(_dateFor(d)),
-                        long: DateFormat.EEEE(lang).format(_dateFor(d)),
-                        count: byDay[d]!.length,
-                        selected: d == picked,
-                        isToday: d == today,
-                        onTap: () => setState(() => _picked = d),
-                      ),
-                    ),
-                ],
+              child: CupertinoSlidingSegmentedControl<bool>(
+                groupValue: _week,
+                onValueChanged: (v) => setState(() => _week = v ?? false),
+                children: {
+                  false: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text(s.t('student.tt.byDay')),
+                  ),
+                  true: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Text(s.t('student.tt.week')),
+                  ),
+                },
               ),
             ),
           ),
-          SliverToBoxAdapter(
-            child: StudentSectionTitle(
-              title: picked == today
-                  ? s.t('student.tt.today')
-                  : DateFormat.EEEE(lang).format(_dateFor(picked!)),
+          if (_week) ...[
+            SliverToBoxAdapter(
+              child: StudentSectionTitle(title: s.t('student.tt.weekTitle')),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: StudentPanelRows(
-              indent: 58,
-              children: [
-                for (final c in classes)
-                  _ClassRow(entry: c, today: picked == today),
-              ],
+            SliverToBoxAdapter(
+              child: _WeekTable(
+                days: days,
+                byDay: byDay,
+                today: today,
+                tomorrow: tomorrow,
+                dayName: (d) => DateFormat.E(lang).format(_dateFor(d)),
+                onOpenDay: (d) => setState(() {
+                  _picked = d;
+                  _week = false;
+                }),
+              ),
             ),
-          ),
+            if (tomorrow != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.xl,
+                    AppSpace.md,
+                    AppSpace.xl,
+                    0,
+                  ),
+                  child: Text(
+                    s.f('student.tt.bag', {
+                      'day': DateFormat.EEEE(lang).format(_dateFor(tomorrow)),
+                    }),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ),
+          ] else ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.lg,
+                  AppSpace.lg,
+                  AppSpace.lg,
+                  0,
+                ),
+                child: Row(
+                  children: [
+                    for (final d in days)
+                      Expanded(
+                        child: _DayButton(
+                          short: DateFormat.E(lang).format(_dateFor(d)),
+                          long: DateFormat.EEEE(lang).format(_dateFor(d)),
+                          count: byDay[d]!.length,
+                          selected: d == picked,
+                          isToday: d == today,
+                          onTap: () => setState(() => _picked = d),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: StudentSectionTitle(
+                title: picked == today
+                    ? s.t('student.tt.today')
+                    : DateFormat.EEEE(lang).format(_dateFor(picked!)),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: StudentPanelRows(
+                indent: 58,
+                children: [
+                  for (final c in classes)
+                    _ClassRow(entry: c, today: picked == today),
+                ],
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -348,5 +418,180 @@ class _ClassRow extends ConsumerWidget {
         ],
       ),
     );
+  }
+}
+
+/// The whole week as one table: a column per school day, a row per class number.
+/// The next school day is marked so the student can pack the bag the night before.
+class _WeekTable extends ConsumerWidget {
+  const _WeekTable({
+    required this.days,
+    required this.byDay,
+    required this.today,
+    required this.tomorrow,
+    required this.dayName,
+    required this.onOpenDay,
+  });
+
+  final List<String> days;
+  final Map<String, List<TimetableEntry>> byDay;
+  final String today;
+  final String? tomorrow;
+  final String Function(String day) dayName;
+  final void Function(String day) onOpenDay;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final warm = StudentWarm.of(context);
+    var maxClass = 0;
+    for (final list in byDay.values) {
+      for (final e in list) {
+        if (e.classNumber > maxClass) maxClass = e.classNumber;
+      }
+    }
+    TimetableEntry? at(String day, int n) {
+      for (final e in byDay[day]!) {
+        if (e.classNumber == n) return e;
+      }
+      return null;
+    }
+
+    Widget column(String d) {
+      final isTomorrow = d == tomorrow;
+      final isToday = d == today;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          label: dayName(d),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onOpenDay(d),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(
+                color: isTomorrow ? warm.withValues(alpha: 0.14) : null,
+                borderRadius: BorderRadius.circular(12),
+                border: isTomorrow ? Border.all(color: warm, width: 1.5) : null,
+              ),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: 46,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          dayName(d),
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: isToday ? studentAccent(context) : null,
+                          ),
+                        ),
+                        if (isTomorrow)
+                          Text(
+                            s.t('student.tt.tomorrow'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: StudentWarm.text(context),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          )
+                        else if (isToday)
+                          Text(
+                            s.t('student.tt.todayShort'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: studentAccent(context),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  for (var n = 1; n <= maxClass; n++)
+                    Container(
+                      height: 52,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(
+                            color: colors.outlineVariant,
+                            width: 0.5,
+                          ),
+                        ),
+                      ),
+                      child: _CellText(
+                        text: at(d, n)?.subject ?? '',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return StudentPanel(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 26,
+              child: Column(
+                children: [
+                  const SizedBox(height: 46),
+                  for (var n = 1; n <= maxClass; n++)
+                    SizedBox(
+                      height: 52,
+                      child: Center(
+                        child: Text(
+                          '$n',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            for (final d in days) column(d),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A subject name in a table cell: long names wrap at spaces, and a single long
+/// word shrinks to fit instead of breaking in the middle.
+class _CellText extends StatelessWidget {
+  const _CellText({required this.text, this.style});
+
+  final String text;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = Text(
+      text,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    if (text.trim().contains(' ')) return label;
+    return FittedBox(fit: BoxFit.scaleDown, child: label);
   }
 }

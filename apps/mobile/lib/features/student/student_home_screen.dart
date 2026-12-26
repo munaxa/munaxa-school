@@ -17,7 +17,6 @@ import '../academics/child_record_view.dart';
 import '../bus/bus_providers.dart';
 import '../bus/family_bus_tab.dart';
 import '../shell/dashboard_widgets.dart';
-import 'student_homework_screen.dart';
 import 'student_providers.dart';
 import 'student_ui.dart';
 
@@ -164,8 +163,6 @@ abstract final class _TileColors {
       dark ? const Color(0xFF409CFF) : const Color(0xFF0062CE);
   static Color purple(bool dark) =>
       dark ? const Color(0xFFDA8FFF) : const Color(0xFF8944AB);
-  static Color orange(bool dark) =>
-      dark ? const Color(0xFFFF9F0A) : const Color(0xFFC93400);
   static Color red(bool dark) =>
       dark ? const Color(0xFFFF6961) : const Color(0xFFD70015);
   static Color teal(bool dark) =>

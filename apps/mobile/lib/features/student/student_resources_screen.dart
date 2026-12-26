@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/tokens.dart';
 import '../../l10n/strings.dart';
 import '../academics/class_news_providers.dart';
 import '../academics/class_news_view.dart';
