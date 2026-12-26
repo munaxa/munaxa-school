@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { classroomLabel } from '@school/domain';
@@ -44,6 +44,9 @@ import {
   type Subject,
 } from '@/lib/scheduling';
 import { humanStatus } from '@/lib/table-format';
+import { classTimesApi, type ClassTimes } from '@/lib/class-times';
+import { useI18n } from '@/components/i18n-provider';
+import { useConfirm } from '@/components/confirm';
 
 // Jordan working week.
 const DAYS: DayOfWeek[] = ['SUN', 'MON', 'TUE', 'WED', 'THU'];
@@ -108,6 +111,8 @@ export default function TimetablePage() {
 
 function TimetableWorkspace() {
   const toast = useToast();
+  const { t, locale } = useI18n();
+  const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -137,6 +142,8 @@ function TimetableWorkspace() {
   const [classes, setClasses] = useState<EditableClass[]>([]);
   const [editing, setEditing] = useState<{ form: ClassForm; id: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  // The campus's class times (Settings > Class times), so new classes take their times from them.
+  const [classTimes, setClassTimes] = useState<ClassTimes[]>([]);
 
   const plan = overview?.plan ?? null;
   const isDraft = plan?.status === 'DRAFT';
@@ -233,6 +240,14 @@ function TimetableWorkspace() {
       .catch(() => setSemesters([]));
   }, [yearId]);
 
+  useEffect(() => {
+    if (!campusId) return setClassTimes([]);
+    void classTimesApi
+      .list(campusId)
+      .then((got) => setClassTimes(got.classTimes))
+      .catch(() => setClassTimes([]));
+  }, [campusId]);
+
   const reloadPlans = useCallback(async () => {
     if (!semesterId) return setPlans([]);
     setPlans(await plansApi.list(semesterId));
@@ -314,14 +329,57 @@ function TimetableWorkspace() {
   const conflicts = overview?.validation.conflicts ?? [];
   const canPublish = overview?.validation.canPublish ?? false;
 
+  // ── Class times of the open classroom's grade ────────────────────────────
+  const section = sections.find((s) => s.id === sectionId);
+  const gradeTimes =
+    section && scheduleType === 'REGULAR'
+      ? (classTimes.find((ct) => ct.gradeIds.includes(section.gradeId)) ?? null)
+      : null;
+  const slotOf = (n: number) => gradeTimes?.day.classes.find((c) => c.classNumber === n);
+  const breakAfter = (n: number) => gradeTimes?.day.breaks.find((b) => b.afterClass === n);
+  const gradeLabel = section?.grade
+    ? locale === 'ar'
+      ? section.grade.nameAr || section.grade.nameEn
+      : section.grade.nameEn
+    : '';
+
+  /** Count the classes whose times differ, ask, and only then change them (never silently). */
+  async function applyClassTimes() {
+    if (!plan || !sectionId) return;
+    setBusy(true);
+    try {
+      const preview = await classTimesApi.apply(plan.id, sectionId, false);
+      if (preview.toChange === 0) {
+        toast.success(t('classTimes.applyNothing'));
+        return;
+      }
+      const ok = await confirm({
+        title: t('classTimes.applyConfirmTitle'),
+        description: t('classTimes.applyConfirm').replace('{n}', String(preview.toChange)),
+        confirmLabel: t('classTimes.applyButton'),
+        destructive: false,
+      });
+      if (!ok) return;
+      await classTimesApi.apply(plan.id, sectionId, true);
+      toast.success(t('classTimes.applied'));
+      await Promise.all([reloadClasses(), reloadOverview()]);
+    } catch (e) {
+      toast.error(msg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   // ── Class editing ─────────────────────────────────────────────────────────
   const classNumbers = useMemo(() => {
     const set = new Set<number>();
     for (const c of classes) if (c.scheduleType === scheduleType) set.add(c.classNumber);
-    // Always show at least 8 class rows so an empty grid is still editable.
-    for (let i = 1; i <= 8; i += 1) set.add(i);
+    // The grade's class times say how many classes a day; otherwise show at least 8 rows so an
+    // empty grid is still editable.
+    const rows = gradeTimes?.classCount ?? 8;
+    for (let i = 1; i <= rows; i += 1) set.add(i);
     return [...set].sort((a, b) => a - b);
-  }, [classes, scheduleType]);
+  }, [classes, scheduleType, gradeTimes]);
 
   const cell = (day: DayOfWeek, n: number) =>
     classes.find(
@@ -332,11 +390,13 @@ function TimetableWorkspace() {
     if (!isDraft) return;
     // A period keeps the same clock across the week, so the times of any class already sitting in
     // this row are the right default — the school's bell, not an arbitrary 08:00.
+    // The grade's class times win when it has them (Settings > Class times).
     const sameRow = classes.find((c) => c.scheduleType === scheduleType && c.classNumber === n);
+    const slot = slotOf(n);
     setEditing({
       form: emptyClassForm(day, n, {
-        startTime: sameRow?.startTime ?? DEFAULT_START,
-        endTime: sameRow?.endTime ?? DEFAULT_END,
+        startTime: slot?.startTime ?? sameRow?.startTime ?? DEFAULT_START,
+        endTime: slot?.endTime ?? sameRow?.endTime ?? DEFAULT_END,
       }),
       id: null,
     });
@@ -576,6 +636,36 @@ function TimetableWorkspace() {
                   ) : null}
                 </div>
 
+                {sectionId && scheduleType === 'REGULAR' ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-2 text-sm">
+                    <span className="text-muted-foreground">
+                      {gradeTimes ? (
+                        t('classTimes.timetableNote').replace('{grade}', gradeLabel)
+                      ) : (
+                        <>
+                          {t('classTimes.timetableNone')}{' '}
+                          <Link
+                            href="/settings/class-times"
+                            className="text-primary-strong hover:underline"
+                          >
+                            {t('classTimes.title')}
+                          </Link>
+                        </>
+                      )}
+                    </span>
+                    {gradeTimes && isDraft ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void applyClassTimes()}
+                        disabled={busy}
+                      >
+                        {t('classTimes.useClassTimes')}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+
                 {sectionId ? (
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">
@@ -596,52 +686,79 @@ function TimetableWorkspace() {
                       </thead>
                       <tbody>
                         {classNumbers.map((n) => (
-                          <tr key={n}>
-                            <td className="whitespace-nowrap border-b border-border p-2 align-top font-mono text-[11px] text-muted-foreground">
-                              Class {n}
-                            </td>
-                            {DAYS.map((d) => {
-                              const c = cell(d, n);
-                              return (
-                                <td key={d} className="border-b border-border p-1 align-top">
-                                  {c ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => openEdit(c)}
-                                      className="w-full rounded-md p-1.5 text-start text-xs"
-                                      style={{
-                                        background: `${c.subjectColor}22`,
-                                        borderInlineStart: `3px solid ${c.subjectColor}`,
-                                      }}
-                                    >
-                                      <span className="block font-medium">{c.subjectName}</span>
-                                      <span className="block text-[10px] text-muted-foreground">
-                                        {c.startTime}–{c.endTime}
-                                        {c.teacherName ? ` · ${c.teacherName}` : ' · no teacher'}
-                                      </span>
-                                      {c.locationName ? (
-                                        <span className="block text-[10px] text-accent-cool">
-                                          {c.locationName}
+                          <Fragment key={n}>
+                            <tr>
+                              <td className="whitespace-nowrap border-b border-border p-2 align-top font-mono text-[11px] text-muted-foreground">
+                                Class {n}
+                              </td>
+                              {DAYS.map((d) => {
+                                const c = cell(d, n);
+                                return (
+                                  <td key={d} className="border-b border-border p-1 align-top">
+                                    {c ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => openEdit(c)}
+                                        className="w-full rounded-md p-1.5 text-start text-xs"
+                                        style={{
+                                          background: `${c.subjectColor}22`,
+                                          borderInlineStart: `3px solid ${c.subjectColor}`,
+                                        }}
+                                      >
+                                        <span className="block font-medium">{c.subjectName}</span>
+                                        <span className="block text-[10px] text-muted-foreground">
+                                          {c.startTime}–{c.endTime}
+                                          {c.teacherName ? ` · ${c.teacherName}` : ' · no teacher'}
                                         </span>
-                                      ) : null}
-                                    </button>
-                                  ) : isDraft ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => openAdd(d, n)}
-                                      className="w-full rounded-md p-1.5 text-center text-xs text-muted-foreground hover:bg-accent"
-                                    >
-                                      +
-                                    </button>
-                                  ) : (
-                                    <span className="block p-1.5 text-center text-xs text-muted-foreground">
-                                      ·
+                                        {c.locationName ? (
+                                          <span className="block text-[10px] text-accent-cool">
+                                            {c.locationName}
+                                          </span>
+                                        ) : null}
+                                      </button>
+                                    ) : isDraft ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => openAdd(d, n)}
+                                        className="w-full rounded-md p-1.5 text-center text-xs text-muted-foreground hover:bg-accent"
+                                      >
+                                        +
+                                      </button>
+                                    ) : (
+                                      <span className="block p-1.5 text-center text-xs text-muted-foreground">
+                                        ·
+                                      </span>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                            {(() => {
+                              const b = breakAfter(n);
+                              if (!b) return null;
+                              const minutes = minutesBetween(b.startTime, b.endTime);
+                              return (
+                                <tr>
+                                  <td
+                                    colSpan={DAYS.length + 1}
+                                    className={
+                                      b.kind === 'LUNCH'
+                                        ? 'border-b border-border bg-primary-800 p-1.5 text-center text-xs text-white'
+                                        : 'border-b border-border bg-muted/50 p-1.5 text-center text-xs text-muted-foreground'
+                                    }
+                                  >
+                                    {(b.kind === 'LUNCH'
+                                      ? t('classTimes.lunchRow')
+                                      : t('classTimes.breakRow')
+                                    ).replace('{m}', String(minutes))}{' '}
+                                    <span dir="ltr" className="tabular-nums">
+                                      {b.startTime}–{b.endTime}
                                     </span>
-                                  )}
-                                </td>
+                                  </td>
+                                </tr>
                               );
-                            })}
-                          </tr>
+                            })()}
+                          </Fragment>
                         ))}
                       </tbody>
                     </table>

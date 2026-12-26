@@ -253,6 +253,12 @@ const NAV_GROUPS: NavGroup[] = [
         perm: 'finance:manage',
       },
       {
+        href: '/settings/class-times',
+        labelKey: 'nav.classTimes',
+        icon: 'settings',
+        perm: 'timetable:manage',
+      },
+      {
         href: '/settings/attendance',
         labelKey: 'nav.attendanceSettings',
         icon: 'settings',

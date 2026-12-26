@@ -73,13 +73,18 @@ export class CreateClassDto {
   @Min(1)
   classNumber!: number;
 
-  @ApiProperty({ example: '08:00' })
+  @ApiPropertyOptional({
+    example: '08:00',
+    description: "Leave out (with endTime) to take the time from the grade's class times",
+  })
+  @IsOptional()
   @Matches(HHMM, { message: 'startTime must be HH:MM' })
-  startTime!: string;
+  startTime?: string;
 
-  @ApiProperty({ example: '08:45' })
+  @ApiPropertyOptional({ example: '08:45' })
+  @IsOptional()
   @Matches(HHMM, { message: 'endTime must be HH:MM' })
-  endTime!: string;
+  endTime?: string;
 
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

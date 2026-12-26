@@ -7,6 +7,7 @@ import type {
   ExceptionType,
   RamadanConfig,
 } from './engine/scheduling-engine';
+import { parseBreaks, type ClassBreakKind } from './class-times/class-times';
 
 /** A scheduled class flattened with its joined subject/teacher/location display fields. */
 export interface LoadedClass {
@@ -51,6 +52,23 @@ export interface SectionDayData {
   classes: LoadedClass[];
   exceptions: LoadedException[];
   breaks: LoadedBreak[];
+  /**
+   * Where the breaks go when the section's grade follows class times (owner, 26 Dec 2026): each
+   * break's kind and the class it comes after. Null ⇒ the grade has none and `breaks` (the
+   * campus bell schedule) applies.
+   */
+  breakRules: BreakRule[] | null;
+}
+
+export interface BreakRule {
+  kind: ClassBreakKind;
+  afterClass: number;
+}
+
+function breakRulesOf(classTimes: { breaks: unknown } | null): BreakRule[] | null {
+  return classTimes
+    ? parseBreaks(classTimes.breaks).map((b) => ({ kind: b.kind, afterClass: b.afterClass }))
+    : null;
 }
 
 /** A teacher's scheduled class for a day, carrying the section/grade labels for the teacher card. */
@@ -195,7 +213,7 @@ export class SchedulingRepository extends TenantRepository {
     return this.run(async (tx, tenantId) => {
       const section = await tx.section.findFirst({
         where: { id: sectionId },
-        select: { grade: { select: { campusId: true } } },
+        select: { grade: { select: { campusId: true, classTimes: { select: { breaks: true } } } } },
       });
       if (!section) return null;
       const campusId = section.grade.campusId;
@@ -251,6 +269,7 @@ export class SchedulingRepository extends TenantRepository {
           note: e.note,
         })),
         breaks,
+        breakRules: breakRulesOf(section.grade.classTimes),
       };
     });
   }
@@ -298,6 +317,17 @@ export class SchedulingRepository extends TenantRepository {
       const tz = cls?.sectionTimetable.section.grade.campus.school.timezone ?? DEFAULT_TIMEZONE;
       timezoneCache.set(key, tz);
       return tz;
+    });
+  }
+
+  /** Where the breaks go for a section's grade, or null when the grade follows no class times. */
+  breakRulesForSection(sectionId: string): Promise<BreakRule[] | null> {
+    return this.run(async (tx) => {
+      const section = await tx.section.findFirst({
+        where: { id: sectionId },
+        select: { grade: { select: { classTimes: { select: { breaks: true } } } } },
+      });
+      return breakRulesOf(section?.grade.classTimes ?? null);
     });
   }
 

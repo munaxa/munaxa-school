@@ -8,6 +8,9 @@ import type { ScheduledClass, SchedulePlan } from '@prisma/client';
 import { SchedulePlanRepository } from './schedule-plan.repository';
 import { SchedulingService } from '../scheduling.service';
 import { timeToMinutes } from '../engine/scheduling-engine';
+import { ClassTimesService } from '../class-times/class-times.service';
+import { buildClassDay } from '../class-times/class-times';
+import type { ApplyClassTimesDto } from '../class-times/class-times.dto';
 import type {
   BulkReplaceSubjectDto,
   BulkReplaceTeacherDto,
@@ -26,6 +29,7 @@ export class SchedulePlanService {
   constructor(
     private readonly repo: SchedulePlanRepository,
     private readonly scheduling: SchedulingService,
+    private readonly classTimes: ClassTimesService,
   ) {}
 
   async create(dto: CreatePlanDto): Promise<SchedulePlan> {
@@ -147,14 +151,16 @@ export class SchedulePlanService {
 
   async addClass(planId: string, dto: CreateClassDto): Promise<ScheduledClass> {
     await this.assertDraft(planId);
-    this.assertTimeOrder(dto.startTime, dto.endTime);
+    const scheduleType = dto.scheduleType ?? 'REGULAR';
+    const times = await this.timesFor(dto, scheduleType);
+    this.assertTimeOrder(times.startTime, times.endTime);
     return this.repo.addClass(planId, {
       sectionId: dto.sectionId,
-      scheduleType: dto.scheduleType ?? 'REGULAR',
+      scheduleType,
       dayOfWeek: dto.dayOfWeek,
       classNumber: dto.classNumber,
-      startTime: dto.startTime,
-      endTime: dto.endTime,
+      startTime: times.startTime,
+      endTime: times.endTime,
       subjectId: dto.subjectId,
       teacherId: dto.teacherId ?? null,
       locationId: dto.locationId ?? null,
@@ -223,6 +229,65 @@ export class SchedulePlanService {
     return {
       updated: await this.repo.bulkReplaceSubject(planId, dto.fromSubjectId, dto.toSubjectId),
     };
+  }
+
+  /**
+   * Put the grade's class times on a classroom's regular timetable in a draft plan (owner, 26 Dec
+   * 2026). Times the school typed by hand are never changed silently: without `confirm` this only
+   * says how many classes would change, and the admin confirms before anything is written. Classes
+   * past the last class of the class times keep their times.
+   */
+  async applyClassTimes(planId: string, dto: ApplyClassTimesDto) {
+    await this.assertDraft(planId);
+    const rule = await this.classTimes.ruleForSection(dto.sectionId);
+    if (!rule) throw new BadRequestException("This classroom's grade has no class times yet");
+    const slots = new Map(buildClassDay(rule).classes.map((c) => [c.classNumber, c]));
+    const rows = await this.repo.sectionClasses(planId, dto.sectionId);
+    const regular = rows.filter((c) => c.scheduleType === 'REGULAR');
+    const changes: { id: string; startTime: string; endTime: string }[] = [];
+    let outside = 0;
+    for (const c of regular) {
+      const slot = slots.get(c.classNumber);
+      if (!slot) {
+        outside += 1;
+        continue;
+      }
+      if (slot.startTime !== c.startTime || slot.endTime !== c.endTime) {
+        changes.push({ id: c.id, startTime: slot.startTime, endTime: slot.endTime });
+      }
+    }
+    const result = {
+      classes: regular.length,
+      toChange: changes.length,
+      outsideClassTimes: outside,
+      changed: 0,
+    };
+    if (dto.confirm === true && changes.length) {
+      result.changed = await this.repo.setClassTimes(planId, dto.sectionId, changes);
+    }
+    return result;
+  }
+
+  /** The times a new class gets: the ones sent, else the grade's class times for its number. */
+  private async timesFor(
+    dto: CreateClassDto,
+    scheduleType: 'REGULAR' | 'RAMADAN',
+  ): Promise<{ startTime: string; endTime: string }> {
+    if (dto.startTime && dto.endTime) return { startTime: dto.startTime, endTime: dto.endTime };
+    if (dto.startTime || dto.endTime) {
+      throw new BadRequestException('Send both startTime and endTime, or neither');
+    }
+    const rule =
+      scheduleType === 'REGULAR' ? await this.classTimes.ruleForSection(dto.sectionId) : null;
+    const slot = rule
+      ? buildClassDay(rule).classes.find((c) => c.classNumber === dto.classNumber)
+      : undefined;
+    if (!slot) {
+      throw new BadRequestException(
+        "Set the class's start and end times (the grade's class times do not cover this class)",
+      );
+    }
+    return { startTime: slot.startTime, endTime: slot.endTime };
   }
 
   // ----- guards -------------------------------------------------------------
