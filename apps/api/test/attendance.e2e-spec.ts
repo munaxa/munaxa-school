@@ -13,6 +13,7 @@ import { RbacService } from '../src/auth/services/rbac.service';
 import { withPlatform } from '../src/prisma/tenant.helpers';
 import { RoleKey } from '@school/domain';
 import { AbsenceAlertWorker } from '../src/attendance/students/absence-alert.worker';
+import { StudentAttendanceRepository } from '../src/attendance/students/student-attendance.repository';
 
 const TENANT = 'bbbb2222-bbbb-2222-bbbb-222222222222';
 const PASSWORD = 'Sup3rSecret!';
@@ -477,6 +478,13 @@ describe('Attendance (e2e)', () => {
         .expect(200);
       expect(closed.body).toEqual({ state: 'DISMISSED', parentsNotified: 0 });
       expect(await absenceNotices(parentH)).toHaveLength(0);
+      // Closed by the office: the next lesson's absent mark does not ask again...
+      expect((await mark(today(), 2, studentH.id, 'ABSENT')).body.alertsWaiting).toBe(0);
+      // ...until the child is marked present, after which a real absence alerts again.
+      await mark(today(), 1, studentH.id, 'PRESENT');
+      await mark(today(), 2, studentH.id, 'PRESENT');
+      expect((await mark(today(), 3, studentH.id, 'ABSENT')).body.alertsWaiting).toBe(1);
+      await mark(today(), 3, studentH.id, 'PRESENT');
 
       // A held alert is also closed when the teacher fixes the mark.
       const studentI = await createStudent('Iyad');
@@ -491,6 +499,21 @@ describe('Attendance (e2e)', () => {
       expect(after.state).toBe('CANCELLED');
       expect(await absenceNotices(parentI)).toHaveLength(0);
       expect(await noticesOf('StudentAtSchool', parentI)).toHaveLength(0);
+    });
+
+    it('tells the parents when nobody in the office can be asked', async () => {
+      const studentL = await createStudent('Layla');
+      const parentL = await linkParent(studentL.id, 'parent-l@att.example');
+      await onBus(studentL.id);
+      await mark(today(), 1, studentL.id, 'ABSENT');
+      const repo = app.get(StudentAttendanceRepository);
+      const spy = jest.spyOn(repo, 'officeUserIds').mockResolvedValueOnce([]);
+      try {
+        expect(await waitIsOver()).toEqual({ sent: 1, held: 0 });
+      } finally {
+        spy.mockRestore();
+      }
+      expect(await absenceNotices(parentL)).toHaveLength(1);
     });
 
     it("reads the bus list when the wait ends (the driver's Undo counts)", async () => {

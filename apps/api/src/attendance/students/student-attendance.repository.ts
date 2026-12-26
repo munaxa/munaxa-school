@@ -197,8 +197,14 @@ export class StudentAttendanceRepository extends TenantRepository {
     dueAt: Date;
   }): Promise<boolean> {
     return this.runSerialized(alertLock(alert.studentId, alert.date), async (tx, tenantId) => {
+      // A held alert the office closed also blocks the day, so the office is not asked again every
+      // lesson; a present or late mark later lifts it (see correctAbsenceAlert).
       const open = await tx.studentAbsenceAlert.count({
-        where: { studentId: alert.studentId, date: alert.date, state: { in: OPEN_STATES } },
+        where: {
+          studentId: alert.studentId,
+          date: alert.date,
+          state: { in: [...OPEN_STATES, 'DISMISSED'] },
+        },
       });
       if (open > 0) return false;
       await tx.studentAbsenceAlert.create({ data: { ...alert, tenantId } });
@@ -223,6 +229,13 @@ export class StudentAttendanceRepository extends TenantRepository {
         where: { studentId, date, status: 'ABSENT' },
       });
       if (absent > 0) return none;
+      if (status === 'PRESENT' || status === 'LATE') {
+        // The child is there: a closed held alert no longer blocks a real one later that day.
+        await tx.studentAbsenceAlert.updateMany({
+          where: { studentId, date, state: 'DISMISSED' },
+          data: { state: 'CANCELLED' },
+        });
+      }
       const open = await tx.studentAbsenceAlert.findFirst({
         where: { studentId, date, state: { in: OPEN_STATES } },
         select: { id: true, state: true },

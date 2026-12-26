@@ -32,6 +32,11 @@ export interface SavedMark {
  * 4. If the alert was already sent and the mark is fixed to present or late, the parents are told
  *    "your child is at school".
  * 5. A fixed alert does not use up the day: a new absent mark later that day starts a new alert.
+ *    A held alert the office closed does block the day (no new question every lesson) until the
+ *    child is marked present or late.
+ *
+ * Known small window, accepted: a fix saved while the absence alert is still being delivered can
+ * reach the parents' phones first.
  *
  * Only today's marks (in the school's own timezone) raise alerts, so back-filling or correcting
  * past days never messages anyone. A failed delivery never fails the attendance save.
@@ -121,8 +126,14 @@ export class AbsenceAlertService {
     const decision = await this.repo.decideDueAbsenceAlert(alert, schoolToday(timeZone), timeZone);
     const day = isoDay(alert.date);
     if (decision === 'held') {
-      await this.askOffice(alert.studentId, day, alert.id);
-      return 'held';
+      if (await this.askOffice(alert.studentId, day, alert.id)) return 'held';
+      // Nobody in the office could be told: never leave a possibly missing child unreported. The
+      // parents get the alert as before.
+      const released = await this.repo.resolveHeldAbsenceAlert(alert.id, 'send', null);
+      if (!released) return 'none';
+      const told = await this.tellAbsent(alert.studentId, day);
+      if (told === 0) await this.repo.dropAbsenceAlert(alert.id);
+      return told > 0 ? 'sent' : 'none';
     }
     if (decision === 'send') {
       const told = await this.tellAbsent(alert.studentId, day);
@@ -148,6 +159,9 @@ export class AbsenceAlertService {
     if (!alert) throw new NotFoundException('This alert is no longer waiting for the office');
     if (action === 'dismiss') return { state: 'DISMISSED', parentsNotified: 0 };
     const parentsNotified = await this.tellAbsent(alert.studentId, isoDay(alert.date));
+    // Nobody was reached: give the alert back, so a later fix never sends "at school" for an alert
+    // the parents never got, and a later absent mark can try again.
+    if (parentsNotified === 0) await this.repo.dropAbsenceAlert(alert.id);
     return { state: 'SENT', parentsNotified };
   }
 
@@ -191,8 +205,11 @@ export class AbsenceAlertService {
     }
   }
 
-  /** Ask the office to check a student marked absent whom the driver had on the bus. */
-  private async askOffice(studentId: string, day: string, alertId: string): Promise<void> {
+  /**
+   * Ask the office to check a student marked absent whom the driver had on the bus. Returns false
+   * when nobody in the office could be told.
+   */
+  private async askOffice(studentId: string, day: string, alertId: string): Promise<boolean> {
     try {
       const [target, office] = await Promise.all([
         this.repo.absenceAlertTarget(studentId),
@@ -200,17 +217,19 @@ export class AbsenceAlertService {
       ]);
       if (!target || office.length === 0) {
         this.logger.warn(`Held absence alert ${alertId}: no office account to ask`);
-        return;
+        return false;
       }
-      await this.bus.emit({
+      const { recipients } = await this.bus.emit({
         type: NotificationEventType.StudentAbsentOnBus,
         recipients: { userIds: office },
         mandatory: true,
         context: { StudentName: target.nameEn, StudentNameAr: target.nameAr, AttendanceDate: day },
         data: { studentId, date: day, absenceAlertId: alertId },
       });
+      return recipients > 0;
     } catch (err) {
       this.logger.warn(`Held absence alert ${alertId}: office not told: ${(err as Error).message}`);
+      return false;
     }
   }
 }
