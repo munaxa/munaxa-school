@@ -194,6 +194,7 @@ class GradeMark {
     required this.score,
     required this.maxScore,
     required this.semesterId,
+    this.examKind,
     required this.semesterName,
     required this.semesterSequence,
     required this.createdAt,
@@ -204,6 +205,10 @@ class GradeMark {
   final double score;
   final double maxScore;
   final String? semesterId;
+
+  /// FIRST_MONTH, SECOND_MONTH, PARTICIPATION or FINAL for the school's set exams; null for a
+  /// mark a teacher named freely.
+  final String? examKind;
 
   /// Sent only once the school system includes the semester with each mark.
   final String? semesterName;
@@ -221,6 +226,7 @@ class GradeMark {
       score: n(json['score']),
       maxScore: n(json['maxScore']),
       semesterId: json['semesterId'] as String?,
+      examKind: json['examKind'] as String?,
       semesterName: semester?['name'] as String?,
       semesterSequence: (semester?['sequence'] as num?)?.toInt(),
       createdAt: DateTime.tryParse('${json['createdAt']}'),
@@ -263,6 +269,14 @@ class ParentPortalApi {
         .toList();
     marks.sort((a, b) => (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0)));
     return marks;
+  }
+
+  /// The exam kinds the child's grade has turned on, or null when the grade is not set up.
+  Future<Set<String>?> examKindsOn(String studentId) async {
+    final res = await _dio.get<Map<String, dynamic>>('/grade-records/students/$studentId/report');
+    final exams = res.data?['exams'] as List<dynamic>?;
+    if (exams == null) return null;
+    return {for (final e in exams) (e as Map<String, dynamic>)['kind'] as String};
   }
 
   // ----- Leave / absence requests -------------------------------------------

@@ -58,3 +58,10 @@ final childGradeMarksProvider = FutureProvider<List<GradeMark>>((ref) async {
   if (studentId == null) return const [];
   return ref.watch(parentPortalApiProvider).gradeMarks(studentId);
 });
+
+/// The exam kinds the selected child's grade has turned on (null: not set up).
+final childExamKindsProvider = FutureProvider<Set<String>?>((ref) async {
+  final studentId = ref.watch(selectedChildIdProvider);
+  if (studentId == null) return null;
+  return ref.watch(parentPortalApiProvider).examKindsOn(studentId);
+});

@@ -10,10 +10,28 @@ import '../student/student_ui.dart';
 import 'parent_portal_providers.dart';
 import 'parent_ui.dart';
 
+/// The school's exams in their order in a semester.
+const _examOrder = ['FIRST_MONTH', 'SECOND_MONTH', 'PARTICIPATION', 'FINAL'];
+
+int _orderOf(GradeMark m) {
+  final i = m.examKind == null ? -1 : _examOrder.indexOf(m.examKind!);
+  return i < 0 ? _examOrder.length : i;
+}
+
+/// A subject's figure as the school's grade report works it out: the school's exams add up
+/// (18/20 + 35/40 = 53/60); a subject with freely named marks takes their average percentage.
+double subjectPercent(List<GradeMark> marks) {
+  if (marks.every((m) => m.examKind != null)) {
+    final max = marks.fold<double>(0, (a, m) => a + m.maxScore);
+    if (max > 0) return marks.fold<double>(0, (a, m) => a + m.score) / max * 100;
+  }
+  return marks.fold<double>(0, (a, m) => a + m.percent) / marks.length;
+}
+
 /// Grades as Munaxa School keeps them (owner, 26 Dec 2026): each mark by the name the school
-/// gave it, out of its own maximum; a subject's figure is the average of its marks' percentages
-/// and the overall figure the average of the subjects, as in the school's grade report. Marks
-/// are grouped by semester once the school sends the semester with each mark.
+/// gave it, out of its own maximum, in exam order (first month, second month, participation,
+/// final); exams the grade has turned off are left out. Subject and overall figures follow the
+/// school's grade report, and marks are grouped by semester.
 class ParentGradesTab extends ConsumerStatefulWidget {
   const ParentGradesTab({super.key});
 
@@ -31,7 +49,10 @@ class _ParentGradesTabState extends ConsumerState<ParentGradesTab> {
     final s = ref.watch(stringsProvider);
     final f = ref.watch(formatsProvider);
     final async = ref.watch(childGradeMarksProvider);
-    final marks = async.valueOrNull ?? const <GradeMark>[];
+    final on = ref.watch(childExamKindsProvider).valueOrNull;
+    final marks = (async.valueOrNull ?? const <GradeMark>[])
+        .where((m) => on == null || m.examKind == null || on.contains(m.examKind))
+        .toList();
 
     // Semesters the school named, in their order.
     final semesters = <String, ({String name, int seq})>{};
@@ -50,8 +71,10 @@ class _ParentGradesTabState extends ConsumerState<ParentGradesTab> {
     for (final m in shown) {
       bySubject.putIfAbsent(m.subject, () => []).add(m);
     }
-    double avg(List<GradeMark> list) => list.fold<double>(0, (a, m) => a + m.percent) / list.length;
-    final subjectAvgs = {for (final e in bySubject.entries) e.key: avg(e.value)};
+    for (final list in bySubject.values) {
+      list.sort((a, b) => _orderOf(a).compareTo(_orderOf(b)));
+    }
+    final subjectAvgs = {for (final e in bySubject.entries) e.key: subjectPercent(e.value)};
     final overall = subjectAvgs.isEmpty
         ? null
         : subjectAvgs.values.fold<double>(0, (a, b) => a + b) / subjectAvgs.length;
@@ -60,7 +83,10 @@ class _ParentGradesTabState extends ConsumerState<ParentGradesTab> {
     return ParentTealPage(
       title: s.t('parent.tab.grades'),
       chip: ordered.isEmpty ? null : StudentStatusChip(text: periodName),
-      onRefresh: () async => ref.invalidate(childGradeMarksProvider),
+      onRefresh: () async {
+        ref.invalidate(childGradeMarksProvider);
+        ref.invalidate(childExamKindsProvider);
+      },
       slivers: [
         SliverToBoxAdapter(
           child: async.when(
