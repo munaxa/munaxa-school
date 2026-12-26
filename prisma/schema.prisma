@@ -675,6 +675,7 @@ model Tenant {
   specialLocations         SpecialLocation[]
   bellSchedules            BellSchedule[]
   classTimes               ClassTimes[]
+  gradeExams               GradeExam[]
   bellSchedulePeriods      BellSchedulePeriod[]
   schedulePlans            SchedulePlan[]
   sectionTimetables        SectionTimetable[]
@@ -986,6 +987,8 @@ model Grade {
   // The class times this grade follows (null: the timetable's times are typed by hand).
   classTimesId     String?            @db.Uuid
   classTimes       ClassTimes?        @relation(fields: [classTimesId], references: [id], onDelete: SetNull)
+  // Which exams this grade has each semester, and each one's mark out of (Settings > Exams).
+  exams            GradeExam[]
 
   @@unique([tenantId, campusId, level])
   @@index([tenantId, campusId])
@@ -2908,20 +2911,49 @@ model BehaviorLog {
 
 // A graded assessment. Unique per (student, subject, assessment, semester) so grade import
 // is idempotent (re-importing updates the score rather than duplicating).
+/// The exams a school can turn on for a grade, the same in each semester (owner, 26 Dec 2026).
+enum ExamKind {
+  FIRST_MONTH
+  SECOND_MONTH
+  PARTICIPATION
+  FINAL
+}
+
+/// One exam of one grade: on or off, and the mark it is out of. A grade with no rows has not been
+/// set up, and its teachers still name their own marks.
+model GradeExam {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  gradeId   String   @db.Uuid
+  kind      ExamKind
+  enabled   Boolean  @default(true)
+  maxMark   Decimal  @db.Decimal(6, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  grade  Grade  @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+
+  @@unique([gradeId, kind])
+  @@index([tenantId, gradeId])
+}
+
 model GradeRecord {
-  id         String   @id @default(uuid()) @db.Uuid
-  tenantId   String   @db.Uuid
-  studentId  String   @db.Uuid
-  sectionId  String?  @db.Uuid
-  semesterId String?  @db.Uuid
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @db.Uuid
+  studentId  String    @db.Uuid
+  sectionId  String?   @db.Uuid
+  semesterId String?   @db.Uuid
   subject    String
-  assessment String // e.g. "Midterm", "Quiz 1"
-  score      Decimal  @db.Decimal(6, 2)
-  maxScore   Decimal  @db.Decimal(6, 2)
-  weight     Decimal? @db.Decimal(5, 2)
-  gradedById String?  @db.Uuid
-  createdAt  DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+  assessment String // e.g. "Midterm", "Quiz 1"; for a set-up exam, its English name
+  // The school's exam this mark is for (Settings > Exams). Null: a mark named by the teacher.
+  examKind   ExamKind?
+  score      Decimal   @db.Decimal(6, 2)
+  maxScore   Decimal   @db.Decimal(6, 2)
+  weight     Decimal?  @db.Decimal(5, 2)
+  gradedById String?   @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(6)
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student  Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
