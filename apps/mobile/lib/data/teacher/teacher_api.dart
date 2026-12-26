@@ -111,6 +111,7 @@ class TeacherLesson {
     required this.gradeNameAr,
     this.locationName,
     this.note,
+    this.attendanceTaken = false,
   });
 
   final int classNumber;
@@ -124,6 +125,9 @@ class TeacherLesson {
   final String gradeNameAr;
   final String? locationName;
   final String? note;
+
+  /// True once any attendance is saved for this lesson on its day.
+  final bool attendanceTaken;
 
   bool get cancelled => status == 'CANCELLED';
   String classLabel(String lang) => '${lang == 'ar' ? gradeNameAr : gradeNameEn} · $sectionName';
@@ -140,6 +144,7 @@ class TeacherLesson {
     gradeNameAr: json['gradeNameAr'] as String? ?? '',
     locationName: json['locationName'] as String?,
     note: json['note'] as String?,
+    attendanceTaken: json['attendanceTaken'] as bool? ?? false,
   );
 }
 
@@ -176,6 +181,7 @@ class TeacherHomework {
     required this.dueDate,
     required this.mine,
     this.description,
+    this.markedCount = 0,
   });
 
   final String id;
@@ -186,6 +192,9 @@ class TeacherHomework {
   final bool mine;
   final String? description;
 
+  /// Students with a hand-in mark (handed in, late, missing or excused).
+  final int markedCount;
+
   factory TeacherHomework.fromJson(Map<String, dynamic> json) => TeacherHomework(
     id: json['id'] as String,
     sectionId: json['sectionId'] as String,
@@ -194,6 +203,7 @@ class TeacherHomework {
     dueDate: json['dueDate'] as String? ?? '',
     mine: json['mine'] as bool? ?? false,
     description: json['description'] as String?,
+    markedCount: (json['markedCount'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -235,6 +245,8 @@ class GradeItem {
     required this.assessment,
     required this.score,
     required this.maxScore,
+    this.examKind,
+    this.semesterId,
   });
 
   final String studentId;
@@ -243,6 +255,10 @@ class GradeItem {
   final double score;
   final double maxScore;
 
+  /// FIRST_MONTH, SECOND_MONTH, PARTICIPATION or FINAL when the school set exams per grade.
+  final String? examKind;
+  final String? semesterId;
+
   factory GradeItem.fromJson(Map<String, dynamic> json) => GradeItem(
     studentId: json['studentId'] as String,
     subject: json['subject'] as String? ?? '',
@@ -250,13 +266,54 @@ class GradeItem {
     // Prisma Decimal values arrive as strings.
     score: double.tryParse('${json['score']}') ?? 0,
     maxScore: double.tryParse('${json['maxScore']}') ?? 0,
+    examKind: json['examKind'] as String?,
+    semesterId: json['semesterId'] as String?,
+  );
+}
+
+/// One exam the school switched on for a grade, with its maximum mark.
+class GradeExam {
+  const GradeExam({required this.kind, required this.maxMark});
+
+  final String kind;
+  final double maxMark;
+
+  factory GradeExam.fromJson(Map<String, dynamic> json) => GradeExam(
+    kind: json['kind'] as String? ?? '',
+    maxMark: double.tryParse('${json['maxMark']}') ?? 0,
+  );
+}
+
+class SchoolSemester {
+  const SchoolSemester({required this.id, required this.name, required this.sequence});
+
+  final String id;
+  final String name;
+  final int sequence;
+
+  factory SchoolSemester.fromJson(Map<String, dynamic> json) => SchoolSemester(
+    id: json['id'] as String,
+    name: json['name'] as String? ?? '',
+    sequence: (json['sequence'] as num?)?.toInt() ?? 0,
   );
 }
 
 class ClassGrades {
-  const ClassGrades({required this.students, required this.records});
+  const ClassGrades({
+    required this.students,
+    required this.records,
+    this.exams,
+    this.semesters = const [],
+    this.currentSemesterId,
+  });
   final List<RosterStudent> students;
   final List<GradeItem> records;
+
+  /// The exams the school switched on for this class's grade, in order; null when the school
+  /// has not set exams per grade (then the teacher names each mark).
+  final List<GradeExam>? exams;
+  final List<SchoolSemester> semesters;
+  final String? currentSemesterId;
 
   /// Distinct (subject, assessment) pairs, newest-entered last as returned.
   List<({String subject, String assessment})> get assessments {
@@ -279,6 +336,46 @@ class ClassGrades {
         .cast<Map<String, dynamic>>()
         .map(GradeItem.fromJson)
         .toList(),
+    exams: (json['exams'] as List<dynamic>?)
+        ?.cast<Map<String, dynamic>>()
+        .map(GradeExam.fromJson)
+        .toList(),
+    semesters: ((json['semesters'] as List<dynamic>?) ?? [])
+        .cast<Map<String, dynamic>>()
+        .map(SchoolSemester.fromJson)
+        .toList(),
+    currentSemesterId: json['currentSemesterId'] as String?,
+  );
+}
+
+/// A behaviour note this teacher wrote.
+class BehaviourNote {
+  const BehaviourNote({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.points,
+    required this.date,
+    required this.student,
+    this.description,
+  });
+
+  final String id;
+  final String type; // POSITIVE | NEGATIVE | NEUTRAL
+  final String title;
+  final String? description;
+  final int points;
+  final String date;
+  final RosterStudent student;
+
+  factory BehaviourNote.fromJson(Map<String, dynamic> json) => BehaviourNote(
+    id: json['id'] as String,
+    type: json['type'] as String? ?? 'NEUTRAL',
+    title: json['title'] as String? ?? '',
+    description: json['description'] as String?,
+    points: (json['points'] as num?)?.toInt() ?? 0,
+    date: json['date'] as String? ?? '',
+    student: RosterStudent.fromJson((json['student'] as Map<String, dynamic>?) ?? const {'id': ''}),
   );
 }
 
@@ -388,27 +485,36 @@ class TeacherApi {
     return (res.data?['parentsNotified'] as num?)?.toInt() ?? 0;
   }
 
-  Future<ClassGrades> grades(String sectionId, {String? subject}) async {
+  Future<ClassGrades> grades(String sectionId, {String? subject, String? semesterId}) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/teacher/classes/$sectionId/grades',
-      queryParameters: {if (subject != null) 'subject': subject},
+      queryParameters: {
+        if (subject != null) 'subject': subject,
+        if (semesterId != null) 'semesterId': semesterId,
+      },
     );
     return ClassGrades.fromJson(res.data!);
   }
 
+  /// Saves one mark for the class. With exams set per grade, send [examKind] and [semesterId]
+  /// (the server names the mark and sets its maximum); otherwise [assessment] and [maxScore].
   Future<int> saveGrades({
     required String sectionId,
     required String subject,
-    required String assessment,
-    required double maxScore,
+    String? assessment,
+    double? maxScore,
+    String? examKind,
+    String? semesterId,
     required Map<String, double> scores,
   }) async {
     final res = await _dio.put<Map<String, dynamic>>(
       '/teacher/classes/$sectionId/grades',
       data: {
         'subject': subject,
-        'assessment': assessment,
-        'maxScore': maxScore,
+        if (examKind == null) 'assessment': assessment,
+        if (examKind == null) 'maxScore': maxScore,
+        if (examKind != null) 'examKind': examKind,
+        if (semesterId != null) 'semesterId': semesterId,
         'entries': [
           for (final e in scores.entries) {'studentId': e.key, 'score': e.value},
         ],
@@ -433,5 +539,56 @@ class TeacherApi {
       data: {'sectionId': sectionId, 'title': title, 'body': body},
     );
     return (res.data?['recipients'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Attendance already saved for one lesson: student id to status.
+  Future<Map<String, String>> savedAttendance(
+    String sectionId,
+    DateTime date,
+    int classNumber,
+  ) async {
+    final res = await _dio.get<List<dynamic>>(
+      '/attendance/students',
+      queryParameters: {
+        'sectionId': sectionId,
+        'date': isoDate(date),
+        'classNumber': '$classNumber',
+      },
+    );
+    return {
+      for (final r in (res.data ?? []).cast<Map<String, dynamic>>())
+        if (r['studentId'] is String && r['status'] is String)
+          r['studentId'] as String: r['status'] as String,
+    };
+  }
+
+  /// Behaviour notes this teacher wrote in one of their classes (last 30 days).
+  Future<List<BehaviourNote>> behaviourNotes(String sectionId) async {
+    final res = await _dio.get<List<dynamic>>('/teacher/classes/$sectionId/behavior');
+    return (res.data ?? []).cast<Map<String, dynamic>>().map(BehaviourNote.fromJson).toList();
+  }
+
+  /// Write a behaviour note (only the student's parents read it).
+  Future<void> addBehaviourNote({
+    required String studentId,
+    required String type,
+    required String title,
+    required int points,
+    required DateTime date,
+  }) async {
+    await _dio.post<Map<String, dynamic>>(
+      '/behavior',
+      data: {
+        'studentId': studentId,
+        'type': type,
+        'title': title,
+        'points': points,
+        'date': isoDate(date),
+      },
+    );
+  }
+
+  Future<void> deleteBehaviourNote(String id) async {
+    await _dio.delete<void>('/behavior/$id');
   }
 }

@@ -289,6 +289,7 @@ describe('Teacher app (e2e)', () => {
         .set(auth(teacherAToken))
         .expect(200);
       expect(day.body.classes).toHaveLength(1);
+      expect(day.body.classes[0].attendanceTaken).toBe(false);
       await http()
         .get('/api/v1/teacher/timetable?date=07/12/2026')
         .set(auth(teacherAToken))
@@ -426,6 +427,15 @@ describe('Teacher app (e2e)', () => {
         .set(auth(teacherAToken))
         .expect(200);
       expect(after.body.students[0]).toMatchObject({ handIn: 'MISSING', parentNotified: true });
+
+      // The homework list says how many students are marked.
+      const list = await http()
+        .get(`/api/v1/teacher/homework?sectionId=${sectionA}`)
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(list.body.find((h: { id: string }) => h.id === hw.body.id)).toMatchObject({
+        markedCount: 1,
+      });
     });
 
     it('marks only students of the class, only for the teacher of the subject', async () => {
@@ -734,6 +744,49 @@ describe('Teacher app (e2e)', () => {
         .set(auth(adminToken))
         .send(body(sectionB, studentB))
         .expect(200);
+
+      // The day view ticks the lesson whose attendance is now saved.
+      const day = await http()
+        .get('/api/v1/teacher/timetable?date=2026-12-07')
+        .set(auth(teacherAToken))
+        .expect(200);
+      for (const c of day.body.classes as Array<{
+        sectionId: string;
+        classNumber: number;
+        attendanceTaken: boolean;
+      }>) {
+        expect(c.attendanceTaken).toBe(c.sectionId === sectionA && c.classNumber === 1);
+      }
+    });
+
+    it('lists the behaviour notes a teacher wrote in an own class only', async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const note = await http()
+        .post('/api/v1/behavior')
+        .set(auth(teacherAToken))
+        .send({
+          studentId: studentA,
+          type: 'POSITIVE',
+          title: 'Helped a classmate',
+          points: 2,
+          date: today,
+        })
+        .expect(201);
+      const mine = await http()
+        .get(`/api/v1/teacher/classes/${sectionA}/behavior`)
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(mine.body).toEqual([
+        expect.objectContaining({
+          id: note.body.id,
+          title: 'Helped a classmate',
+          student: expect.objectContaining({ id: studentA }),
+        }),
+      ]);
+      await http()
+        .get(`/api/v1/teacher/classes/${sectionA}/behavior`)
+        .set(auth(teacherBToken))
+        .expect(403);
     });
 
     it('lists only own classes and their students on the shared lists', async () => {

@@ -141,6 +141,13 @@ export class TeacherPortalController {
     return this.service.saveGrades(sectionId, dto);
   }
 
+  @Get('classes/:sectionId/behavior')
+  @RequirePermissions(Permission.BEHAVIOR_MANAGE)
+  @ApiOperation({ summary: 'Behaviour notes this teacher wrote in one of their classes (30 days)' })
+  behavior(@Param('sectionId', ParseUUIDPipe) sectionId: string) {
+    return this.service.myBehaviorNotes(sectionId);
+  }
+
   @Get('messages/sent')
   @RequirePermissions(Permission.NOTIFICATION_SEND)
   @ApiOperation({ summary: 'Messages this teacher sent to their classes' })

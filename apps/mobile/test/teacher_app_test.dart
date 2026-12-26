@@ -48,7 +48,9 @@ class _FakeSchool extends Interceptor {
     requests.add(options);
     final path = options.path;
     Object? body;
-    if (path == '/teacher/me') {
+    if (options.method == 'DELETE') {
+      body = null;
+    } else if (path == '/teacher/me') {
       body = {
         'firstNameEn': 'Ahmed',
         'lastNameEn': 'Omar',
@@ -73,9 +75,88 @@ class _FakeSchool extends Interceptor {
             'sectionName': 'A',
             'gradeNameEn': 'Grade 5',
             'gradeNameAr': 'الخامس',
+            'attendanceTaken': true,
           },
         ],
       };
+    } else if (path == '/teacher/homework') {
+      body = [
+        {
+          'id': 'hw1',
+          'sectionId': 'sec-a',
+          'subject': 'Mathematics',
+          'title': 'Fractions, page 44',
+          'dueDate': '2020-01-05T00:00:00.000Z',
+          'mine': true,
+          'markedCount': 1,
+        },
+      ];
+    } else if (path == '/teacher/classes/sec-a/students') {
+      body = [
+        {
+          'id': 'st1',
+          'firstNameEn': 'Lina',
+          'lastNameEn': 'Haddad',
+          'firstNameAr': 'لينا',
+          'lastNameAr': 'حداد',
+        },
+        {
+          'id': 'st2',
+          'firstNameEn': 'Omar',
+          'lastNameEn': 'Khalil',
+          'firstNameAr': 'عمر',
+          'lastNameAr': 'خليل',
+        },
+      ];
+    } else if (path == '/teacher/classes/sec-a/behavior') {
+      body = [
+        {
+          'id': 'n1',
+          'type': 'POSITIVE',
+          'title': 'Helped a classmate',
+          'points': 2,
+          'date': '2026-12-24T00:00:00.000Z',
+          'student': {
+            'id': 'st1',
+            'firstNameEn': 'Lina',
+            'lastNameEn': 'Haddad',
+            'firstNameAr': 'لينا',
+            'lastNameAr': 'حداد',
+          },
+        },
+      ];
+    } else if (path == '/teacher/classes/sec-a/grades') {
+      body = {
+        'students': [
+          {
+            'id': 'st1',
+            'firstNameEn': 'Lina',
+            'lastNameEn': 'Haddad',
+            'firstNameAr': 'لينا',
+            'lastNameAr': 'حداد',
+          },
+        ],
+        'records': [
+          {
+            'studentId': 'st1',
+            'subject': 'Mathematics',
+            'assessment': 'First month exam',
+            'score': '18',
+            'maxScore': '20',
+            'examKind': 'FIRST_MONTH',
+          },
+        ],
+        'exams': [
+          {'kind': 'FIRST_MONTH', 'maxMark': 20},
+          {'kind': 'FINAL', 'maxMark': 40},
+        ],
+        'semesters': [
+          {'id': 'sem1', 'name': 'First semester', 'sequence': 1},
+        ],
+        'currentSemesterId': 'sem1',
+      };
+    } else if (path.startsWith('/attendance/students')) {
+      body = <Object>[];
     } else if (path == '/teacher/messages/sent') {
       body = <Object>[];
     } else if (path == '/teacher/messages') {
@@ -122,14 +203,16 @@ void main() {
     await tester.pumpWidget(_app(fake, const TeacherShell()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Hello, Ahmed Omar'), findsOneWidget);
-    expect(find.text('Mathematics'), findsOneWidget);
-    expect(find.textContaining('09:00–09:45'), findsOneWidget);
+    // A greeting with the teacher's first name, and the day's lesson with its saved attendance.
+    expect(find.textContaining(', Ahmed'), findsOneWidget);
+    expect(find.text('Mathematics'), findsWidgets);
+    expect(find.text('09:45'), findsWidgets);
+    expect(find.text('Taken'), findsOneWidget);
 
-    await tester.tap(find.text('My classes').last);
+    await tester.tap(find.text('Classes').last);
     await tester.pumpAndSettle();
     expect(find.text('Grade 5 · A'), findsOneWidget);
-    expect(find.textContaining('2 students'), findsOneWidget);
+    expect(find.text('2 students'), findsOneWidget);
 
     // The app never calls the school-wide lists or any admin endpoint.
     final paths = fake.requests.map((r) => r.path).toSet();
@@ -138,6 +221,60 @@ void main() {
       isTrue,
       reason: 'unexpected calls: $paths',
     );
+  });
+
+  testWidgets('the Homework tab shows how many hand-ins are marked', (tester) async {
+    final fake = _FakeSchool();
+    await tester.pumpWidget(_app(fake, const TeacherShell()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Homework').last);
+    await tester.pumpAndSettle();
+    expect(find.text('To check'), findsOneWidget);
+    expect(find.text('Fractions, page 44'), findsOneWidget);
+    expect(find.text('1 of 2 marked'), findsOneWidget);
+  });
+
+  testWidgets('class page: exams from the school, and a note deleted only after asking', (
+    tester,
+  ) async {
+    final fake = _FakeSchool();
+    await tester.pumpWidget(_app(fake, const TeacherShell()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Classes').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grade 5 · A'));
+    await tester.pumpAndSettle();
+
+    // Marks follow the exams the school switched on for the grade, out of its maximum.
+    await tester.tap(find.text('Marks'));
+    await tester.pumpAndSettle();
+    expect(find.text('First month exam'), findsOneWidget);
+    expect(find.text('out of 20'), findsOneWidget);
+    expect(find.text('Final exam'), findsOneWidget);
+    expect(find.text('All entered'), findsOneWidget);
+
+    await tester.tap(find.text('Behaviour'));
+    await tester.pumpAndSettle();
+    expect(find.text("Only the student's parents read it"), findsOneWidget);
+    expect(find.text('Lina Haddad'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('More').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Delete this note?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(fake.requests.where((r) => r.method == 'DELETE'), isEmpty);
+
+    await tester.tap(find.byTooltip('More').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete').last);
+    await tester.pumpAndSettle();
+    expect(fake.requests.where((r) => r.method == 'DELETE').single.path, '/behavior/n1');
   });
 
   testWidgets('sends a class message to the chosen class', (tester) async {
