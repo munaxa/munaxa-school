@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -20,9 +21,8 @@ import 'student_providers.dart';
 /// The student's own bus view, read once for the Today screen's bus row.
 final _myBusProvider = FutureProvider<FamilyBusView>((ref) => ref.watch(busApiProvider).myBus());
 
-/// Student "Today" tab. Its signature is the notebook card: the next class, and a pencil
-/// that writes its way along the day's classes as the day goes on (the Student app icon is a
-/// pencil). Below it: homework, progress and the bus. It owns its header, so [StudentShell]
+/// Student "Today" tab. Its signature is the notebook card: the class on now with a countdown
+/// to its end, over a bar of the day's classes. Below it: homework, progress and the bus. It owns its header, so [StudentShell]
 /// shows no app bar on this tab.
 class StudentDashboardTab extends ConsumerWidget {
   const StudentDashboardTab({super.key, this.onOpenHomework, this.onOpenTimetable});
@@ -141,13 +141,46 @@ int? _minutes(String hhmm) {
   return h == null || m == null ? null : h * 60 + m;
 }
 
-class _NotebookCard extends ConsumerWidget {
+/// The class card: what is on now (or next), a timer counting down to the end of the class
+/// (or to the start of the next one), and a bar of the day's classes that fills as they pass.
+class _NotebookCard extends ConsumerStatefulWidget {
   const _NotebookCard({this.onOpenTimetable});
 
   final VoidCallback? onOpenTimetable;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_NotebookCard> createState() => _NotebookCardState();
+}
+
+class _NotebookCardState extends ConsumerState<_NotebookCard> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // The countdown moves every second.
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  /// "23:41", or "1:05:09" when an hour or more is left.
+  static String _clock(int seconds) {
+    final h = seconds ~/ 3600;
+    final m = (seconds % 3600) ~/ 60;
+    final s = seconds % 60;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
     final f = ref.watch(formatsProvider);
     final theme = Theme.of(context);
@@ -161,7 +194,7 @@ class _NotebookCard extends ConsumerWidget {
             painter: _PaperPainter(
               paper: dark
                   ? colors.surfaceContainerHigh
-                  : Color.alphaBlend(_Pencil.wood.withValues(alpha: 0.05), colors.surface),
+                  : Color.alphaBlend(_Warm.light.withValues(alpha: 0.05), colors.surface),
               rule: colors.outlineVariant.withValues(alpha: 0.6),
               margin: colors.error.withValues(alpha: 0.3),
               border: colors.outlineVariant,
@@ -178,7 +211,7 @@ class _NotebookCard extends ConsumerWidget {
 
     // Today's classes; when today has none, or they are over, the next school day's.
     final now = DateTime.now();
-    final nowMin = now.hour * 60 + now.minute;
+    final nowSec = now.hour * 3600 + now.minute * 60 + now.second;
     var day = now;
     var classes = <TimetableEntry>[];
     for (var i = 0; i < 8; i++) {
@@ -186,7 +219,7 @@ class _NotebookCard extends ConsumerWidget {
       final name = _apiDays[day.weekday - 1];
       final list = entries.where((e) => e.dayOfWeek.toUpperCase() == name).toList()
         ..sort((a, b) => a.classNumber.compareTo(b.classNumber));
-      final over = i == 0 && list.isNotEmpty && (_minutes(list.last.endTime) ?? 0) <= nowMin;
+      final over = i == 0 && list.isNotEmpty && (_minutes(list.last.endTime) ?? 0) * 60 <= nowSec;
       if (list.isNotEmpty && !over) {
         classes = list;
         break;
@@ -198,11 +231,13 @@ class _NotebookCard extends ConsumerWidget {
     }
 
     final isToday = DateUtils.isSameDay(day, now);
-    final starts = [for (final c in classes) _minutes(c.startTime) ?? 0];
-    final ends = [for (final c in classes) _minutes(c.endTime) ?? 0];
+    final starts = [for (final c in classes) (_minutes(c.startTime) ?? 0) * 60];
+    final ends = [for (final c in classes) (_minutes(c.endTime) ?? 0) * 60];
 
-    // Which class to show, and the line above it.
+    // The class to show, the line above it, and the countdown.
     var index = 0;
+    var inClass = false;
+    int? secondsLeft;
     final String eyebrow;
     if (!isToday) {
       eyebrow = s.f('student.home.firstOn', {
@@ -210,45 +245,88 @@ class _NotebookCard extends ConsumerWidget {
         'time': classes.first.startTime,
       });
     } else {
-      index = ends.indexWhere((end) => end > nowMin);
+      index = ends.indexWhere((end) => end > nowSec);
       if (index < 0) index = classes.length - 1;
-      final start = starts[index];
-      if (start <= nowMin) {
-        eyebrow = s.f('student.home.now', {'time': classes[index].endTime});
-      } else if (start - nowMin <= 60) {
-        eyebrow = s.f('student.home.startsIn', {'n': f.number(start - nowMin)});
-      } else {
-        eyebrow = s.f('student.home.startsAt', {'time': classes[index].startTime});
-      }
+      inClass = starts[index] <= nowSec;
+      secondsLeft = (inClass ? ends[index] : starts[index]) - nowSec;
+      eyebrow = inClass
+          ? s.f('student.home.nowClass', {'n': f.number(index + 1), 'of': f.number(classes.length)})
+          : index == 0
+              ? s.t('student.home.firstClass')
+              : s.f('student.home.nextAfterBreak', {'n': f.number(index + 1)});
     }
     final current = classes[index];
 
-    // How far the pencil has written along the day: 0 before the first class, 1 after the last.
-    final dayStart = starts.first;
-    final dayEnd = ends.last;
-    final progress = !isToday || dayEnd <= dayStart
-        ? 0.0
-        : ((nowMin - dayStart) / (dayEnd - dayStart)).clamp(0.0, 1.0);
+    // How much of each class has passed: 1 done, 0 not started, in between for the one on now.
+    final filled = [
+      for (var i = 0; i < classes.length; i++)
+        !isToday
+            ? 0.0
+            : ((nowSec - starts[i]) / math.max(1, ends[i] - starts[i])).clamp(0.0, 1.0),
+    ];
 
     final accent = dark ? colors.primaryFixedDim : colors.primary;
     final teacher = current.teacherName;
     // Kept left to right inside Arabic text (a left-to-right isolate).
     final times = '\u2066${current.startTime} – ${current.endTime}\u2069';
+    final left = secondsLeft;
     return card([
       Text(eyebrow, style: theme.textTheme.labelLarge?.copyWith(color: accent, fontWeight: FontWeight.w600)),
       const SizedBox(height: AppSpace.xxs),
-      Text(
-        current.subject,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700, color: accent),
-      ),
-      Text(
-        teacher == null ? times : '$times · $teacher',
-        style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  current.subject,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700, color: accent),
+                ),
+                Text(
+                  teacher == null ? times : '$times · $teacher',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          if (left != null) ...[
+            const SizedBox(width: AppSpace.md),
+            Semantics(
+              liveRegion: false,
+              label: inClass ? s.t('student.home.leftLabel') : s.t('student.home.startsLabel'),
+              value: _clock(left),
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      _clock(left),
+                      textDirection: TextDirection.ltr,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: inClass ? (dark ? _Warm.dark : _Warm.ink) : colors.onSurface,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      inClass ? s.t('student.home.left') : s.t('student.home.toStart'),
+                      style: theme.textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
       const SizedBox(height: AppSpace.lg),
-      _PencilTrack(progress: progress, labels: [for (final c in classes) c.subject], current: index),
+      _ClassBar(filled: filled, labels: [for (final c in classes) c.subject], current: index),
       const SizedBox(height: AppSpace.md),
       Row(
         children: [
@@ -259,7 +337,7 @@ class _NotebookCard extends ConsumerWidget {
             ),
           ),
           FilledButton(
-            onPressed: onOpenTimetable,
+            onPressed: widget.onOpenTimetable,
             style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
             child: Text(s.t('student.tab.timetable')),
           ),
@@ -319,22 +397,18 @@ class _PaperPainter extends CustomPainter {
       old.paper != paper || old.rule != rule || old.margin != margin || old.border != border || old.rtl != rtl;
 }
 
-/// The pencil's colours, from the Student app icon.
-abstract final class _Pencil {
-  static const wood = Color(0xFFE29020); // platform school palette `accent-warm` (light)
-  static const body = Color(0xFFFFBB71); // platform school palette `accent-warm` (dark)
-  static const tip = Color(0xFFF4D7A6);
-  static const lead = Color(0xFF3A3A3A);
-  static const band = Color(0xFFC9CDD2);
-  static const eraser = Color(0xFFF28BA8);
-  static const ink = Color(0xFF8A5A00); // text on the warm chip in light mode
+/// The warm accent of the platform school palette (`accent-warm`).
+abstract final class _Warm {
+  static const light = Color(0xFFE29020); // accent-warm, light scheme
+  static const dark = Color(0xFFFFBB71); // accent-warm, dark scheme
+  static const ink = Color(0xFF8A5A00); // text on the warm accent in light mode
 }
 
-/// The day's classes on a line, with a pencil that has written up to [progress].
-class _PencilTrack extends StatelessWidget {
-  const _PencilTrack({required this.progress, required this.labels, required this.current});
+/// One segment per class of the day: full when the class is over, filling while it is on.
+class _ClassBar extends StatelessWidget {
+  const _ClassBar({required this.filled, required this.labels, required this.current});
 
-  final double progress;
+  final List<double> filled;
   final List<String> labels;
   final int current;
 
@@ -342,29 +416,35 @@ class _PencilTrack extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    return Column(
-      children: [
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: progress),
-          duration: reduce ? Duration.zero : const Duration(milliseconds: 900),
-          curve: Curves.easeOutCubic,
-          builder: (context, value, _) => CustomPaint(
-            size: const Size.fromHeight(30),
-            painter: _TrackPainter(
-              progress: value,
-              track: colors.outlineVariant,
-              rtl: Directionality.of(context) == TextDirection.rtl,
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpace.xs),
-        Row(
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              Expanded(
+    final fill = theme.brightness == Brightness.dark ? _Warm.dark : _Warm.light;
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: Column(
                   children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: SizedBox(
+                        height: 8,
+                        width: double.infinity,
+                        child: Stack(
+                          children: [
+                            Positioned.fill(child: ColoredBox(color: colors.outlineVariant)),
+                            FractionallySizedBox(
+                              alignment: AlignmentDirectional.centerStart,
+                              widthFactor: filled[i],
+                              heightFactor: 1,
+                              child: ColoredBox(color: fill),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
                     Text(
                       '${i + 1}',
                       style: theme.textTheme.labelMedium?.copyWith(
@@ -381,60 +461,11 @@ class _PencilTrack extends StatelessWidget {
                   ],
                 ),
               ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _TrackPainter extends CustomPainter {
-  _TrackPainter({required this.progress, required this.track, required this.rtl});
-
-  final double progress;
-  final Color track;
-  final bool rtl;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = size.height / 2;
-    const inset = 14.0;
-    final w = size.width - inset * 2;
-    double xAt(double t) => rtl ? size.width - inset - w * t : inset + w * t;
-
-    final base = Paint()
-      ..color = track
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(xAt(0), y), Offset(xAt(1), y), base);
-    if (progress > 0) {
-      canvas.drawLine(Offset(xAt(0), y), Offset(xAt(progress), y), base..color = _Pencil.wood);
-    }
-
-    // The pencil, its tip at the written end, tilted a little the way a hand holds it.
-    canvas.save();
-    canvas.translate(xAt(progress), y);
-    if (rtl) canvas.scale(-1, 1);
-    canvas.rotate(-math.pi / 22);
-    final p = Paint();
-    canvas.drawPath(Path()..moveTo(0, 0)..lineTo(11, -6)..lineTo(11, 6)..close(), p..color = _Pencil.tip);
-    canvas.drawPath(Path()..moveTo(0, 0)..lineTo(4, -2.2)..lineTo(4, 2.2)..close(), p..color = _Pencil.lead);
-    canvas.drawRect(const Rect.fromLTWH(11, -6, 32, 12), p..color = _Pencil.body);
-    canvas.drawRect(const Rect.fromLTWH(11, -1.5, 32, 3), p..color = _Pencil.wood);
-    canvas.drawRect(const Rect.fromLTWH(43, -6, 5, 12), p..color = _Pencil.band);
-    canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        const Rect.fromLTWH(48, -6, 8, 12),
-        topRight: const Radius.circular(4),
-        bottomRight: const Radius.circular(4),
+            ),
+        ],
       ),
-      p..color = _Pencil.eraser,
     );
-    canvas.restore();
   }
-
-  @override
-  bool shouldRepaint(_TrackPainter old) => old.progress != progress || old.track != track || old.rtl != rtl;
 }
 
 // Shared pieces ------------------------------------------------------------------------------
@@ -606,7 +637,7 @@ class _HomeworkRow extends ConsumerWidget {
             const SizedBox(width: AppSpace.sm),
             DecoratedBox(
               decoration: BoxDecoration(
-                color: urgent ? _Pencil.body.withValues(alpha: dark ? 0.22 : 0.4) : colors.primaryContainer,
+                color: urgent ? _Warm.dark.withValues(alpha: dark ? 0.22 : 0.4) : colors.primaryContainer,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Padding(
@@ -615,7 +646,7 @@ class _HomeworkRow extends ConsumerWidget {
                   label,
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: urgent ? (dark ? _Pencil.body : _Pencil.ink) : colors.onPrimaryContainer,
+                    color: urgent ? (dark ? _Warm.dark : _Warm.ink) : colors.onPrimaryContainer,
                   ),
                 ),
               ),
@@ -778,7 +809,7 @@ class _StreakPips extends StatelessWidget {
               child: Container(
                 height: 8,
                 decoration: BoxDecoration(
-                  color: i < math.min(days, 7) ? _Pencil.wood : off,
+                  color: i < math.min(days, 7) ? _Warm.light : off,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
@@ -817,8 +848,8 @@ class _AttendanceBar extends StatelessWidget {
           );
     return ExcludeSemantics(
       child: Row(children: [
-        part(present, _Pencil.wood),
-        part(late, _Pencil.body.withValues(alpha: 0.6)),
+        part(present, _Warm.light),
+        part(late, _Warm.dark.withValues(alpha: 0.6)),
         part(absent, colors.error),
       ]),
     );
