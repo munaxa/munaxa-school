@@ -12,10 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
-import {
-  RequireAnyPermission,
-  RequirePermissions,
-} from '../../auth/decorators/require-permissions.decorator';
+import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 import { ClassTimesService } from './class-times.service';
 import { CreateClassTimesDto, SaveClassTimesDto } from './class-times.dto';
 
@@ -26,7 +23,7 @@ export class ClassTimesController {
   constructor(private readonly service: ClassTimesService) {}
 
   @Get()
-  @RequireAnyPermission(Permission.TIMETABLE_MANAGE, Permission.TIMETABLE_READ)
+  @RequirePermissions(Permission.TIMETABLE_MANAGE)
   @ApiQuery({ name: 'campusId', required: true })
   @ApiOperation({ summary: "A campus's class times and its grades" })
   list(@Query('campusId', ParseUUIDPipe) campusId: string) {

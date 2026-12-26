@@ -256,7 +256,7 @@ const NAV_GROUPS: NavGroup[] = [
         href: '/settings/class-times',
         labelKey: 'nav.classTimes',
         icon: 'settings',
-        perm: 'timetable:read',
+        perm: 'timetable:manage',
       },
       {
         href: '/settings/attendance',

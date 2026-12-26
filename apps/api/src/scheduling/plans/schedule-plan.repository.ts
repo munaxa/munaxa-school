@@ -355,7 +355,8 @@ export class SchedulePlanRepository extends TenantRepository {
       let count = 0;
       for (const c of changes) {
         const res = await tx.scheduledClass.updateMany({
-          where: { id: c.id, sectionTimetable: { planId, sectionId } },
+          // Only while the plan is still a draft, so a publish that lands in between is untouched.
+          where: { id: c.id, sectionTimetable: { planId, sectionId, plan: { status: 'DRAFT' } } },
           data: { startTime: c.startTime, endTime: c.endTime },
         });
         count += res.count;

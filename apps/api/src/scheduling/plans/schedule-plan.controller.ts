@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import {
@@ -143,7 +154,7 @@ export class SchedulePlanController {
   @Post(':id/apply-class-times')
   @HttpCode(200)
   @RequirePermissions(Permission.TIMETABLE_MANAGE)
-  applyClassTimes(@Param('id') id: string, @Body() dto: ApplyClassTimesDto) {
+  applyClassTimes(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ApplyClassTimesDto) {
     return this.service.applyClassTimes(id, dto);
   }
 

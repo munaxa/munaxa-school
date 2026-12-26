@@ -90,8 +90,11 @@ export class SchedulingService {
       scheduleType,
       dayOfWeek,
     });
+    // Class times describe the regular day; a Ramadan day keeps the campus bell windows.
     const windows: BreakWindow[] = data?.breakRules
-      ? breaksForDay(day.classes, data.breakRules).map(toWindow)
+      ? scheduleType === 'REGULAR'
+        ? breaksForDay(day.classes, data.breakRules).map(toWindow)
+        : []
       : (data?.breaks ?? []);
     return buildLiveContext(day, minutes, windows);
   }

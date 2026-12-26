@@ -255,6 +255,10 @@ describe('Class times per grade (e2e)', () => {
       .send({ campusId, ...lowerGrades([]) })
       .expect(403);
     await http()
+      .get(`/api/v1/schedule/class-times?campusId=${campusId}`)
+      .set(auth(studentToken))
+      .expect(403);
+    await http()
       .put(`/api/v1/schedule/class-times/${classTimesId}`)
       .set(auth(otherAdminToken))
       .send(lowerGrades([]))
