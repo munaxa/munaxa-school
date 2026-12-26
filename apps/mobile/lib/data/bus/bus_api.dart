@@ -84,11 +84,15 @@ class FamilyBus {
   );
 }
 
+/// `tripRound` of a morning trip; 1 and 2 are the afternoon 1st and 2nd trips.
+const morningTrip = 0;
+
 /// What a parent (for one child) or a student sees: route, stop and the bus.
 class FamilyBusView {
   const FamilyBusView({
     required this.assigned,
     this.routeName,
+    this.morningTime,
     this.round1Time,
     this.round2Time,
     this.tripRound,
@@ -98,8 +102,15 @@ class FamilyBusView {
 
   final bool assigned;
   final String? routeName;
+
+  /// The morning trip: one trip that carries every student on the route.
+  final String? morningTime;
+
+  /// The afternoon 1st and 2nd trips.
   final String? round1Time;
   final String? round2Time;
+
+  /// The afternoon trip this child rides: 1, 2, 3 (both) or null.
   final int? tripRound;
   final BusStopInfo? stop;
   final List<FamilyBus> buses;
@@ -118,6 +129,7 @@ class FamilyBusView {
     return FamilyBusView(
       assigned: true,
       routeName: route['name'] as String?,
+      morningTime: route['morningTime'] as String?,
       round1Time: route['round1Time'] as String?,
       round2Time: route['round2Time'] as String?,
       tripRound: (json['tripRound'] as num?)?.toInt(),
@@ -140,6 +152,7 @@ class DriverBus {
     this.label,
     this.tripRound,
     this.routeName,
+    this.morningTime,
     this.round1Time,
     this.round2Time,
     this.stops = const [],
@@ -150,8 +163,13 @@ class DriverBus {
   final String id;
   final String plateNumber;
   final String? label;
+
+  /// The afternoon trip this bus serves: 1, 2, or null for both.
   final int? tripRound;
   final String? routeName;
+
+  /// The morning trip time, then the afternoon 1st and 2nd trip times ("HH:MM").
+  final String? morningTime;
   final String? round1Time;
   final String? round2Time;
   final List<BusStopInfo> stops;
@@ -168,6 +186,7 @@ class DriverBus {
       label: json['label'] as String?,
       tripRound: (json['tripRound'] as num?)?.toInt(),
       routeName: route?['name'] as String?,
+      morningTime: route?['morningTime'] as String?,
       round1Time: route?['round1Time'] as String?,
       round2Time: route?['round2Time'] as String?,
       stops: [

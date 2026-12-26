@@ -189,7 +189,8 @@ const Map<String, Map<String, String>> _catalog = {
   },
   'reset.setupTitle': {'en': 'Set up your password', 'ar': 'إعداد كلمة المرور'},
   'reset.setupBody': {
-    'en': 'Type the organisation, your employee number and the 8-digit setup code your administrator gave you.',
+    'en':
+        'Type the organisation, your employee number and the 8-digit setup code your administrator gave you.',
     'ar': 'اكتب المؤسسة ورقمك الوظيفي ورمز الإعداد المكوّن من 8 أرقام الذي أعطاك إياه المسؤول.',
   },
   'reset.setupCode': {'en': 'Setup code', 'ar': 'رمز الإعداد'},
@@ -236,7 +237,8 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'البريد الإلكتروني وكلمة المرور غير متطابقين. تحقّق منهما وحاول مجددًا.',
   },
   'auth.form.error.passkey_required': {
-    'en': 'Your school signs you in with a passkey, not a password. Continue in the browser to use it.',
+    'en':
+        'Your school signs you in with a passkey, not a password. Continue in the browser to use it.',
     'ar': 'تسجّلك مدرستك بمفتاح مرور وليس بكلمة مرور. تابع في المتصفح لاستخدامه.',
   },
   'auth.form.error.invalid_code': {
@@ -499,7 +501,10 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'يصل لأولياء أمور من لم يسلّم إشعار واحد.',
   },
   'handIn.parentNotified': {'en': 'Parent told', 'ar': 'تم إبلاغ ولي الأمر'},
-  'handIn.saved': {'en': 'Saved. {n} parents told.', 'ar': 'تم الحفظ. تم إبلاغ {n} من أولياء الأمور.'},
+  'handIn.saved': {
+    'en': 'Saved. {n} parents told.',
+    'ar': 'تم الحفظ. تم إبلاغ {n} من أولياء الأمور.',
+  },
   'handIn.savedNoParents': {'en': 'Saved.', 'ar': 'تم الحفظ.'},
   'teacher.remove': {'en': 'Remove', 'ar': 'حذف'},
   'teacher.subject': {'en': 'Subject', 'ar': 'المادة'},
@@ -667,9 +672,11 @@ const Map<String, Map<String, String>> _catalog = {
   'bus.yourStop': {'en': 'Your stop', 'ar': 'محطتك'},
   'bus.pickupAt': {'en': 'Pickup {t}', 'ar': 'الصعود {t}'},
   'bus.route': {'en': 'Route', 'ar': 'المسار'},
-  'bus.round1': {'en': '1st trip', 'ar': 'الرحلة الأولى'},
-  'bus.round2': {'en': '2nd trip', 'ar': 'الرحلة الثانية'},
-  'bus.roundBoth': {'en': 'Both trips', 'ar': 'الرحلتان'},
+  // One morning trip carries everyone; the afternoon has a 1st and a 2nd trip (owner, 26 Dec).
+  'bus.morning': {'en': 'Morning trip', 'ar': 'رحلة الصباح'},
+  'bus.round1': {'en': 'Afternoon 1st trip', 'ar': 'رحلة العودة الأولى'},
+  'bus.round2': {'en': 'Afternoon 2nd trip', 'ar': 'رحلة العودة الثانية'},
+  'bus.roundBoth': {'en': 'Both afternoon trips', 'ar': 'رحلتا العودة'},
   'bus.notAssigned': {'en': 'Not on a school bus route', 'ar': 'غير مسجّل في مسار حافلة مدرسية'},
   'bus.notAssignedHint': {
     'en': 'If this is wrong, ask the school office to add the route.',
@@ -686,6 +693,41 @@ const Map<String, Map<String, String>> _catalog = {
 
   // Munaxa Driver
   'driver.hello': {'en': 'Hello, {name}', 'ar': 'مرحبًا، {name}'},
+  'driver.goodMorning': {'en': 'Good morning, {name}', 'ar': 'صباح الخير، {name}'},
+  'driver.goodAfternoon': {'en': 'Good afternoon, {name}', 'ar': 'مساء الخير، {name}'},
+  'driver.tab.trip': {'en': 'Trip', 'ar': 'الرحلة'},
+  'driver.tab.route': {'en': 'Route', 'ar': 'المسار'},
+  'driver.tab.you': {'en': 'You', 'ar': 'أنت'},
+  'driver.morning': {'en': 'Morning', 'ar': 'الصباح'},
+  'driver.afternoon': {'en': 'Afternoon', 'ar': 'العودة'},
+  'driver.trip1': {'en': '1st trip', 'ar': 'الرحلة الأولى'},
+  'driver.trip2': {'en': '2nd trip', 'ar': 'الرحلة الثانية'},
+  'driver.morningTrip': {'en': 'Morning trip', 'ar': 'رحلة الصباح'},
+  'driver.afternoonTrip1': {'en': 'Afternoon · 1st trip', 'ar': 'العودة · الرحلة الأولى'},
+  'driver.afternoonTrip2': {'en': 'Afternoon · 2nd trip', 'ar': 'العودة · الرحلة الثانية'},
+  'driver.pickups': {'en': 'Pickups', 'ar': 'محطات الصعود'},
+  'driver.dropoffs': {'en': 'Drop-offs', 'ar': 'محطات النزول'},
+  'driver.firstPickup': {'en': 'first pickup {t}', 'ar': 'أول صعود {t}'},
+  'driver.leavesSchool': {'en': 'leaves school {t}', 'ar': 'تغادر المدرسة {t}'},
+  'driver.onTripLabel': {'en': 'On trip for', 'ar': 'في الرحلة منذ'},
+  'driver.minUnit': {'en': 'min', 'ar': 'د'},
+  'driver.hourUnit': {'en': 'h', 'ar': 'س'},
+  'driver.sharingSent': {
+    'en': 'Sharing location · sent {n} s ago',
+    'ar': 'مشاركة الموقع · أُرسل قبل {n} ث',
+  },
+  'driver.noSignal': {
+    'en': 'No signal · {n} places saved, sent when back',
+    'ar': 'لا إشارة · {n} موقعًا محفوظًا، تُرسل عند عودتها',
+  },
+  'driver.role': {'en': 'Driver', 'ar': 'سائق'},
+  'driver.myBus': {'en': 'My bus', 'ar': 'حافلتي'},
+  'driver.settings': {'en': 'Settings', 'ar': 'الإعدادات'},
+  'driver.language': {'en': 'Language', 'ar': 'اللغة'},
+  'driver.signOutAfterTrip': {'en': 'End the trip first', 'ar': 'أنهِ الرحلة أولًا'},
+  'driver.busesToday': {'en': '{n} buses are yours', 'ar': '{n} حافلات مخصّصة لك'},
+  'driver.busyShort': {'en': 'Another driver is on it', 'ar': 'سائق آخر يقودها'},
+  'driver.tripsADay': {'en': '{n} stops · {t} trips a day', 'ar': '{n} محطات · {t} رحلات يوميًا'},
   'driver.yourBus': {'en': 'Your bus', 'ar': 'حافلتك'},
   'driver.chooseBus': {'en': 'Choose your bus', 'ar': 'اختر حافلتك'},
   'driver.stops': {'en': '{n} stops', 'ar': '{n} محطات'},
@@ -696,8 +738,8 @@ const Map<String, Map<String, String>> _catalog = {
   'driver.ending': {'en': 'Ending…', 'ar': 'جارٍ الإنهاء…'},
   'driver.endConfirmTitle': {'en': 'End this trip?', 'ar': 'إنهاء هذه الرحلة؟'},
   'driver.endConfirmBody': {
-    'en': 'Families will stop seeing the bus.',
-    'ar': 'لن يرى الأهالي الحافلة بعد ذلك.',
+    'en': 'Families will stop seeing the bus. Start a new trip for the next run.',
+    'ar': 'لن يرى الأهالي الحافلة بعد ذلك. ابدأ رحلة جديدة للمشوار التالي.',
   },
   'driver.cancel': {'en': 'Keep driving', 'ar': 'متابعة القيادة'},
   'driver.sharing': {'en': 'Sharing location', 'ar': 'مشاركة الموقع'},
@@ -711,8 +753,10 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'لا توجد إشارة. سيُرسل {n} موقعًا عند عودة الإشارة.',
   },
   'driver.privacy': {
-    'en': 'Families see the bus only between Start and End. It also stops by itself after 3 hours.',
-    'ar': 'يرى الأهالي الحافلة فقط بين البدء والإنهاء. وتتوقف المشاركة تلقائيًا بعد 3 ساعات.',
+    'en':
+        'Your location is shared only while a trip is on, and stops by itself after 3 hours. Families of children on this bus see the bus, nothing else.',
+    'ar':
+        'يُشارَك موقعك أثناء الرحلة فقط، ويتوقف تلقائيًا بعد 3 ساعات. يرى أهالي طلاب هذه الحافلة موقع الحافلة فقط.',
   },
   'driver.noBus': {'en': 'No bus is assigned to you yet', 'ar': 'لم تُخصَّص لك حافلة بعد'},
   'driver.noBusHint': {

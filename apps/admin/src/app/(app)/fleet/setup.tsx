@@ -312,7 +312,14 @@ function RoutesCard({
 }) {
   const toast = useToast();
   const { t } = useI18n();
-  const EMPTY = { name: '', description: '', academicYearId: '', round1Time: '', round2Time: '' };
+  const EMPTY = {
+    name: '',
+    description: '',
+    academicYearId: '',
+    morningTime: '',
+    round1Time: '',
+    round2Time: '',
+  };
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -327,6 +334,7 @@ function RoutesCard({
       name: r.name,
       description: r.description ?? '',
       academicYearId: r.academicYearId ?? '',
+      morningTime: r.morningTime ?? '',
       round1Time: r.round1Time ?? '',
       round2Time: r.round2Time ?? '',
     });
@@ -343,6 +351,7 @@ function RoutesCard({
             name,
             description,
             academicYearId: form.academicYearId || null,
+            morningTime: form.morningTime,
             round1Time: form.round1Time,
             round2Time: form.round2Time,
           })
@@ -350,6 +359,7 @@ function RoutesCard({
             name,
             ...(description ? { description } : {}),
             ...(form.academicYearId ? { academicYearId: form.academicYearId } : {}),
+            ...(form.morningTime ? { morningTime: form.morningTime } : {}),
             ...(form.round1Time ? { round1Time: form.round1Time } : {}),
             ...(form.round2Time ? { round2Time: form.round2Time } : {}),
           });
@@ -422,6 +432,12 @@ function RoutesCard({
                 ))}
               </Select>
             </Field>
+            <Field label={t('fleet.morning')}>
+              <TimePicker
+                value={form.morningTime}
+                onChange={(value) => setForm({ ...form, morningTime: value })}
+              />
+            </Field>
             <Field label={t('fleet.round1')}>
               <TimePicker
                 value={form.round1Time}
@@ -466,11 +482,7 @@ function RoutesCard({
                       {r.description ? (
                         <span className="text-xs text-muted-foreground">{r.description}</span>
                       ) : null}
-                      {r.round1Time || r.round2Time ? (
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {[r.round1Time, r.round2Time].filter(Boolean).join(' · ')}
-                        </span>
-                      ) : null}
+                      <TripTimes route={r} />
                       {canManage ? (
                         <span className="ms-auto flex gap-1">
                           <Button size="sm" variant="ghost" onClick={() => startEdit(r)}>
@@ -741,5 +753,27 @@ function BusesCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** A route's trip times: the morning trip, then the afternoon 1st and 2nd trips. */
+function TripTimes({ route }: { route: BusRoute }) {
+  const { t } = useI18n();
+  const afternoon = [route.round1Time, route.round2Time].filter(Boolean).join(' · ');
+  if (!route.morningTime && !afternoon) return null;
+  return (
+    <span className="text-xs text-muted-foreground">
+      {route.morningTime ? (
+        <>
+          {t('fleet.morningShort')} <span className="font-mono">{route.morningTime}</span>
+        </>
+      ) : null}
+      {route.morningTime && afternoon ? ' · ' : null}
+      {afternoon ? (
+        <>
+          {t('fleet.afternoonShort')} <span className="font-mono">{afternoon}</span>
+        </>
+      ) : null}
+    </span>
   );
 }

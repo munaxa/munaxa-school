@@ -149,6 +149,7 @@ export class BusTripService {
       assigned: true as const,
       route: {
         name: assignment.route.name,
+        morningTime: assignment.route.morningTime,
         round1Time: assignment.route.round1Time,
         round2Time: assignment.route.round2Time,
       },

@@ -30,13 +30,22 @@ export class CreateBusRouteDto {
   @IsUUID()
   academicYearId?: string;
 
-  @ApiPropertyOptional({ example: '07:00', description: '1st round trip time (HH:MM).' })
+  @ApiPropertyOptional({
+    example: '06:40',
+    description: 'Morning trip time (HH:MM). One morning trip carries every student on the route.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5)
+  morningTime?: string;
+
+  @ApiPropertyOptional({ example: '13:30', description: 'Afternoon 1st trip time (HH:MM).' })
   @IsOptional()
   @IsString()
   @MaxLength(5)
   round1Time?: string;
 
-  @ApiPropertyOptional({ example: '13:30', description: '2nd round trip time (HH:MM).' })
+  @ApiPropertyOptional({ example: '14:45', description: 'Afternoon 2nd trip time (HH:MM).' })
   @IsOptional()
   @IsString()
   @MaxLength(5)

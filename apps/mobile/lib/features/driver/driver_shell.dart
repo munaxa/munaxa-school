@@ -2,67 +2,262 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../data/bus/bus_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
-import '../settings/app_lock_widgets.dart';
+import '../auth/auth_controller.dart';
+import '../auth/staff_sign_in_controller.dart';
 import '../bus/bus_map.dart';
-import '../settings/locale_toggle.dart';
+import '../settings/app_lock_widgets.dart';
+import '../settings/locale_controller.dart';
+import '../settings/two_step_screen.dart';
 import 'driver_trip_controller.dart';
+import 'driver_ui.dart';
 import 'location_source.dart';
 
-/// The Munaxa Driver app: one screen. Pick the trip, Start, drive, End.
-class DriverShell extends ConsumerWidget {
-  const DriverShell({super.key});
+/// The bus the driver picked when more than one is theirs.
+final driverBusIdProvider = StateProvider<String?>((ref) => null);
+
+/// The Munaxa Driver app: Trip, Route and You in a floating glass bar (owner, 26 Dec 2026).
+/// Schools run one morning trip and two afternoon trips (1st and 2nd).
+class DriverShell extends ConsumerStatefulWidget {
+  const DriverShell({super.key, this.now});
+
+  /// Fixed clock for tests and screenshots; null uses the real time.
+  final DateTime? now;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DriverShell> createState() => _DriverShellState();
+}
+
+class _DriverShellState extends ConsumerState<DriverShell> {
+  int _index = 0;
+
+  static const _tabs = [
+    (
+      key: 'driver.tab.trip',
+      icon: Icons.directions_bus_outlined,
+      selected: Icons.directions_bus_rounded,
+    ),
+    (key: 'driver.tab.route', icon: Icons.route_outlined, selected: Icons.route_rounded),
+    (key: 'driver.tab.you', icon: Icons.account_circle_outlined, selected: Icons.account_circle),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final home = ref.watch(driverHomeProvider);
-    final trip = ref.watch(driverTripProvider);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Munaxa Driver'),
-        actions: [
-          const LocaleToggleButton(),
-          AccountMenuButton(allowSignOut: !trip.onTrip),
+      extendBody: true,
+      body: IndexedStack(
+        index: _index,
+        children: [
+          DriverTripTab(now: widget.now),
+          DriverRouteTab(now: widget.now),
+          const DriverYouTab(),
         ],
       ),
-      body: home.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => _Centered(
-          icon: e is BusTrackingUnavailable
-              ? Icons.directions_bus_outlined
-              : Icons.cloud_off_outlined,
-          title: e is BusTrackingUnavailable ? s.t('bus.unavailable') : s.t('common.loadError'),
-          action: FilledButton.tonal(
-            onPressed: () => ref.invalidate(driverHomeProvider),
-            child: Text(s.t('common.retry')),
-          ),
-        ),
-        data: (data) => DriverHomeView(home: data, trip: trip),
+      bottomNavigationBar: DriverGlassTabBar(
+        index: _index,
+        onSelect: (i) => setState(() => _index = i),
+        items: [for (final t in _tabs) (label: s.t(t.key), icon: t.icon, selected: t.selected)],
       ),
     );
   }
 }
 
-/// The driver's screen for a loaded home. Public for tests and design screenshots.
-class DriverHomeView extends ConsumerStatefulWidget {
-  const DriverHomeView({super.key, required this.home, required this.trip, this.now});
+// --- Shared helpers -----------------------------------------------------------------------------
 
-  final DriverHome home;
-  final DriverTripState trip;
+/// The bus this driver is working with: the trip's, the picked one, or their only bus.
+DriverBus? currentBus(DriverHome home, DriverTripState trip, String? picked) {
+  final id = trip.busId ?? picked;
+  for (final b in home.buses) {
+    if (b.id == id) return b;
+  }
+  return home.buses.length == 1 ? home.buses.first : null;
+}
 
-  /// Fixed clock for screenshots; null uses the real time.
+/// The trips this bus can run: the morning trip, then the afternoon trip(s) it serves.
+List<int> tripsOf(DriverBus bus) => [
+  morningTrip,
+  if (bus.tripRound == null || bus.tripRound == 1) 1,
+  if (bus.tripRound == null || bus.tripRound == 2) 2,
+];
+
+/// Before noon the morning trip comes first; after noon the first afternoon trip.
+int defaultTrip(DriverBus bus, DateTime now) {
+  if (now.hour < 12) return morningTrip;
+  return tripsOf(bus).firstWhere((r) => r != morningTrip, orElse: () => morningTrip);
+}
+
+String? tripTime(DriverBus bus, int round) => switch (round) {
+  morningTrip => bus.morningTime,
+  1 => bus.round1Time,
+  _ => bus.round2Time,
+};
+
+String tripName(AppStrings s, int? round) => switch (round) {
+  morningTrip => s.t('driver.morningTrip'),
+  1 => s.t('driver.afternoonTrip1'),
+  2 => s.t('driver.afternoonTrip2'),
+  _ => s.t('driver.yourBus'),
+};
+
+String busLine(DriverBus bus) =>
+    [bus.name, if (bus.label != null && bus.label!.isNotEmpty) bus.plateNumber].join(' · ');
+
+List<MapPoint> located(List<BusStopInfo> stops) => [
+  for (final st in stops)
+    if (st.hasLocation) MapPoint(st.lat!, st.lng!),
+];
+
+/// The stops of a trip: pickups in order in the morning (with their times); in the afternoon
+/// the bus leaves school, so the drop-offs come in the opposite order (no times are kept).
+Widget stopsFor(AppStrings s, DriverBus bus, int round) {
+  final morning = round == morningTrip;
+  final list = morning ? bus.stops : bus.stops.reversed.toList();
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      DriverSection(
+        morning ? s.t('driver.pickups') : s.t('driver.dropoffs'),
+        note: s.f('driver.stops', {'n': '${bus.stops.length}'}),
+      ),
+      DriverGroup(
+        children: [
+          for (var i = 0; i < list.length; i++)
+            DriverStopRow(
+              number: i + 1,
+              name: list[i].name,
+              time: morning ? list[i].pickupTime : null,
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _MapCard extends ConsumerWidget {
+  const _MapCard({required this.stops, this.me, this.heading});
+
+  final List<MapPoint> stops;
+  final MapPoint? me;
+  final double? heading;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mapBuilder = ref.watch(busMapBuilderProvider);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: SizedBox(
+        height: 200,
+        child: mapBuilder(context, BusMapData(stops: stops, bus: me, busHeading: heading)),
+      ),
+    );
+  }
+}
+
+class _Privacy extends ConsumerWidget {
+  const _Privacy();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final theme = Theme.of(context);
+    final colour = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 14, 6, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lock_outline_rounded, size: 16, color: colour),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              s.t('driver.privacy'),
+              style: theme.textTheme.bodySmall?.copyWith(color: colour),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A page with a simple teal top and one message in the panel (loading, errors, no bus).
+class _MessagePage extends ConsumerWidget {
+  const _MessagePage({required this.title, this.icon, this.message, this.body, this.action});
+
+  final String title;
+  final IconData? icon;
+  final String? message;
+  final String? body;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    return DriverPage(
+      heroHeight: 64,
+      hero: DriverTitle(title),
+      onRefresh: () async => ref.invalidate(driverHomeProvider),
+      children: [
+        const SizedBox(height: 40),
+        if (icon == null && message == null)
+          const Center(child: CircularProgressIndicator())
+        else ...[
+          if (icon != null) Icon(icon, size: 56, color: theme.colorScheme.primary),
+          const SizedBox(height: 16),
+          if (message != null)
+            Text(message!, textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
+          if (body != null) ...[
+            const SizedBox(height: 8),
+            Text(body!, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+          ],
+          if (action != null) ...[const SizedBox(height: 16), Center(child: action!)],
+        ],
+      ],
+    );
+  }
+}
+
+/// Loading, errors and "no bus" in one place, for the Trip and Route tabs.
+Widget? _homeProblem(AsyncValue<DriverHome> home, AppStrings s, WidgetRef ref) {
+  return home.when(
+    loading: () => const _MessagePage(title: 'Munaxa Driver'),
+    error: (e, _) => _MessagePage(
+      title: 'Munaxa Driver',
+      icon: e is BusTrackingUnavailable ? Icons.directions_bus_outlined : Icons.cloud_off_outlined,
+      message: e is BusTrackingUnavailable ? s.t('bus.unavailable') : s.t('common.loadError'),
+      action: FilledButton.tonal(
+        onPressed: () => ref.invalidate(driverHomeProvider),
+        child: Text(s.t('common.retry')),
+      ),
+    ),
+    data: (data) => data.buses.isEmpty
+        ? _MessagePage(
+            title: 'Munaxa Driver',
+            icon: Icons.directions_bus_outlined,
+            message: s.t('driver.noBus'),
+            body: s.t('driver.noBusHint'),
+          )
+        : null,
+  );
+}
+
+// --- Trip ---------------------------------------------------------------------------------------
+
+class DriverTripTab extends ConsumerStatefulWidget {
+  const DriverTripTab({super.key, this.now});
+
   final DateTime? now;
 
   @override
-  ConsumerState<DriverHomeView> createState() => _DriverHomeViewState();
+  ConsumerState<DriverTripTab> createState() => _DriverTripTabState();
 }
 
-class _DriverHomeViewState extends ConsumerState<DriverHomeView> {
-  String? _busId;
+class _DriverTripTabState extends ConsumerState<DriverTripTab> {
   int? _round;
   Timer? _tick;
 
@@ -71,7 +266,7 @@ class _DriverHomeViewState extends ConsumerState<DriverHomeView> {
     super.initState();
     if (widget.now == null) {
       _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted && widget.trip.onTrip) setState(() {});
+        if (mounted && ref.read(driverTripProvider).onTrip) setState(() {});
       });
     }
   }
@@ -82,176 +277,296 @@ class _DriverHomeViewState extends ConsumerState<DriverHomeView> {
     super.dispose();
   }
 
-  DriverBus? get _bus {
-    final buses = widget.home.buses;
-    final id = widget.trip.busId ?? _busId;
-    for (final b in buses) {
-      if (b.id == id) return b;
-    }
-    return buses.length == 1 ? buses.first : null;
-  }
+  DateTime get _now => widget.now ?? DateTime.now();
 
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final lang = ref.watch(stringsProvider).lang;
-    final theme = Theme.of(context);
-    final home = widget.home;
-    final trip = widget.trip;
+    final homeAsync = ref.watch(driverHomeProvider);
+    final trip = ref.watch(driverTripProvider);
+    final problem = _homeProblem(homeAsync, s, ref);
+    if (problem != null) return problem;
+    final home = homeAsync.requireValue;
+    final bus = currentBus(home, trip, ref.watch(driverBusIdProvider));
+    if (bus == null) return _BusChooser(buses: home.buses, now: _now);
+    return trip.onTrip ? _onTrip(s, bus, trip) : _ready(s, home, bus, trip);
+  }
 
-    if (home.buses.isEmpty) {
-      return _Centered(
-        icon: Icons.directions_bus_outlined,
-        title: s.t('driver.noBus'),
-        body: s.t('driver.noBusHint'),
-      );
-    }
-    final bus = _bus;
-    if (bus == null) {
-      return _BusChooser(buses: home.buses, onPick: (id) => setState(() => _busId = id));
-    }
-
-    final round = bus.tripRound ?? _round ?? _defaultRound(bus);
+  Widget _notice(DriverTripState trip) {
     final controller = ref.read(driverTripProvider.notifier);
-    final openTrip = !trip.onTrip && bus.trip != null;
+    return _NoticeCard(
+      notice: trip.notice,
+      onDismiss: controller.dismissNotice,
+      onSettings: () => ref.read(locationSourceProvider).openSettings(),
+    );
+  }
 
-    return SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-              children: [
-                if (trip.notice != DriverNotice.none)
-                  _NoticeCard(
-                    notice: trip.notice,
-                    onDismiss: controller.dismissNotice,
-                    onSettings: () => ref.read(locationSourceProvider).openSettings(),
-                  ),
-                if (trip.onTrip)
-                  _SharingPanel(trip: trip, now: widget.now ?? DateTime.now())
-                else ...[
-                  Text(
-                    s.f('driver.hello', {'name': home.firstName(lang)}),
-                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                _BusCard(bus: bus, stopsLabel: s.f('driver.stops', {'n': '${bus.stops.length}'})),
-                if (!trip.onTrip && bus.tripRound == null) ...[
-                  const SizedBox(height: 20),
-                  Text(s.t('driver.whichTrip'), style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  SegmentedButton<int>(
-                    style: SegmentedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      textStyle: theme.textTheme.titleSmall,
-                    ),
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: 1, label: Text(_roundLabel(s, 1, bus.round1Time))),
-                      ButtonSegment(value: 2, label: Text(_roundLabel(s, 2, bus.round2Time))),
-                    ],
-                    selected: {round},
-                    onSelectionChanged: (v) => setState(() => _round = v.first),
-                  ),
-                ],
-                if (openTrip) ...[
-                  const SizedBox(height: 16),
-                  Text(s.t('driver.openTrip'), style: theme.textTheme.bodyLarge),
-                ],
-                if (bus.busyWithOtherDriver) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    s.t('driver.busy'),
-                    style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.error),
-                  ),
-                ],
-                if (bus.stops.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  _StopsList(stops: bus.stops),
-                ],
-                const SizedBox(height: 16),
-                Row(
+  Widget _ready(AppStrings s, DriverHome home, DriverBus bus, DriverTripState trip) {
+    final lang = s.lang;
+    final controller = ref.read(driverTripProvider.notifier);
+    final open = bus.trip;
+    final trips = tripsOf(bus);
+    var round = open?.tripRound ?? _round ?? defaultTrip(bus, _now);
+    if (open == null && !trips.contains(round)) round = trips.first;
+    final morning = round == morningTrip;
+    final time = tripTime(bus, round);
+    final firstPickup = bus.stops.where((st) => st.pickupTime != null).firstOrNull?.pickupTime;
+    final line = [
+      tripName(s, round),
+      if (morning) s.f('driver.stops', {'n': '${bus.stops.length}'}),
+      if (morning && firstPickup != null) s.f('driver.firstPickup', {'t': firstPickup}),
+      if (!morning && time != null) s.f('driver.leavesSchool', {'t': time}),
+    ].join(' · ');
+    final greeting = _now.hour < 12 ? 'driver.goodMorning' : 'driver.goodAfternoon';
+    final canPick = open == null && !trip.busy;
+    final afternoon = trips.where((r) => r != morningTrip).toList();
+
+    final hero = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DriverEyebrow(DateFormat.MMMMEEEEd(lang).format(_now)),
+        DriverTitle(s.f(greeting, {'name': home.firstName(lang)})),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            SizedBox(
+              width: 100,
+              child: DriverTripPill(
+                label: s.t('driver.morning'),
+                time: bus.morningTime,
+                selected: morning,
+                onTap: canPick ? () => setState(() => _round = morningTrip) : null,
+              ),
+            ),
+            if (afternoon.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      size: 16,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 4, bottom: 4),
                       child: Text(
-                        s.t('driver.privacy'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        s.t('driver.afternoon'),
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.72),
+                        ),
+                      ),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(17),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < afternoon.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 6),
+                              Expanded(
+                                child: DriverTripPill(
+                                  label: s.t(afternoon[i] == 1 ? 'driver.trip1' : 'driver.trip2'),
+                                  time: tripTime(bus, afternoon[i]),
+                                  selected: round == afternoon[i],
+                                  onTap: canPick
+                                      ? () => setState(() => _round = afternoon[i])
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+
+    final theme = Theme.of(context);
+    return DriverPage(
+      heroHeight: 170,
+      hero: hero,
+      onRefresh: () async => ref.invalidate(driverHomeProvider),
+      children: [
+        if (trip.notice != DriverNotice.none) _notice(trip),
+        DriverLeadCard(
+          eyebrow: busLine(bus),
+          title: bus.routeName ?? bus.name,
+          line: line,
+          button: DriverBigButton(
+            label: trip.busy
+                ? s.t('driver.starting')
+                : open != null
+                ? s.t('driver.continue')
+                : s.t('driver.start'),
+            icon: Icons.play_arrow_rounded,
+            background: DriverColors.dark(context) ? const Color(0xFFEEF4F4) : Colors.white,
+            foreground: DriverColors.deep,
+            onPressed: trip.busy || bus.busyWithOtherDriver
+                ? null
+                : () => controller.start(bus.id, tripRound: round),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-            child: trip.onTrip
-                ? _BigButton(
-                    label: trip.busy ? s.t('driver.ending') : s.t('driver.end'),
-                    icon: Icons.stop_rounded,
-                    colour: theme.colorScheme.error,
-                    onPressed: trip.busy ? null : () => _confirmEnd(context, s),
-                  )
-                : _BigButton(
-                    label: trip.busy
-                        ? s.t('driver.starting')
-                        : openTrip
-                        ? s.t('driver.continue')
-                        : s.t('driver.start'),
-                    icon: Icons.play_arrow_rounded,
-                    colour: theme.colorScheme.primary,
-                    onPressed: trip.busy || bus.busyWithOtherDriver
-                        ? null
-                        : () => controller.start(
-                            bus.id,
-                            tripRound: bus.tripRound == null ? round : null,
-                          ),
-                  ),
+        ),
+        if (open != null) ...[
+          const SizedBox(height: 12),
+          Text(s.t('driver.openTrip'), style: theme.textTheme.bodyLarge),
+        ],
+        if (bus.busyWithOtherDriver) ...[
+          const SizedBox(height: 12),
+          Text(
+            s.t('driver.busy'),
+            style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.error),
           ),
         ],
-      ),
+        if (bus.stops.isNotEmpty) stopsFor(s, bus, round),
+        const _Privacy(),
+      ],
     );
   }
 
-  int _defaultRound(DriverBus bus) {
-    // Afternoon trips are usually the 2nd: after noon, offer the 2nd first.
-    return (widget.now ?? DateTime.now()).hour >= 12 ? 2 : 1;
-  }
+  Widget _onTrip(AppStrings s, DriverBus bus, DriverTripState trip) {
+    final fmt = ref.watch(formatsProvider);
+    final now = _now;
+    final round = trip.tripRound ?? bus.trip?.tripRound;
+    final offline =
+        trip.pending > 1 &&
+        (trip.lastSentAt == null || now.difference(trip.lastSentAt!) > const Duration(seconds: 30));
+    final elapsed = now.difference(trip.startedAt ?? now);
+    final h = elapsed.inHours, m = elapsed.inMinutes % 60;
+    final big = h > 0 ? '${fmt.number(h)}:${NumberFormat('00', s.lang).format(m)}' : fmt.number(m);
+    final unit = h > 0 ? s.t('driver.hourUnit') : s.t('driver.minUnit');
+    final status = trip.lastFixAt == null
+        ? s.t('driver.waitingGps')
+        : offline
+        ? s.f('driver.noSignal', {'n': fmt.number(trip.pending)})
+        : s.f('driver.sharingSent', {
+            'n': fmt.number(now.difference(trip.lastSentAt ?? now).inSeconds.clamp(0, 999)),
+          });
+    final theme = Theme.of(context);
+    final fix = trip.lastFix;
+    final stops = located(bus.stops);
 
-  String _roundLabel(AppStrings s, int round, String? time) {
-    final name = s.t(round == 1 ? 'bus.round1' : 'bus.round2');
-    return time == null || time.isEmpty ? name : '$name · $time';
+    final hero = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DriverEyebrow(
+          [tripName(s, round), bus.name, if (bus.routeName != null) bus.routeName!].join(' · '),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          s.t('driver.onTripLabel'),
+          style: theme.textTheme.titleMedium?.copyWith(color: Colors.white.withValues(alpha: 0.9)),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              big,
+              style: theme.textTheme.displayMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1.5,
+                height: 1.05,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              unit,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: Colors.white.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        DriverStatusChip(text: status, warn: offline || trip.lastFixAt == null),
+      ],
+    );
+
+    return DriverPage(
+      heroHeight: 160,
+      hero: hero,
+      action: DriverBigButton(
+        label: trip.busy ? s.t('driver.ending') : s.t('driver.end'),
+        icon: Icons.stop_rounded,
+        background: DriverColors.endColour(context),
+        foreground: Colors.white,
+        shadow: true,
+        onPressed: trip.busy ? null : () => _confirmEnd(context, s),
+      ),
+      children: [
+        if (trip.notice != DriverNotice.none) _notice(trip),
+        if (stops.isNotEmpty || fix != null)
+          _MapCard(
+            stops: stops,
+            me: fix == null ? null : MapPoint(fix.lat, fix.lng),
+            heading: fix?.heading,
+          ),
+        if (bus.stops.isNotEmpty) stopsFor(s, bus, round ?? morningTrip),
+        const _Privacy(),
+      ],
+    );
   }
 
   Future<void> _confirmEnd(BuildContext context, AppStrings s) async {
-    final ok = await showDialog<bool>(
+    final ok = await showModalBottomSheet<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(s.t('driver.endConfirmTitle')),
-        content: Text(s.t('driver.endConfirmBody')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(s.t('driver.cancel')),
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                s.t('driver.endConfirmTitle'),
+                style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                s.t('driver.endConfirmBody'),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+              DriverBigButton(
+                label: s.t('driver.end'),
+                icon: Icons.stop_rounded,
+                background: DriverColors.endColour(context),
+                foreground: Colors.white,
+                onPressed: () => Navigator.pop(context, true),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 60,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                    shape: const StadiumBorder(),
+                    textStyle: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(s.t('driver.cancel')),
+                ),
+              ),
+            ],
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(s.t('driver.end')),
-          ),
-        ],
-      ),
+        );
+      },
     );
     if (ok == true) {
       await ref.read(driverTripProvider.notifier).end();
@@ -260,258 +575,326 @@ class _DriverHomeViewState extends ConsumerState<DriverHomeView> {
   }
 }
 
-class _SharingPanel extends ConsumerWidget {
-  const _SharingPanel({required this.trip, required this.now});
+class _BusChooser extends ConsumerWidget {
+  const _BusChooser({required this.buses, required this.now});
 
-  final DriverTripState trip;
+  final List<DriverBus> buses;
   final DateTime now;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
     final fmt = ref.watch(formatsProvider);
-    final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
-    final offline =
-        trip.pending > 1 &&
-        (trip.lastSentAt == null || now.difference(trip.lastSentAt!) > const Duration(seconds: 30));
-    final elapsed = now.difference(trip.startedAt ?? now);
-    final h = elapsed.inHours, m = elapsed.inMinutes % 60;
-    final elapsedText = h > 0
-        ? s.f('driver.hoursMinutes', {'h': fmt.number(h), 'm': fmt.number(m)})
-        : s.f('driver.minutes', {'n': fmt.number(m)});
-    final status = trip.lastFixAt == null
-        ? s.t('driver.waitingGps')
-        : offline
-        ? s.f('driver.offline', {'n': fmt.number(trip.pending)})
-        : s.f('driver.lastSent', {
-            'n': fmt.number(now.difference(trip.lastSentAt ?? now).inSeconds.clamp(0, 999)),
-          });
-    final bg = offline ? const Color(0xFFB7791F) : scheme.primary;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(24)),
-      child: Column(
+    final scheme = theme.colorScheme;
+    return DriverPage(
+      heroHeight: 120,
+      hero: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const _Pulse(),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  s.t('driver.sharing'),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
+          DriverEyebrow(DateFormat.MMMMEEEEd(s.lang).format(now)),
+          DriverTitle(s.t('driver.chooseBus')),
+          const SizedBox(height: 10),
+          DriverStatusChip(
+            text: s.f('driver.busesToday', {'n': fmt.number(buses.length)}),
+            dot: false,
+          ),
+        ],
+      ),
+      onRefresh: () async => ref.invalidate(driverHomeProvider),
+      children: [
+        for (final b in buses)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Material(
+              color: DriverColors.card(context),
+              borderRadius: BorderRadius.circular(22),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => ref.read(driverBusIdProvider.notifier).state = b.id,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(Icons.directions_bus_rounded, size: 30, color: scheme.primary),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              b.name,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              [
+                                if (b.label != null && b.label!.isNotEmpty) b.plateNumber,
+                                if (b.routeName != null) b.routeName!,
+                                s.f('driver.stops', {'n': '${b.stops.length}'}),
+                              ].join(' · '),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            if (b.busyWithOtherDriver)
+                              Text(
+                                s.t('driver.busyShort'),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: scheme.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Text(
-            s.f('driver.onTripFor', {'t': elapsedText}),
-            style: theme.textTheme.bodyLarge?.copyWith(color: Colors.white),
+      ],
+    );
+  }
+}
+
+// --- Route --------------------------------------------------------------------------------------
+
+class DriverRouteTab extends ConsumerStatefulWidget {
+  const DriverRouteTab({super.key, this.now});
+
+  final DateTime? now;
+
+  @override
+  ConsumerState<DriverRouteTab> createState() => _DriverRouteTabState();
+}
+
+class _DriverRouteTabState extends ConsumerState<DriverRouteTab> {
+  int? _round;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.watch(stringsProvider);
+    final fmt = ref.watch(formatsProvider);
+    final homeAsync = ref.watch(driverHomeProvider);
+    final trip = ref.watch(driverTripProvider);
+    final problem = _homeProblem(homeAsync, s, ref);
+    if (problem != null) return problem;
+    final home = homeAsync.requireValue;
+    final bus = currentBus(home, trip, ref.watch(driverBusIdProvider));
+    if (bus == null) return _BusChooser(buses: home.buses, now: widget.now ?? DateTime.now());
+    final trips = tripsOf(bus);
+    var round = _round ?? defaultTrip(bus, widget.now ?? DateTime.now());
+    if (!trips.contains(round)) round = trips.first;
+
+    String label(int r) => switch (r) {
+      morningTrip => s.t('driver.morning'),
+      1 => s.t('driver.trip1'),
+      _ => s.t('driver.trip2'),
+    };
+    final time = tripTime(bus, round);
+
+    return DriverPage(
+      heroHeight: 120,
+      hero: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DriverEyebrow(busLine(bus)),
+          DriverTitle(bus.routeName ?? bus.name),
+          const SizedBox(height: 10),
+          DriverStatusChip(
+            text: s.f('driver.tripsADay', {
+              'n': fmt.number(bus.stops.length),
+              't': fmt.number(trips.length),
+            }),
+            dot: false,
           ),
-          const SizedBox(height: 4),
-          Text(status, style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70)),
         ],
       ),
-    );
-  }
-}
-
-class _Pulse extends StatefulWidget {
-  const _Pulse();
-
-  @override
-  State<_Pulse> createState() => _PulseState();
-}
-
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 24,
-      height: 24,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (_, __) => Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 12 + 12 * _c.value,
-              height: 12 + 12 * _c.value,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.4 * (1 - _c.value)),
-                shape: BoxShape.circle,
+      onRefresh: () async => ref.invalidate(driverHomeProvider),
+      children: [
+        SegmentedButton<int>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+          segments: [
+            for (final r in trips)
+              ButtonSegment(
+                value: r,
+                label: Text(label(r), maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-            ),
-            Container(
-              width: 12,
-              height: 12,
-              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-            ),
           ],
+          selected: {round},
+          onSelectionChanged: (v) => setState(() => _round = v.first),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
+          child: Text(
+            [tripName(s, round), if (time != null && time.isNotEmpty) time].join(' · '),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ),
+        if (located(bus.stops).isNotEmpty) _MapCard(stops: located(bus.stops)),
+        if (bus.stops.isNotEmpty) stopsFor(s, bus, round),
+      ],
     );
   }
 }
 
-class _BusCard extends StatelessWidget {
-  const _BusCard({required this.bus, required this.stopsLabel});
+// --- You ----------------------------------------------------------------------------------------
 
-  final DriverBus bus;
-  final String stopsLabel;
+class DriverYouTab extends ConsumerWidget {
+  const DriverYouTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(Icons.directions_bus_rounded, size: 32, color: scheme.primary),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final home = ref.watch(driverHomeProvider).valueOrNull;
+    final trip = ref.watch(driverTripProvider);
+    final lang = s.lang;
+    final first = home == null ? '' : home.firstName(lang);
+    final last = home == null ? '' : (lang == 'ar' ? home.lastNameAr : home.lastNameEn);
+    final name = '$first $last'.trim();
+    final initials = [
+      if (first.isNotEmpty) first.characters.first,
+      if (last.isNotEmpty) last.characters.first,
+    ].join().toUpperCase();
+    final isAr = ref.watch(localeProvider).languageCode == 'ar';
+
+    return DriverPage(
+      heroHeight: 64,
+      hero: DriverTitle(s.t('driver.tab.you')),
+      children: [
+        if (name.isNotEmpty)
+          Material(
+            color: DriverColors.card(context),
+            borderRadius: BorderRadius.circular(22),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
                 children: [
-                  Text(
-                    bus.name,
-                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                  CircleAvatar(
+                    radius: 29,
+                    backgroundColor: DriverColors.mid,
+                    child: Text(
+                      initials,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      if (bus.label != null && bus.label!.isNotEmpty) bus.plateNumber,
-                      if (bus.routeName != null) bus.routeName!,
-                      if (bus.stops.isNotEmpty) stopsLabel,
-                    ].join(' · '),
-                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          s.t('driver.role'),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
+          ),
+        if (home != null && home.buses.isNotEmpty) ...[
+          DriverSection(s.t('driver.myBus')),
+          DriverGroup(
+            children: [
+              for (final b in home.buses)
+                DriverRow(
+                  icon: Icons.directions_bus_rounded,
+                  iconColour: DriverColors.mid,
+                  title: b.name,
+                  subtitle: [
+                    if (b.label != null && b.label!.isNotEmpty) b.plateNumber,
+                    if (b.routeName != null) b.routeName!,
+                  ].join(' · '),
+                ),
+            ],
+          ),
+        ],
+        DriverSection(s.t('driver.settings')),
+        DriverGroup(
+          children: [
+            DriverRow(
+              icon: Icons.language_rounded,
+              iconColour: const Color(0xFF0062CE),
+              title: s.t('driver.language'),
+              value: isAr ? 'العربية' : 'English',
+              onTap: () => ref.read(localeProvider.notifier).toggle(),
+            ),
+            const AppLockTile(),
+            if (ref.read(identityFormProvider) != null)
+              DriverRow(
+                icon: Icons.key_rounded,
+                iconColour: const Color(0xFF248A3D),
+                title: s.t('twoStep.title'),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute<void>(builder: (_) => const TwoStepScreen())),
+              ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _StopsList extends ConsumerWidget {
-  const _StopsList({required this.stops});
-
-  final List<BusStopInfo> stops;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final mapBuilder = ref.watch(busMapBuilderProvider);
-    final located = [
-      for (final st in stops)
-        if (st.hasLocation) MapPoint(st.lat!, st.lng!),
-    ];
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
-      ),
-      child: Column(
-        children: [
-          if (located.isNotEmpty)
-            SizedBox(height: 160, child: mapBuilder(context, BusMapData(stops: located))),
-          for (var i = 0; i < stops.length; i++)
-            ListTile(
-              dense: true,
-              leading: CircleAvatar(
-                radius: 14,
-                backgroundColor: scheme.primary.withValues(alpha: 0.12),
-                child: Text(
-                  '${i + 1}',
-                  style: TextStyle(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+        const SizedBox(height: 22),
+        DriverGroup(
+          children: [
+            InkWell(
+              // Signing out mid-trip would stop sharing the bus by accident.
+              onTap: trip.onTrip ? null : () => ref.read(authControllerProvider.notifier).logout(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                child: Column(
+                  children: [
+                    Text(
+                      s.t('common.signOut'),
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: trip.onTrip
+                            ? theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
+                            : DriverColors.endColour(context),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (trip.onTrip)
+                      Text(
+                        s.t('driver.signOutAfterTrip'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              title: Text(stops[i].name, style: theme.textTheme.bodyLarge),
-              trailing: stops[i].pickupTime == null
-                  ? null
-                  : Text(
-                      stops[i].pickupTime!,
-                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                    ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BigButton extends StatelessWidget {
-  const _BigButton({required this.label, required this.icon, required this.colour, this.onPressed});
-
-  final String label;
-  final IconData icon;
-  final Color colour;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 68,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: colour,
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          textStyle: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ],
         ),
-        onPressed: onPressed,
-        icon: Icon(icon, size: 30),
-        label: Text(label),
-      ),
+      ],
     );
   }
 }
+
+// --- Notices ------------------------------------------------------------------------------------
 
 class _NoticeCard extends ConsumerWidget {
   const _NoticeCard({required this.notice, required this.onDismiss, required this.onSettings});
@@ -544,7 +927,7 @@ class _NoticeCard extends ConsumerWidget {
       margin: const EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 8, 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -574,66 +957,6 @@ class _NoticeCard extends ConsumerWidget {
               ),
             ),
             IconButton(onPressed: onDismiss, icon: const Icon(Icons.close_rounded)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BusChooser extends ConsumerWidget {
-  const _BusChooser({required this.buses, required this.onPick});
-
-  final List<DriverBus> buses;
-  final ValueChanged<String> onPick;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text(s.t('driver.chooseBus'), style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        for (final b in buses)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => onPick(b.id),
-              child: _BusCard(bus: b, stopsLabel: s.f('driver.stops', {'n': '${b.stops.length}'})),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Centered extends StatelessWidget {
-  const _Centered({required this.icon, required this.title, this.body, this.action});
-
-  final IconData icon;
-  final String title;
-  final String? body;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: theme.colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(title, textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
-            if (body != null) ...[
-              const SizedBox(height: 8),
-              Text(body!, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-            ],
-            if (action != null) ...[const SizedBox(height: 16), action!],
           ],
         ),
       ),

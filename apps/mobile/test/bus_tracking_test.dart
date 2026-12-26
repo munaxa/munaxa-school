@@ -252,28 +252,39 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final fake = FakeBusSchool({
-        '/driver/me': (_) => (200, driverHome()),
+        '/driver/me': (_) => (200, driverHome(round: null)),
         '/driver/trips': (_) =>
             (201, {'id': 't1', 'startedAt': DateTime.now().toUtc().toIso8601String()}),
       });
       await tester.pumpWidget(
         ProviderScope(
           overrides: busOverrides(fake, location: FakeLocation()),
-          child: const MaterialApp(home: DriverShell()),
+          child: MaterialApp(home: DriverShell(now: DateTime(2026, 12, 27, 6, 30))),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Hello, Khaled'), findsOneWidget);
-      expect(find.text('Bus 7'), findsOneWidget);
+      expect(find.text('Good morning, Khaled'), findsOneWidget);
+      expect(find.textContaining('Bus 7'), findsWidgets);
       expect(find.text('Mecca Street'), findsOneWidget);
+      // Before noon the morning trip is picked, and the afternoon trips are there too.
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('1st trip'), findsOneWidget);
+      expect(find.text('2nd trip'), findsOneWidget);
+      expect(find.text('Pickups'), findsOneWidget);
       await tester.tap(find.text('Start trip'));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.text('Sharing location'), findsOneWidget);
+      expect(fake.requests.firstWhere((r) => r.path == '/driver/trips').data, {
+        'busId': 'bus-7',
+        'tripRound': 0,
+      });
+      expect(find.text('On trip for'), findsOneWidget);
       expect(find.text('End trip'), findsOneWidget);
-      // Sign out is hidden while sharing.
-      expect(find.byIcon(Icons.logout), findsNothing);
+      // Sign out waits until the trip ends.
+      await tester.tap(find.text('You'));
+      await tester.pumpAndSettle();
+      expect(find.text('End the trip first'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

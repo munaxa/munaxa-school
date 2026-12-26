@@ -167,11 +167,14 @@ class BusStatusView extends ConsumerWidget {
       distance = s.f('bus.fromStop', {'d': d});
     }
 
-    final round = switch (view.tripRound) {
-      1 => s.t('bus.round1'),
-      2 => s.t('bus.round2'),
-      _ => s.t('bus.roundBoth'),
-    };
+    // A morning trip carries everyone; otherwise name the afternoon trip this child rides.
+    final round = bus?.trip?.tripRound == morningTrip
+        ? s.t('bus.morning')
+        : switch (view.tripRound) {
+            1 => s.t('bus.round1'),
+            2 => s.t('bus.round2'),
+            _ => s.t('bus.roundBoth'),
+          };
 
     return Stack(
       children: [

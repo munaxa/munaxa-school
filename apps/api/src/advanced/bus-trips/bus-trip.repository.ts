@@ -79,6 +79,7 @@ export class BusTripRepository extends TenantRepository {
             select: {
               id: true,
               name: true,
+              morningTime: true,
               round1Time: true,
               round2Time: true,
               disabledAt: true,
@@ -239,7 +240,9 @@ export class BusTripRepository extends TenantRepository {
         where: { studentId, route: { deletedAt: null } },
         select: {
           tripRound: true,
-          route: { select: { id: true, name: true, round1Time: true, round2Time: true } },
+          route: {
+            select: { id: true, name: true, morningTime: true, round1Time: true, round2Time: true },
+          },
           stop: { select: { name: true, lat: true, lng: true, pickupTime: true } },
         },
       });
