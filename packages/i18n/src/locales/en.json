@@ -1092,11 +1092,14 @@
     "description": "Description",
     "academicYear": "Academic year",
     "noYear": "No year",
-    "round1": "1st trip",
-    "round2": "2nd trip",
+    "morning": "Morning trip",
+    "morningShort": "Morning",
+    "afternoonShort": "Afternoon",
+    "round1": "Afternoon 1st trip",
+    "round2": "Afternoon 2nd trip",
     "trip": "Trip",
-    "trip1": "1st trip",
-    "trip2": "2nd trip",
+    "trip1": "Afternoon 1st trip",
+    "trip2": "Afternoon 2nd trip",
     "noTrip": "No trip",
     "disable": "Disable",
     "enable": "Enable",
@@ -1349,9 +1352,9 @@
     },
     "trip": {
       "none": "No trip",
-      "first": "1st trip",
-      "second": "2nd trip",
-      "both": "Both trips"
+      "first": "Afternoon 1st trip",
+      "second": "Afternoon 2nd trip",
+      "both": "Both afternoon trips"
     },
     "status": {
       "normal": "Normal",

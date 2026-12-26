@@ -30,6 +30,8 @@ class DriverTripState {
     this.startedAt,
     this.lastSentAt,
     this.lastFixAt,
+    this.lastFix,
+    this.tripRound,
     this.pending = 0,
     this.busy = false,
     this.notice = DriverNotice.none,
@@ -44,6 +46,12 @@ class DriverTripState {
 
   /// When the phone last had a GPS position.
   final DateTime? lastFixAt;
+
+  /// Where the phone last was, for the driver's own map.
+  final TripPoint? lastFix;
+
+  /// The trip being driven: 0 morning, 1 or 2 the afternoon trips (null: not known).
+  final int? tripRound;
 
   /// Positions waiting to be sent (no signal).
   final int pending;
@@ -60,6 +68,8 @@ class DriverTripState {
     DateTime? startedAt,
     DateTime? lastSentAt,
     DateTime? lastFixAt,
+    TripPoint? lastFix,
+    int? tripRound,
     int? pending,
     bool? busy,
     DriverNotice? notice,
@@ -69,6 +79,8 @@ class DriverTripState {
     startedAt: startedAt ?? this.startedAt,
     lastSentAt: lastSentAt ?? this.lastSentAt,
     lastFixAt: lastFixAt ?? this.lastFixAt,
+    lastFix: lastFix ?? this.lastFix,
+    tripRound: tripRound ?? this.tripRound,
     pending: pending ?? this.pending,
     busy: busy ?? this.busy,
     notice: notice ?? this.notice,
@@ -107,7 +119,7 @@ class DriverTripController extends Notifier<DriverTripState> {
   /// Start a new trip (or continue this driver's open trip) on [busId].
   Future<void> start(String busId, {int? tripRound}) async {
     if (state.busy || state.onTrip) return;
-    state = DriverTripState(busId: busId, busy: true);
+    state = DriverTripState(busId: busId, tripRound: tripRound, busy: true);
     final access = await _location.request();
     if (access != LocationAccess.granted) {
       state = DriverTripState(
@@ -135,7 +147,12 @@ class DriverTripController extends Notifier<DriverTripState> {
       state = const DriverTripState(notice: DriverNotice.startFailed);
       return;
     }
-    state = DriverTripState(tripId: trip.id, busId: busId, startedAt: trip.startedAt.toLocal());
+    state = DriverTripState(
+      tripId: trip.id,
+      busId: busId,
+      tripRound: tripRound,
+      startedAt: trip.startedAt.toLocal(),
+    );
     final s = ref.read(stringsProvider);
     _sub = _location
         .start(
@@ -156,7 +173,7 @@ class DriverTripController extends Notifier<DriverTripState> {
     _buffer.add(p);
     if (state.notice == DriverNotice.locationOff) dismissNotice();
     if (_buffer.length > maxPending) _buffer.removeRange(0, _buffer.length - maxPending);
-    state = state.copyWith(lastFixAt: p.at, pending: _buffer.length);
+    state = state.copyWith(lastFixAt: p.at, lastFix: p, pending: _buffer.length);
     // The first position goes at once, so families see the bus straight away.
     if (state.lastSentAt == null) unawaited(flush());
   }
@@ -219,6 +236,8 @@ class DriverTripController extends Notifier<DriverTripState> {
     startedAt: state.startedAt,
     lastSentAt: state.lastSentAt,
     lastFixAt: state.lastFixAt,
+    lastFix: state.lastFix,
+    tripRound: state.tripRound,
     pending: state.pending,
   );
 

@@ -245,6 +245,12 @@ describe('Live bus trips (e2e)', () => {
   it('lets a driver start a trip only on their own bus', async () => {
     await http().post('/api/v1/driver/trips').set(auth('d2')).send({ busId }).expect(403);
     await http().post('/api/v1/driver/trips').set(auth('d3')).send({ busId }).expect(403);
+    // The bus is kept for the afternoon 1st trip: it can't run the 2nd one.
+    await http()
+      .post('/api/v1/driver/trips')
+      .set(auth('d1'))
+      .send({ busId, tripRound: 2 })
+      .expect(400);
     const res = await http()
       .post('/api/v1/driver/trips')
       .set(auth('d1'))

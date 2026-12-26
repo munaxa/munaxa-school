@@ -10,6 +10,7 @@ const ROUTE_INCLUDE = {
       id: true,
       name: true,
       description: true,
+      morningTime: true,
       round1Time: true,
       round2Time: true,
       disabledAt: true,

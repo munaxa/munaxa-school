@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:munaxa_mobile/core/config/flavor.dart';
 import 'package:munaxa_mobile/core/theme/app_theme.dart';
+import 'package:munaxa_mobile/data/bus/bus_api.dart';
 import 'package:munaxa_mobile/features/driver/driver_shell.dart';
 import 'package:munaxa_mobile/features/driver/driver_trip_controller.dart';
 import 'package:munaxa_mobile/features/parent_portal/parent_shell.dart';
@@ -125,20 +126,27 @@ void main() {
     );
   });
 
+  // A fixed clock: 7:05 on a school morning, and 1:40 in the afternoon.
+  final morning = DateTime(2026, 12, 27, 7, 5);
+  final afternoon = DateTime(2026, 12, 27, 13, 40);
   final sharing = DriverTripState(
     tripId: 't1',
     busId: 'bus-7',
-    startedAt: DateTime.now().subtract(const Duration(minutes: 14)),
-    lastSentAt: DateTime.now().subtract(const Duration(seconds: 6)),
-    lastFixAt: DateTime.now(),
+    tripRound: 0,
+    startedAt: morning.subtract(const Duration(minutes: 23)),
+    lastSentAt: morning.subtract(const Duration(seconds: 4)),
+    lastFixAt: morning,
+    lastFix: TripPoint(lat: 31.978, lng: 35.851, at: morning, heading: 120),
     pending: 0,
   );
   final offline = DriverTripState(
     tripId: 't1',
     busId: 'bus-7',
-    startedAt: DateTime.now().subtract(const Duration(minutes: 31)),
-    lastSentAt: DateTime.now().subtract(const Duration(minutes: 2)),
-    lastFixAt: DateTime.now(),
+    tripRound: 0,
+    startedAt: morning.subtract(const Duration(minutes: 31)),
+    lastSentAt: morning.subtract(const Duration(minutes: 2)),
+    lastFixAt: morning,
+    lastFix: TripPoint(lat: 31.968, lng: 35.86, at: morning),
     pending: 12,
   );
 
@@ -169,26 +177,35 @@ void main() {
     for (final dark in [false, true]) {
       final mode = dark ? 'dark' : 'light';
 
-      testWidgets('driver ready $lang $mode', skip: skip, (tester) async {
-        final fake = driverFake(round: true);
+      testWidgets('driver morning $lang $mode', skip: skip, (tester) async {
         await _shoot(
           tester,
-          '1-driver-ready-$lang-$mode',
-          home: const DriverShell(),
-          overrides: busOverrides(fake, lang: lang),
+          '1-driver-morning-$lang-$mode',
+          home: DriverShell(now: morning),
+          overrides: busOverrides(driverFake(round: true), lang: lang),
+          lang: lang,
+          dark: dark,
+        );
+      });
+
+      testWidgets('driver afternoon $lang $mode', skip: skip, (tester) async {
+        await _shoot(
+          tester,
+          '2-driver-afternoon-$lang-$mode',
+          home: DriverShell(now: afternoon),
+          overrides: busOverrides(driverFake(round: true), lang: lang),
           lang: lang,
           dark: dark,
         );
       });
 
       testWidgets('driver sharing $lang $mode', skip: skip, (tester) async {
-        final fake = driverFake();
         await _shoot(
           tester,
-          '2-driver-sharing-$lang-$mode',
-          home: const DriverShell(),
+          '3-driver-sharing-$lang-$mode',
+          home: DriverShell(now: morning),
           overrides: [
-            ...busOverrides(fake, lang: lang),
+            ...busOverrides(driverFake(round: true), lang: lang),
             driverTripProvider.overrideWith(() => _FixedTrip(sharing)),
           ],
           lang: lang,
@@ -197,17 +214,43 @@ void main() {
       });
 
       testWidgets('driver no signal $lang $mode', skip: skip, (tester) async {
-        final fake = driverFake();
         await _shoot(
           tester,
-          '3-driver-no-signal-$lang-$mode',
-          home: const DriverShell(),
+          '4-driver-no-signal-$lang-$mode',
+          home: DriverShell(now: morning),
           overrides: [
-            ...busOverrides(fake, lang: lang),
+            ...busOverrides(driverFake(round: true), lang: lang),
             driverTripProvider.overrideWith(() => _FixedTrip(offline)),
           ],
           lang: lang,
           dark: dark,
+        );
+      });
+
+      testWidgets('driver route $lang $mode', skip: skip, (tester) async {
+        await _shoot(
+          tester,
+          '5-driver-route-$lang-$mode',
+          home: DriverShell(now: afternoon),
+          overrides: busOverrides(driverFake(round: true), lang: lang),
+          lang: lang,
+          dark: dark,
+          before: () => tester.tap(find.byIcon(Icons.route_outlined)),
+        );
+      });
+
+      testWidgets('driver you $lang $mode', skip: skip, (tester) async {
+        await _shoot(
+          tester,
+          '6-driver-you-$lang-$mode',
+          home: DriverShell(now: morning),
+          overrides: [
+            ...busOverrides(driverFake(round: true), lang: lang),
+            driverTripProvider.overrideWith(() => _FixedTrip(sharing)),
+          ],
+          lang: lang,
+          dark: dark,
+          before: () => tester.tap(find.byIcon(Icons.account_circle_outlined)),
         );
       });
 

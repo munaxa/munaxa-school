@@ -558,9 +558,11 @@ function TransportFares({ yearId }: { yearId: string }) {
                         {r.route.description}
                       </span>
                     ) : null}
-                    {r.route?.round1Time || r.route?.round2Time ? (
+                    {r.route?.morningTime || r.route?.round1Time || r.route?.round2Time ? (
                       <span className="block font-mono text-xs text-muted-foreground">
-                        {[r.route?.round1Time, r.route?.round2Time].filter(Boolean).join(' · ')}
+                        {[r.route?.morningTime, r.route?.round1Time, r.route?.round2Time]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </span>
                     ) : null}
                   </TD>

@@ -145,8 +145,9 @@ Map<String, dynamic> driverHome({Map<String, dynamic>? trip, int? round = 1}) =>
       'route': {
         'id': 'r1',
         'name': 'North Amman',
-        'round1Time': '06:45',
-        'round2Time': '13:30',
+        'morningTime': '06:45',
+        'round1Time': '13:30',
+        'round2Time': '14:45',
         'stops': [
           {
             'name': 'Gate 3, Khalda',

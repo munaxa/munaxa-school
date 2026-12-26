@@ -7,6 +7,9 @@ export interface BusRoute {
   name: string;
   description: string | null;
   academicYearId: string | null;
+  /** The morning trip: one trip that carries every student on the route. */
+  morningTime: string | null;
+  /** The afternoon 1st and 2nd trips. */
   round1Time: string | null;
   round2Time: string | null;
   /** When set, the route is disabled (still listed; shown as disabled in fee config). */
@@ -87,6 +90,7 @@ export const busApi = {
     name: string;
     description?: string;
     academicYearId?: string;
+    morningTime?: string;
     round1Time?: string;
     round2Time?: string;
   }) =>
@@ -99,6 +103,7 @@ export const busApi = {
       name: string;
       description: string;
       academicYearId: string | null;
+      morningTime: string;
       round1Time: string;
       round2Time: string;
       disabled: boolean;

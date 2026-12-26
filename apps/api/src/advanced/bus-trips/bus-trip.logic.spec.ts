@@ -5,6 +5,7 @@ import {
   isExpired,
   isIdle,
   MAX_TRIP_MS,
+  MORNING_TRIP,
   servesRound,
   type IncomingPoint,
 } from './bus-trip.logic';
@@ -91,5 +92,13 @@ describe('bus trip rules', () => {
     expect(servesRound(1, null, 2)).toBe(false);
     expect(servesRound(3, 2, 2)).toBe(true);
     expect(servesRound(null, 1, 2)).toBe(true);
+  });
+
+  it('carries every student of the bus on the morning trip', () => {
+    // A student on the afternoon 2nd trip still rides the morning trip of a bus serving both.
+    expect(servesRound(2, null, MORNING_TRIP)).toBe(true);
+    expect(servesRound(1, 1, MORNING_TRIP)).toBe(true);
+    // But never another bus: a bus kept for the afternoon 1st trip is not a 2nd-trip child's bus.
+    expect(servesRound(2, 1, MORNING_TRIP)).toBe(false);
   });
 });

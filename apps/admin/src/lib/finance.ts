@@ -532,6 +532,7 @@ export interface TransportFare {
     id: string;
     name: string;
     description: string | null;
+    morningTime: string | null;
     round1Time: string | null;
     round2Time: string | null;
     disabledAt: string | null;

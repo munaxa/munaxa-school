@@ -3900,8 +3900,9 @@ model BusRoute {
   academicYearId String?   @db.Uuid // groups routes by academic year (e.g. 2026/2027)
   name           String
   description    String?
-  round1Time     String? // 1st trip time, "HH:MM"
-  round2Time     String? // 2nd trip time, "HH:MM"
+  morningTime    String? // the morning trip (one trip, every student on the route), "HH:MM"
+  round1Time     String? // afternoon 1st trip time, "HH:MM"
+  round2Time     String? // afternoon 2nd trip time, "HH:MM"
   disabledAt     DateTime? @db.Timestamptz(6) // when set, the route is disabled (still listed, shown as disabled)
   createdAt      DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
@@ -3927,7 +3928,7 @@ model Bus {
   plateNumber String
   label       String?
   capacity    Int?
-  tripRound   Int? // which trip of the route this bus serves: 1 (1st) or 2 (2nd)
+  tripRound   Int? // which afternoon trip of the route this bus serves: 1 (1st) or 2 (2nd); null both
   // HR Phase 3: the driver is now a canonical Employee (with a DriverProfile), not a free-text
   // name/phone. The old driverName/driverPhone strings were migrated into Employee records.
   driverId    String?   @db.Uuid
@@ -3975,7 +3976,7 @@ model StudentBusAssignment {
   studentId String   @db.Uuid
   routeId   String   @db.Uuid
   stopId    String?  @db.Uuid
-  tripRound Int? // which trip of the route the student rides: 1 (1st) or 2 (2nd)
+  tripRound Int? // which afternoon trip the student rides: 1 (1st), 2 (2nd), 3 both; the morning trip carries everyone
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
   tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -4010,7 +4011,7 @@ model BusTrip {
   busId       String            @db.Uuid
   driverId    String            @db.Uuid // the Employee who started the trip
   routeId     String?           @db.Uuid // the bus's route when the trip started
-  tripRound   Int? // 1 (1st) or 2 (2nd) trip of the route
+  tripRound   Int? // 0 morning trip, 1 afternoon 1st trip, 2 afternoon 2nd trip (null: older trips)
   startedAt   DateTime          @default(now()) @db.Timestamptz(6)
   endedAt     DateTime?         @db.Timestamptz(6)
   endReason   BusTripEndReason?

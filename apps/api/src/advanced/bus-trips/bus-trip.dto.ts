@@ -21,9 +21,12 @@ export class StartTripDto {
   @IsUUID()
   busId!: string;
 
-  @ApiPropertyOptional({ enum: [1, 2], description: '1st or 2nd trip of the route.' })
+  @ApiPropertyOptional({
+    enum: [0, 1, 2],
+    description: '0 the morning trip, 1 the afternoon 1st trip, 2 the afternoon 2nd trip.',
+  })
   @IsOptional()
-  @IsIn([1, 2])
+  @IsIn([0, 1, 2])
   tripRound?: number;
 }
 

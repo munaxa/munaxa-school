@@ -122,9 +122,13 @@ export function filterPoints(
   return kept;
 }
 
+/** `tripRound` of a morning trip. 1 and 2 are the afternoon 1st and 2nd trips. */
+export const MORNING_TRIP = 0;
+
 /**
  * Whether a bus serving `busRound` on a trip of `tripRound` carries a student who rides
- * `studentRound`. Rounds: 1 (1st trip), 2 (2nd trip), 3 or null (both / not set).
+ * `studentRound`. Bus and student rounds are afternoon trips: 1 (1st), 2 (2nd), 3 or null (both /
+ * not set). The morning trip carries every student the bus carries, whatever their afternoon trip.
  */
 export function servesRound(
   studentRound: number | null,
@@ -133,5 +137,5 @@ export function servesRound(
 ): boolean {
   const rides = (round: number | null) =>
     studentRound === null || studentRound === 3 || round === null || round === studentRound;
-  return rides(busRound) && rides(tripRound);
+  return rides(busRound) && (tripRound === MORNING_TRIP || rides(tripRound));
 }
