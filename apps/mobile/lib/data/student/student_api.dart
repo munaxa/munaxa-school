@@ -220,6 +220,43 @@ class GamificationSummary {
 
 /// Student-app access to the self-scoped `/me/*` surface. Every call returns only the
 /// signed-in student's own data (server resolves it from `Student.userId`).
+/// A break or lunch between two classes on one day (the school's class times).
+class TimetableBreak {
+  const TimetableBreak({
+    required this.dayOfWeek,
+    required this.kind,
+    required this.afterClassNumber,
+    required this.startTime,
+    required this.endTime,
+  });
+
+  final String dayOfWeek;
+
+  /// BREAK or LUNCH.
+  final String kind;
+  final int afterClassNumber;
+  final String startTime;
+  final String endTime;
+
+  bool get isLunch => kind.toUpperCase() == 'LUNCH';
+
+  factory TimetableBreak.fromJson(String day, Map<String, dynamic> json) => TimetableBreak(
+        dayOfWeek: day,
+        kind: json['kind'] as String? ?? 'BREAK',
+        afterClassNumber: (json['afterClassNumber'] as num).toInt(),
+        startTime: json['startTime'] as String? ?? '',
+        endTime: json['endTime'] as String? ?? '',
+      );
+}
+
+/// The week as the API returns it: every class, and the breaks and lunch between them.
+class TimetableWeek {
+  const TimetableWeek({required this.classes, required this.breaks});
+
+  final List<TimetableEntry> classes;
+  final List<TimetableBreak> breaks;
+}
+
 class StudentApi {
   StudentApi(this._dio);
 
@@ -244,16 +281,24 @@ class StudentApi {
 
   /// The inherited weekly timetable, returned grouped by day `[{dayOfWeek, classes:[...]}]`
   /// by the scheduling engine; flattened here into per-class entries.
-  Future<List<TimetableEntry>> timetable() async {
+  Future<List<TimetableEntry>> timetable() async => (await timetableWeek()).classes;
+
+  /// The week with its breaks and lunch (`breaks` on each day; empty when the school has not set
+  /// class times for the student's grade, or on an older server).
+  Future<TimetableWeek> timetableWeek() async {
     final res = await _dio.get<List<dynamic>>('/me/timetable');
     final entries = <TimetableEntry>[];
+    final breaks = <TimetableBreak>[];
     for (final group in res.data ?? []) {
-      final classes = (group as Map<String, dynamic>)['classes'] as List<dynamic>? ?? [];
-      for (final c in classes) {
+      final day = group as Map<String, dynamic>;
+      for (final c in day['classes'] as List<dynamic>? ?? []) {
         entries.add(TimetableEntry.fromJson(c as Map<String, dynamic>));
       }
+      for (final b in day['breaks'] as List<dynamic>? ?? []) {
+        breaks.add(TimetableBreak.fromJson(day['dayOfWeek'] as String? ?? '', b as Map<String, dynamic>));
+      }
     }
-    return entries;
+    return TimetableWeek(classes: entries, breaks: breaks);
   }
 
   Future<List<LearningResource>> resources() async {

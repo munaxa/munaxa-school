@@ -27,8 +27,12 @@ final studentAttendanceProvider = FutureProvider<List<AttendanceEntry>>((ref) as
   return ref.watch(studentApiProvider).attendance();
 });
 
+final studentTimetableWeekProvider = FutureProvider<TimetableWeek>((ref) async {
+  return ref.watch(studentApiProvider).timetableWeek();
+});
+
 final studentTimetableProvider = FutureProvider<List<TimetableEntry>>((ref) async {
-  return ref.watch(studentApiProvider).timetable();
+  return (await ref.watch(studentTimetableWeekProvider.future)).classes;
 });
 
 final studentResourcesProvider = FutureProvider<List<LearningResource>>((ref) async {

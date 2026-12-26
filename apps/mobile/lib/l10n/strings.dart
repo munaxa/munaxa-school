@@ -473,6 +473,8 @@ const Map<String, Map<String, String>> _catalog = {
     'en': 'Nothing from school yet. What the class studied each day and the exam schedule show here when the school sends them.',
     'ar': 'لا شيء من المدرسة بعد. يظهر هنا ما درسه الصف كل يوم وجدول الامتحانات عندما ترسلها المدرسة.',
   },
+  'student.home.breakNow': {'en': 'Break now · class {n} next', 'ar': 'استراحة الآن · بعدها الحصة {n}'},
+  'student.home.lunchNow': {'en': 'Lunch break · class {n} next', 'ar': 'استراحة الغداء · بعدها الحصة {n}'},
   'student.tt.today': {'en': "Today's classes", 'ar': 'حصص اليوم'},
   'student.tt.now': {'en': 'Now', 'ar': 'الآن'},
   'student.grades.basis': {'en': 'From {n} assessments in {subjects} subjects', 'ar': 'من {n} تقييمًا في {subjects} مواد'},

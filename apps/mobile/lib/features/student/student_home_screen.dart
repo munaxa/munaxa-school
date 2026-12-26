@@ -159,6 +159,7 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final entries = ref.watch(studentTimetableProvider).valueOrNull;
+    final breaks = ref.watch(studentTimetableWeekProvider).valueOrNull?.breaks ?? const [];
 
     Widget card(List<Widget> children) => Padding(
           padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
@@ -221,11 +222,25 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
       if (index < 0) index = classes.length - 1;
       inClass = starts[index] <= nowSec;
       secondsLeft = (inClass ? ends[index] : starts[index]) - nowSec;
+      // Between classes: the school's break or lunch, when it has set class times.
+      TimetableBreak? gap;
+      if (!inClass && index > 0) {
+        final dayKey = _apiDays[day.weekday - 1];
+        for (final b in breaks) {
+          if (studentDayKey(b.dayOfWeek) == dayKey &&
+              b.afterClassNumber == classes[index - 1].classNumber) {
+            gap = b;
+          }
+        }
+      }
       eyebrow = inClass
           ? s.f('student.home.nowClass', {'n': f.number(index + 1), 'of': f.number(classes.length)})
           : index == 0
               ? s.t('student.home.firstClass')
-              : s.f('student.home.nextAfterBreak', {'n': f.number(index + 1)});
+              : gap != null
+                  ? s.f(gap.isLunch ? 'student.home.lunchNow' : 'student.home.breakNow',
+                      {'n': f.number(index + 1)})
+                  : s.f('student.home.nextAfterBreak', {'n': f.number(index + 1)});
     }
     final current = classes[index];
 
