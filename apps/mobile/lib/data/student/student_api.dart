@@ -12,9 +12,15 @@ class StudentDashboard {
     required this.longestStreak,
     required this.achievementCount,
     required this.unreadNotifications,
+    this.firstNameEn,
+    this.firstNameAr,
   });
 
   final String studentId;
+
+  /// The student's first name, for the greeting (null when the server sends none).
+  final String? firstNameEn;
+  final String? firstNameAr;
   final Map<String, int> attendanceLast30Days;
   final int upcomingHomework;
   final int totalPoints;
@@ -26,8 +32,11 @@ class StudentDashboard {
 
   factory StudentDashboard.fromJson(Map<String, dynamic> json) {
     final g = json['gamification'] as Map<String, dynamic>;
+    final student = json['student'] as Map<String, dynamic>;
     return StudentDashboard(
-      studentId: (json['student'] as Map<String, dynamic>)['id'] as String,
+      studentId: student['id'] as String,
+      firstNameEn: student['firstNameEn'] as String?,
+      firstNameAr: student['firstNameAr'] as String?,
       attendanceLast30Days: (json['attendanceLast30Days'] as Map<String, dynamic>)
           .map((k, v) => MapEntry(k, v as int)),
       upcomingHomework: json['upcomingHomework'] as int,

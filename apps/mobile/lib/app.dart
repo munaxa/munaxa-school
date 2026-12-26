@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/push/push_service.dart';
 import 'core/router/app_router.dart';
+import 'core/config/flavor.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/communication/notifications_providers.dart';
@@ -52,7 +53,8 @@ class _MunaxaAppState extends ConsumerState<MunaxaApp> {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.dark,
+      // The Student app follows the phone's light or dark setting; the others stay dark.
+      themeMode: AppConfig.instance.flavor == Flavor.student ? ThemeMode.system : ThemeMode.dark,
       locale: ref.watch(localeProvider),
       routerConfig: router,
       // The fingerprint or face lock covers every screen while it is closed.
