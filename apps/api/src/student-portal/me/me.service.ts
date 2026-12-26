@@ -25,8 +25,6 @@ export interface StudentDashboard {
   gamification: {
     totalPoints: number;
     level: number;
-    currentStreak: number;
-    longestStreak: number;
     achievementCount: number;
   };
   unreadNotifications: number;
@@ -73,8 +71,6 @@ export class MeService {
       gamification: {
         totalPoints: gami.totalPoints,
         level: gami.level,
-        currentStreak: gami.currentStreak,
-        longestStreak: gami.longestStreak,
         achievementCount: gami.achievements.length,
       },
       unreadNotifications: unread,
@@ -117,9 +113,20 @@ export class MeService {
     return this.resources.listForStudent(student.sectionId);
   }
 
-  async gamificationSummary(): Promise<GamificationSummary> {
+  /**
+   * Points, level and badges. No streaks or present days: those come from attendance, which a
+   * student does not see (owner, 26 Dec 2026).
+   */
+  async gamificationSummary(): Promise<
+    Omit<GamificationSummary, 'currentStreak' | 'longestStreak' | 'totalPresentDays'>
+  > {
     const studentId = await this.scope.requireStudentId();
-    return this.gamification.summary(studentId);
+    const { currentStreak, longestStreak, totalPresentDays, ...summary } =
+      await this.gamification.summary(studentId);
+    void currentStreak;
+    void longestStreak;
+    void totalPresentDays;
+    return summary;
   }
 
   async achievements() {

@@ -41,7 +41,12 @@ class _StudentShellState extends ConsumerState<StudentShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          StudentDashboardTab(onOpenHomework: () => _go(2), onOpenTimetable: () => _go(1)),
+          StudentDashboardTab(
+            onOpenHomework: () => _go(2),
+            onOpenTimetable: () => _go(1),
+            onOpenGrades: () => _go(3),
+            onOpenStudy: () => _go(4),
+          ),
           const StudentTimetableTab(),
           const StudentHomeworkTab(),
           const StudentGradesTab(),

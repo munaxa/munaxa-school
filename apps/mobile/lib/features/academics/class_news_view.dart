@@ -433,7 +433,9 @@ class ClassNewsScreen extends ConsumerWidget {
       ref.watch(examSchedulesProvider).valueOrNull ?? const [],
     );
     return Scaffold(
+      backgroundColor: studentPageColor(context),
       appBar: AppBar(
+        backgroundColor: studentPageColor(context),
         title: Text(
           s.t(examsOnly ? 'classNews.exams' : 'classNews.screenTitle'),
         ),

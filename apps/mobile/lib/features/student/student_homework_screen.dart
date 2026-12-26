@@ -13,7 +13,9 @@ import 'student_ui.dart';
 int? _daysUntil(String iso) {
   final due = DateTime.tryParse(iso);
   if (due == null) return null;
-  return DateUtils.dateOnly(due).difference(DateUtils.dateOnly(DateTime.now())).inDays;
+  return DateUtils.dateOnly(
+    due,
+  ).difference(DateUtils.dateOnly(DateTime.now())).inDays;
 }
 
 /// The student's homework, soonest first, in groups: late, today, tomorrow, this week, later.
@@ -26,7 +28,6 @@ class StudentHomeworkTab extends ConsumerWidget {
     final f = ref.watch(formatsProvider);
     final hwAsync = ref.watch(studentHomeworkProvider);
     final items = hwAsync.valueOrNull;
-    final bottom = MediaQuery.paddingOf(context).bottom;
 
     final groups = <(String, List<HomeworkItem>)>[];
     if (items != null) {
@@ -44,62 +45,63 @@ class StudentHomeworkTab extends ConsumerWidget {
         };
         buckets.putIfAbsent(key, () => []).add(hw);
       }
-      for (final key in ['student.hw.late', 'student.hw.today', 'student.hw.tomorrow', 'student.hw.thisWeek', 'student.hw.later']) {
+      for (final key in [
+        'student.hw.late',
+        'student.hw.today',
+        'student.hw.tomorrow',
+        'student.hw.thisWeek',
+        'student.hw.later',
+      ]) {
         final list = buckets[key];
         if (list != null) groups.add((s.t(key), list));
       }
     }
 
-    return RefreshIndicator.adaptive(
+    return StudentTealPage(
+      title: s.t('student.tab.homework'),
+      chip: items == null || items.isEmpty
+          ? null
+          : StudentStatusChip(
+              text: s.f('student.hw.count', {'n': f.number(items.length)}),
+            ),
       onRefresh: () async {
         ref.invalidate(studentHomeworkProvider);
         await ref.read(studentHomeworkProvider.future);
       },
-      child: CustomScrollView(
-        slivers: [
-          SliverSafeArea(
-            bottom: false,
-            sliver: SliverToBoxAdapter(
-              child: StudentPageHeader(
-                title: s.t('student.tab.homework'),
-                eyebrow: items == null || items.isEmpty
-                    ? null
-                    : s.f('student.hw.count', {'n': f.number(items.length)}),
+      slivers: [
+        if (hwAsync.isLoading && items == null)
+          const SliverToBoxAdapter(child: _Skeleton())
+        else if (hwAsync.hasError && items == null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpace.lg),
+              child: StudentQuiet(
+                text: s.t('student.loadFailed'),
+                action: s.t('common.retry'),
+                onAction: () => ref.invalidate(studentHomeworkProvider),
               ),
             ),
-          ),
-          if (hwAsync.isLoading && items == null)
-            const SliverToBoxAdapter(child: _Skeleton())
-          else if (hwAsync.hasError && items == null)
+          )
+        else if (groups.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpace.lg),
+              child: StudentQuiet(text: s.t('student.home.allDone')),
+            ),
+          )
+        else
+          for (final (title, list) in groups) ...[
+            SliverToBoxAdapter(child: StudentSectionTitle(title: title)),
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpace.lg),
-                child: StudentQuiet(
-                  text: s.t('student.loadFailed'),
-                  action: s.t('common.retry'),
-                  onAction: () => ref.invalidate(studentHomeworkProvider),
-                ),
+              child: StudentPanelRows(
+                children: [
+                  for (final hw in list)
+                    StudentHomeworkRow(item: hw, showDescription: true),
+                ],
               ),
-            )
-          else if (groups.isEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpace.lg),
-                child: StudentQuiet(text: s.t('student.home.allDone')),
-              ),
-            )
-          else
-            for (final (title, list) in groups) ...[
-              SliverToBoxAdapter(child: StudentSectionTitle(title: title)),
-              SliverToBoxAdapter(
-                child: StudentPanelRows(
-                  children: [for (final hw in list) StudentHomeworkRow(item: hw, showDescription: true)],
-                ),
-              ),
-            ],
-          SliverPadding(padding: EdgeInsets.only(bottom: bottom + AppSpace.xxl)),
-        ],
-      ),
+            ),
+          ],
+      ],
     );
   }
 }
@@ -110,7 +112,12 @@ class _Skeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.xl, AppSpace.lg, 0),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.xl,
+        AppSpace.lg,
+        0,
+      ),
       child: Container(
         height: 200,
         decoration: BoxDecoration(
@@ -124,7 +131,12 @@ class _Skeleton extends StatelessWidget {
 
 /// One homework: the subject's first letter, the title and subject, and when it is due.
 class StudentHomeworkRow extends ConsumerWidget {
-  const StudentHomeworkRow({super.key, required this.item, this.onTap, this.showDescription = false});
+  const StudentHomeworkRow({
+    super.key,
+    required this.item,
+    this.onTap,
+    this.showDescription = false,
+  });
 
   final HomeworkItem item;
   final VoidCallback? onTap;
@@ -150,11 +162,16 @@ class StudentHomeworkRow extends ConsumerWidget {
     };
     final description = item.description;
     final hasDescription = description != null && description.isNotEmpty;
-    final subtitle = !showDescription && hasDescription ? '${item.subject} · $description' : item.subject;
+    final subtitle = !showDescription && hasDescription
+        ? '${item.subject} · $description'
+        : item.subject;
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: AppSpace.md,
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -171,13 +188,17 @@ class StudentHomeworkRow extends ConsumerWidget {
                     item.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   Text(
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                   if (showDescription && hasDescription) ...[
                     const SizedBox(height: AppSpace.xs),

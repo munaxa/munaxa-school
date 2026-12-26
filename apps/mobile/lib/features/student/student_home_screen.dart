@@ -11,6 +11,8 @@ import '../../data/student/student_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
 import '../academics/child_record_providers.dart';
+import '../academics/class_news_providers.dart';
+import '../academics/class_news_view.dart';
 import '../academics/child_record_view.dart';
 import '../bus/bus_providers.dart';
 import '../bus/family_bus_tab.dart';
@@ -20,83 +22,447 @@ import 'student_providers.dart';
 import 'student_ui.dart';
 
 /// The student's own bus view, read once for the Today screen's bus row.
-final _myBusProvider = FutureProvider<FamilyBusView>((ref) => ref.watch(busApiProvider).myBus());
+final _myBusProvider = FutureProvider<FamilyBusView>(
+  (ref) => ref.watch(busApiProvider).myBus(),
+);
 
-/// Student "Today" tab. Its signature is the notebook card: the class on now with a countdown
-/// to its end, over a bar of the day's classes. Below it: homework, progress and the bus. It owns its header, so [StudentShell]
-/// shows no app bar on this tab.
+/// Student "Today" tab, in the Parent app's look: the still teal top with the date, "Hi Lina" and
+/// what is on now; the panel slides over it. Its signature stays the notebook card (the class on
+/// now with a countdown, over a bar of the day's classes); then the next exam and the day's tiles.
 class StudentDashboardTab extends ConsumerWidget {
-  const StudentDashboardTab({super.key, this.onOpenHomework, this.onOpenTimetable});
+  const StudentDashboardTab({
+    super.key,
+    this.onOpenHomework,
+    this.onOpenTimetable,
+    this.onOpenGrades,
+    this.onOpenStudy,
+  });
 
-  /// Switches the app to the Homework tab.
   final VoidCallback? onOpenHomework;
-
-  /// Switches the app to the Timetable tab.
   final VoidCallback? onOpenTimetable;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final dashAsync = ref.watch(studentDashboardProvider);
-    final bottom = MediaQuery.paddingOf(context).bottom;
-
-    Future<void> refresh() async {
-      ref
-        ..invalidate(studentDashboardProvider)
-        ..invalidate(studentTimetableProvider)
-        ..invalidate(studentHomeworkProvider)
-        ..invalidate(studentGradeReportProvider)
-        ..invalidate(_myBusProvider);
-      await ref.read(studentDashboardProvider.future);
-    }
-
-    return RefreshIndicator.adaptive(
-      onRefresh: refresh,
-      child: CustomScrollView(
-        slivers: [
-          SliverSafeArea(
-            bottom: false,
-            sliver: SliverToBoxAdapter(child: _Header(dash: dashAsync.valueOrNull)),
-          ),
-          SliverToBoxAdapter(child: _NotebookCard(onOpenTimetable: onOpenTimetable)),
-          _HomeworkSection(onOpenHomework: onOpenHomework),
-          SliverToBoxAdapter(
-            child: dashAsync.when(
-              loading: () => const SizedBox(height: 120),
-              error: (e, _) => Padding(
-                padding: const EdgeInsets.all(AppSpace.screen),
-                child: AsyncSection(
-                  loading: false,
-                  error: e,
-                  onRetry: () => ref.invalidate(studentDashboardProvider),
-                  child: const SizedBox(),
-                ),
-              ),
-              data: (dash) => _ProgressSection(dash: dash),
-            ),
-          ),
-          const SliverToBoxAdapter(child: _BusRow()),
-          SliverPadding(padding: EdgeInsets.only(bottom: bottom + AppSpace.xxl)),
-        ],
-      ),
-    );
-  }
-}
-
-// Header -------------------------------------------------------------------------------------
-
-class _Header extends ConsumerWidget {
-  const _Header({required this.dash});
-
-  final StudentDashboard? dash;
+  final VoidCallback? onOpenGrades;
+  final VoidCallback? onOpenStudy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
     final lang = ref.watch(formatsProvider).lang;
-    final name = lang == 'ar' ? (dash?.firstNameAr ?? dash?.firstNameEn) : dash?.firstNameEn;
-    return StudentPageHeader(
+    final dashAsync = ref.watch(studentDashboardProvider);
+    final dash = dashAsync.valueOrNull;
+    final name = lang == 'ar'
+        ? (dash?.firstNameAr ?? dash?.firstNameEn)
+        : dash?.firstNameEn;
+    final upcoming = upcomingExams(
+      ref.watch(examSchedulesProvider).valueOrNull ?? const [],
+    );
+
+    Future<void> refresh() async {
+      ref
+        ..invalidate(studentDashboardProvider)
+        ..invalidate(studentTimetableWeekProvider)
+        ..invalidate(studentHomeworkProvider)
+        ..invalidate(studentGradeReportProvider)
+        ..invalidate(badgesProvider)
+        ..invalidate(examSchedulesProvider)
+        ..invalidate(_myBusProvider);
+      await ref.read(studentDashboardProvider.future);
+    }
+
+    return StudentTealPage(
       eyebrow: DateFormat.MMMMEEEEd(lang).format(DateTime.now()),
-      title: name == null || name.isEmpty ? s.t('student.tab.today') : s.f('student.home.hi', {'name': name}),
+      title: name == null || name.isEmpty
+          ? s.t('student.tab.today')
+          : s.f('student.home.hi', {'name': name}),
+      chip: const _ClassChip(),
+      onRefresh: refresh,
+      slivers: [
+        SliverToBoxAdapter(
+          child: _NotebookCard(onOpenTimetable: onOpenTimetable),
+        ),
+        if (upcoming.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpace.md),
+              child: NextExamCard(
+                next: upcoming.first,
+                left: upcoming.length,
+                onSeeAll: onOpenStudy,
+              ),
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: dashAsync.when(
+            loading: () => const SizedBox(height: 120),
+            error: (e, _) => Padding(
+              padding: const EdgeInsets.all(AppSpace.screen),
+              child: AsyncSection(
+                loading: false,
+                error: e,
+                onRetry: () => ref.invalidate(studentDashboardProvider),
+                child: const SizedBox(),
+              ),
+            ),
+            data: (dash) => _TodayTiles(
+              dash: dash,
+              onOpenHomework: onOpenHomework,
+              onOpenGrades: onOpenGrades,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The chip on the top: the class on now, the break, the next class, or that the day is over.
+class _ClassChip extends ConsumerWidget {
+  const _ClassChip();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final week = ref.watch(studentTimetableWeekProvider).valueOrNull;
+    if (week == null) return const SizedBox(height: 32);
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+    final key = _apiDays[now.weekday - 1];
+    final today =
+        week.classes.where((e) => studentDayKey(e.dayOfWeek) == key).toList()
+          ..sort((a, b) => a.classNumber.compareTo(b.classNumber));
+    if (today.isEmpty) {
+      return StudentStatusChip(text: s.t('student.home.chipNone'));
+    }
+    for (var i = 0; i < today.length; i++) {
+      final start = _minutes(today[i].startTime) ?? 0;
+      final end = _minutes(today[i].endTime) ?? 0;
+      if (nowMin >= start && nowMin < end) {
+        return StudentStatusChip(
+          live: true,
+          text: s.f('student.home.chipNow', {'subject': today[i].subject}),
+        );
+      }
+      if (nowMin < start) {
+        return StudentStatusChip(
+          text: i == 0
+              ? s.f('student.home.chipNext', {
+                  'subject': today[i].subject,
+                  'time': '\u2066${today[i].startTime}\u2069',
+                })
+              : s.f('student.home.chipBreak', {'subject': today[i].subject}),
+        );
+      }
+    }
+    return StudentStatusChip(text: s.t('student.home.chipDone'));
+  }
+}
+
+// Today tiles ------------------------------------------------------------------------------
+
+/// System-like colours for the tile labels, light and dark (the Parent app's set).
+abstract final class _TileColors {
+  static Color blue(bool dark) =>
+      dark ? const Color(0xFF409CFF) : const Color(0xFF0062CE);
+  static Color purple(bool dark) =>
+      dark ? const Color(0xFFDA8FFF) : const Color(0xFF8944AB);
+  static Color orange(bool dark) =>
+      dark ? const Color(0xFFFF9F0A) : const Color(0xFFC93400);
+  static Color red(bool dark) =>
+      dark ? const Color(0xFFFF6961) : const Color(0xFFD70015);
+  static Color teal(bool dark) =>
+      dark ? const Color(0xFF6FD0DC) : const Color(0xFF0A5662);
+}
+
+class _TodayTiles extends ConsumerWidget {
+  const _TodayTiles({
+    required this.dash,
+    this.onOpenHomework,
+    this.onOpenGrades,
+  });
+
+  final StudentDashboard dash;
+  final VoidCallback? onOpenHomework;
+  final VoidCallback? onOpenGrades;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final f = ref.watch(formatsProvider);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final grades = ref.watch(studentGradeReportProvider).valueOrNull;
+    final badges = ref.watch(badgesProvider).valueOrNull;
+    final homework = [...?ref.watch(studentHomeworkProvider).valueOrNull]
+      ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
+    final bus = ref.watch(_myBusProvider).valueOrNull;
+    void open(Widget screen) => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+    final tiles = <Widget>[
+      _InfoTile(
+        icon: Icons.menu_book,
+        color: _TileColors.blue(dark),
+        label: s.t('student.home.homework'),
+        value: f.number(homework.length),
+        unit: homework.isEmpty ? null : s.t('student.home.due'),
+        sub: homework.isEmpty
+            ? s.t('student.home.noHw')
+            : s.f('student.home.nextHw', {'title': homework.first.title}),
+        onTap: onOpenHomework,
+      ),
+      _InfoTile(
+        icon: Icons.star_rounded,
+        color: _TileColors.purple(dark),
+        label: s.t('student.home.grades'),
+        value: grades == null ? '—' : f.number(grades.overallPercent.round()),
+        unit: grades == null ? null : '%',
+        footer: grades == null || grades.subjects.isEmpty
+            ? null
+            : _Spark(
+                values: [
+                  for (final x in grades.subjects.take(6)) x.averagePercent,
+                ],
+                color: _TileColors.purple(dark),
+              ),
+        onTap: onOpenGrades,
+      ),
+      _InfoTile(
+        icon: Icons.emoji_events,
+        color: StudentWarm.text(context),
+        label: s.t('student.home.badges'),
+        value: f.number(badges?.length ?? dash.achievementCount),
+        footer: badges == null || badges.isEmpty
+            ? null
+            : Row(
+                children: [
+                  for (final b in badges.take(4)) ...[
+                    BadgeMedal(badge: b, size: 24),
+                    const SizedBox(width: 4),
+                  ],
+                ],
+              ),
+        onTap: () => open(const BadgesScreen()),
+      ),
+      _InfoTile(
+        icon: Icons.bolt,
+        color: _TileColors.teal(dark),
+        label: s.f('student.home.level', {'n': f.number(dash.level)}),
+        value: f.number(dash.totalPoints),
+        unit: s.t('student.home.points'),
+      ),
+      if (bus != null && bus.assigned)
+        _InfoTile(
+          icon: Icons.directions_bus,
+          color: _TileColors.red(dark),
+          label: s.t('student.home.bus'),
+          trailing: bus.round2Time ?? bus.round1Time,
+          value: bus.buses.isEmpty ? s.t('bus.tab') : bus.buses.first.name,
+          sub: (bus.round2Time ?? bus.round1Time) == null
+              ? bus.stop?.name
+              : s.f('student.home.busHomeAt', {
+                  'time': (bus.round2Time ?? bus.round1Time)!,
+                }),
+          onTap: () => open(
+            Scaffold(
+              appBar: AppBar(title: Text(s.t('bus.tab'))),
+              body: FamilyBusTab(
+                active: true,
+                loaderKey: 'me',
+                loader: (api) => api.myBus(),
+              ),
+            ),
+          ),
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StudentSectionTitle(title: s.t('student.home.today')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+          child: Column(
+            children: [
+              for (var i = 0; i < tiles.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: 10),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: tiles[i]),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: i + 1 < tiles.length
+                            ? tiles[i + 1]
+                            : const SizedBox(),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A Today tile: a coloured icon and label on top (with a small note and a chevron when it
+/// opens something), a large figure, and a line or picture under it.
+class _InfoTile extends StatelessWidget {
+  const _InfoTile({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+    this.trailing,
+    this.unit,
+    this.sub,
+    this.footer,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  final String? trailing;
+  final String? unit;
+  final String? sub;
+  final Widget? footer;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final note = trailing;
+    final unitText = unit;
+    final line = sub;
+    final extra = footer;
+    return Material(
+      color: studentPanelColor(context),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+          child: MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 18, color: color),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: color,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+
+                    if (note != null)
+                      Text(
+                        note,
+                        textDirection: TextDirection.ltr,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    if (onTap != null)
+                      Icon(
+                        rtl ? Icons.chevron_left : Icons.chevron_right,
+                        size: 16,
+                        color: muted,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Spacer(),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: value,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      if (unitText != null)
+                        TextSpan(
+                          text: ' $unitText',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (line != null)
+                  Text(
+                    line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                  ),
+                if (extra != null) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  extra,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small bars of the subject marks.
+class _Spark extends StatelessWidget {
+  const _Spark({required this.values, required this.color});
+
+  final List<double> values;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 22,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < values.length; i++) ...[
+              if (i > 0) const SizedBox(width: 4),
+              Expanded(
+                child: FractionallySizedBox(
+                  heightFactor: (0.35 + 0.65 * (values[i].clamp(0, 100) / 100))
+                      .toDouble(),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -161,26 +527,43 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final entries = ref.watch(studentTimetableProvider).valueOrNull;
-    final breaks = ref.watch(studentTimetableWeekProvider).valueOrNull?.breaks ?? const [];
+    final breaks =
+        ref.watch(studentTimetableWeekProvider).valueOrNull?.breaks ?? const [];
 
     Widget card(List<Widget> children) => Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
-          child: CustomPaint(
-            painter: _PaperPainter(
-              paper: dark
-                  ? colors.surfaceContainerHigh
-                  : Color.alphaBlend(StudentWarm.light.withValues(alpha: 0.05), colors.surface),
-              rule: colors.outlineVariant.withValues(alpha: 0.6),
-              margin: colors.error.withValues(alpha: 0.3),
-              border: colors.outlineVariant,
-              rtl: Directionality.of(context) == TextDirection.rtl,
-            ),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(56, AppSpace.lg, AppSpace.lg, AppSpace.lg),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-            ),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.lg,
+        AppSpace.lg,
+        0,
+      ),
+      child: CustomPaint(
+        painter: _PaperPainter(
+          paper: dark
+              ? colors.surfaceContainerHigh
+              : Color.alphaBlend(
+                  StudentWarm.light.withValues(alpha: 0.05),
+                  colors.surface,
+                ),
+          rule: colors.outlineVariant.withValues(alpha: 0.6),
+          margin: colors.error.withValues(alpha: 0.3),
+          border: colors.outlineVariant,
+          rtl: Directionality.of(context) == TextDirection.rtl,
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            56,
+            AppSpace.lg,
+            AppSpace.lg,
+            AppSpace.lg,
           ),
-        );
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          ),
+        ),
+      ),
+    );
 
     if (entries == null) return card([const SizedBox(height: 150)]);
 
@@ -192,9 +575,13 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
     for (var i = 0; i < 8; i++) {
       day = now.add(Duration(days: i));
       final name = _apiDays[day.weekday - 1];
-      final list = entries.where((e) => studentDayKey(e.dayOfWeek) == name).toList()
-        ..sort((a, b) => a.classNumber.compareTo(b.classNumber));
-      final over = i == 0 && list.isNotEmpty && (_minutes(list.last.endTime) ?? 0) * 60 <= nowSec;
+      final list =
+          entries.where((e) => studentDayKey(e.dayOfWeek) == name).toList()
+            ..sort((a, b) => a.classNumber.compareTo(b.classNumber));
+      final over =
+          i == 0 &&
+          list.isNotEmpty &&
+          (_minutes(list.last.endTime) ?? 0) * 60 <= nowSec;
       if (list.isNotEmpty && !over) {
         classes = list;
         break;
@@ -202,7 +589,9 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
     }
 
     if (classes.isEmpty) {
-      return card([Text(s.t('student.home.noClasses'), style: theme.textTheme.bodyLarge)]);
+      return card([
+        Text(s.t('student.home.noClasses'), style: theme.textTheme.bodyLarge),
+      ]);
     }
 
     final isToday = DateUtils.isSameDay(day, now);
@@ -236,13 +625,18 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
         }
       }
       eyebrow = inClass
-          ? s.f('student.home.nowClass', {'n': f.number(index + 1), 'of': f.number(classes.length)})
+          ? s.f('student.home.nowClass', {
+              'n': f.number(index + 1),
+              'of': f.number(classes.length),
+            })
           : index == 0
-              ? s.t('student.home.firstClass')
-              : gap != null
-                  ? s.f(gap.isLunch ? 'student.home.lunchNow' : 'student.home.breakNow',
-                      {'n': f.number(index + 1)})
-                  : s.f('student.home.nextAfterBreak', {'n': f.number(index + 1)});
+          ? s.t('student.home.firstClass')
+          : gap != null
+          ? s.f(
+              gap.isLunch ? 'student.home.lunchNow' : 'student.home.breakNow',
+              {'n': f.number(index + 1)},
+            )
+          : s.f('student.home.nextAfterBreak', {'n': f.number(index + 1)});
     }
     final current = classes[index];
 
@@ -251,7 +645,10 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
       for (var i = 0; i < classes.length; i++)
         !isToday
             ? 0.0
-            : ((nowSec - starts[i]) / math.max(1, ends[i] - starts[i])).clamp(0.0, 1.0),
+            : ((nowSec - starts[i]) / math.max(1, ends[i] - starts[i])).clamp(
+                0.0,
+                1.0,
+              ),
     ];
 
     final accent = dark ? colors.primaryFixedDim : colors.primary;
@@ -260,7 +657,13 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
     final times = '\u2066${current.startTime} – ${current.endTime}\u2069';
     final left = secondsLeft;
     return card([
-      Text(eyebrow, style: theme.textTheme.labelLarge?.copyWith(color: accent, fontWeight: FontWeight.w600)),
+      Text(
+        eyebrow,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: accent,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       const SizedBox(height: AppSpace.xxs),
       Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -273,13 +676,18 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
                   current.subject,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700, color: accent),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
                 ),
                 Text(
                   teacher == null ? times : '$times · $teacher',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -288,7 +696,9 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
             const SizedBox(width: AppSpace.md),
             Semantics(
               liveRegion: false,
-              label: inClass ? s.t('student.home.leftLabel') : s.t('student.home.startsLabel'),
+              label: inClass
+                  ? s.t('student.home.leftLabel')
+                  : s.t('student.home.startsLabel'),
               value: _clock(left),
               child: ExcludeSemantics(
                 child: Column(
@@ -299,13 +709,19 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
                       textDirection: TextDirection.ltr,
                       style: theme.textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: inClass ? (dark ? StudentWarm.dark : StudentWarm.ink) : colors.onSurface,
+                        color: inClass
+                            ? (dark ? StudentWarm.dark : StudentWarm.ink)
+                            : colors.onSurface,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     Text(
-                      inClass ? s.t('student.home.left') : s.t('student.home.toStart'),
-                      style: theme.textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
+                      inClass
+                          ? s.t('student.home.left')
+                          : s.t('student.home.toStart'),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -315,14 +731,23 @@ class _NotebookCardState extends ConsumerState<_NotebookCard> {
         ],
       ),
       const SizedBox(height: AppSpace.lg),
-      _ClassBar(filled: filled, labels: [for (final c in classes) c.subject], current: index),
+      _ClassBar(
+        filled: filled,
+        labels: [for (final c in classes) c.subject],
+        current: index,
+      ),
       const SizedBox(height: AppSpace.md),
       Row(
         children: [
           Expanded(
             child: Text(
-              s.f('student.home.classesCount', {'n': f.number(classes.length), 'time': classes.last.endTime}),
-              style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              s.f('student.home.classesCount', {
+                'n': f.number(classes.length),
+                'time': classes.last.endTime,
+              }),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
             ),
           ),
           FilledButton(
@@ -354,7 +779,10 @@ class _PaperPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(AppRadius.hero));
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(AppRadius.hero),
+    );
     canvas.save();
     canvas.clipRRect(rrect);
     canvas.drawRect(Offset.zero & size, Paint()..color = paper);
@@ -383,12 +811,20 @@ class _PaperPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PaperPainter old) =>
-      old.paper != paper || old.rule != rule || old.margin != margin || old.border != border || old.rtl != rtl;
+      old.paper != paper ||
+      old.rule != rule ||
+      old.margin != margin ||
+      old.border != border ||
+      old.rtl != rtl;
 }
 
 /// One segment per class of the day: full when the class is over, filling while it is on.
 class _ClassBar extends StatelessWidget {
-  const _ClassBar({required this.filled, required this.labels, required this.current});
+  const _ClassBar({
+    required this.filled,
+    required this.labels,
+    required this.current,
+  });
 
   final List<double> filled;
   final List<String> labels;
@@ -398,7 +834,9 @@ class _ClassBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final fill = theme.brightness == Brightness.dark ? StudentWarm.dark : StudentWarm.light;
+    final fill = theme.brightness == Brightness.dark
+        ? StudentWarm.dark
+        : StudentWarm.light;
     return ExcludeSemantics(
       child: Row(
         children: [
@@ -415,7 +853,9 @@ class _ClassBar extends StatelessWidget {
                         width: double.infinity,
                         child: Stack(
                           children: [
-                            Positioned.fill(child: ColoredBox(color: colors.outlineVariant)),
+                            Positioned.fill(
+                              child: ColoredBox(color: colors.outlineVariant),
+                            ),
                             FractionallySizedBox(
                               alignment: AlignmentDirectional.centerStart,
                               widthFactor: filled[i],
@@ -431,291 +871,24 @@ class _ClassBar extends StatelessWidget {
                       '${i + 1}',
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: i == current ? colors.onSurface : colors.onSurfaceVariant,
+                        color: i == current
+                            ? colors.onSurface
+                            : colors.onSurfaceVariant,
                       ),
                     ),
                     Text(
                       labels[i],
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-// Homework -----------------------------------------------------------------------------------
-
-class _HomeworkSection extends ConsumerWidget {
-  const _HomeworkSection({this.onOpenHomework});
-
-  final VoidCallback? onOpenHomework;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
-    final f = ref.watch(formatsProvider);
-    final items = ref.watch(studentHomeworkProvider).valueOrNull;
-    if (items == null) return const SliverToBoxAdapter(child: SizedBox());
-    final sorted = [...items]..sort((a, b) => a.dueDate.compareTo(b.dueDate));
-    final shown = sorted.take(3).toList();
-    return SliverToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          StudentSectionTitle(
-            title: s.t('student.home.homework'),
-            action: items.isEmpty ? null : s.f('student.home.seeAll', {'n': f.number(items.length)}),
-            onAction: onOpenHomework,
-          ),
-          StudentPanel(
-            child: shown.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(AppSpace.lg),
-                    child: Text(s.t('student.home.allDone')),
-                  )
-                : Column(
-                    children: [
-                      for (var i = 0; i < shown.length; i++) ...[
-                        if (i > 0) const Divider(height: 1, indent: 54),
-                        StudentHomeworkRow(item: shown[i], onTap: onOpenHomework),
-                      ],
-                    ],
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// Progress -----------------------------------------------------------------------------------
-
-class _ProgressSection extends ConsumerWidget {
-  const _ProgressSection({required this.dash});
-
-  final StudentDashboard dash;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
-    final f = ref.watch(formatsProvider);
-    final grades = ref.watch(studentGradeReportProvider).valueOrNull;
-    final badges = ref.watch(badgesProvider).valueOrNull;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        StudentSectionTitle(title: s.t('student.home.progress')),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
-          child: Column(
-            children: [
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _Tile(
-                        label: s.t('student.home.streak'),
-                        value: s.f('student.home.days', {'n': f.number(dash.currentStreak)}),
-                        footer: _StreakPips(days: dash.currentStreak),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    // Badges, not attendance: a student does not see their own attendance
-                    // (owner, 26 Dec 2026).
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(AppRadius.lg),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(builder: (_) => const BadgesScreen()),
-                        ),
-                        child: _Tile(
-                          label: s.t('student.home.badges'),
-                          value: f.number(badges?.length ?? dash.achievementCount),
-                          footer: badges == null || badges.isEmpty
-                              ? const SizedBox(height: 22)
-                              : Row(children: [
-                                  for (final b in badges.take(4)) ...[
-                                    BadgeMedal(badge: b, size: 22),
-                                    const SizedBox(width: 4),
-                                  ],
-                                ]),
-                        ),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpace.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: _Tile(
-                      label: s.f('student.home.level', {'n': f.number(dash.level)}),
-                      value: f.number(dash.totalPoints),
-                      unit: s.t('student.home.points'),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: _Tile(
-                      label: s.t('student.home.grades'),
-                      value: grades == null ? '—' : '${f.number(grades.overallPercent.round())}%',
-                      unit: grades == null ? null : s.t('student.home.overall'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile({required this.label, required this.value, this.unit, this.footer});
-
-  final String label;
-  final String value;
-  final String? unit;
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final unitText = unit;
-    final footerWidget = footer;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark ? colors.surfaceContainerHigh : colors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.md + 2),
-        child: MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-              ),
-              const SizedBox(height: AppSpace.xs),
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(
-                    text: value,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  if (unitText != null)
-                    TextSpan(
-                      text: ' $unitText',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
-                    ),
-                ]),
-              ),
-              if (footerWidget != null) ...[
-                const SizedBox(height: AppSpace.md),
-                footerWidget,
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Seven pips, filled for the days of the current streak.
-class _StreakPips extends StatelessWidget {
-  const _StreakPips({required this.days});
-
-  final int days;
-
-  @override
-  Widget build(BuildContext context) {
-    final off = Theme.of(context).colorScheme.outlineVariant;
-    return ExcludeSemantics(
-      child: Row(
-        children: [
-          for (var i = 0; i < 7; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(
-              child: Container(
-                height: 8,
-                decoration: BoxDecoration(
-                  color: i < math.min(days, 7) ? StudentWarm.light : off,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
             ),
-          ],
         ],
-      ),
-    );
-  }
-}
-
-// Bus ----------------------------------------------------------------------------------------
-
-class _BusRow extends ConsumerWidget {
-  const _BusRow();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
-    final view = ref.watch(_myBusProvider).valueOrNull;
-    if (view == null || !view.assigned) return const SizedBox();
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final busName = view.buses.isEmpty ? s.t('bus.tab') : view.buses.first.name;
-    final time = view.round2Time ?? view.round1Time;
-    final stop = view.stop?.name;
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.md),
-      child: StudentPanel(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.xs),
-          leading: Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: colors.primaryContainer,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Icon(Icons.directions_bus_outlined, color: colors.onPrimaryContainer),
-          ),
-          title: Text(
-            time == null ? busName : s.f('student.home.busHome', {'bus': busName, 'time': time}),
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          subtitle: stop == null ? null : Text(s.f('student.home.busFrom', {'stop': stop})),
-          trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => Scaffold(
-                appBar: AppBar(title: Text(s.t('bus.tab'))),
-                body: FamilyBusTab(active: true, loaderKey: 'me', loader: (api) => api.myBus()),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

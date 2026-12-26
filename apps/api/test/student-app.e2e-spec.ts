@@ -148,6 +148,7 @@ describe('Student App (e2e)', () => {
     expect(res.body.student.id).toBe(studentId);
     // A student does not see their own attendance; their parents do (owner, 26 Dec 2026).
     expect(res.body.attendanceLast30Days).toBeUndefined();
+    expect(res.body.gamification.currentStreak).toBeUndefined();
     expect(res.body.upcomingHomework).toBe(1);
     expect(res.body.gamification).toBeDefined();
   });
@@ -230,9 +231,10 @@ describe('Student App (e2e)', () => {
       .expect(201);
 
     const gami = await http().get('/api/v1/me/gamification').set(auth(studentToken)).expect(200);
-    expect(gami.body.currentStreak).toBe(5);
-    expect(gami.body.longestStreak).toBe(5);
-    expect(gami.body.totalPresentDays).toBe(5);
+    // The streak is still counted (it earned the badge), but a student does not see it.
+    expect(gami.body.currentStreak).toBeUndefined();
+    expect(gami.body.longestStreak).toBeUndefined();
+    expect(gami.body.totalPresentDays).toBeUndefined();
     expect(gami.body.totalPoints).toBe(50);
     expect(gami.body.level).toBe(1);
     expect(gami.body.achievements).toHaveLength(1);

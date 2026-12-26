@@ -7,8 +7,6 @@ class StudentDashboard {
     required this.upcomingHomework,
     required this.totalPoints,
     required this.level,
-    required this.currentStreak,
-    required this.longestStreak,
     required this.achievementCount,
     required this.unreadNotifications,
     this.firstNameEn,
@@ -23,8 +21,6 @@ class StudentDashboard {
   final int upcomingHomework;
   final int totalPoints;
   final int level;
-  final int currentStreak;
-  final int longestStreak;
   final int achievementCount;
   final int unreadNotifications;
 
@@ -38,8 +34,6 @@ class StudentDashboard {
       upcomingHomework: json['upcomingHomework'] as int,
       totalPoints: g['totalPoints'] as int,
       level: g['level'] as int,
-      currentStreak: g['currentStreak'] as int,
-      longestStreak: g['longestStreak'] as int,
       achievementCount: g['achievementCount'] as int,
       unreadNotifications: json['unreadNotifications'] as int,
     );
@@ -168,25 +162,16 @@ class GamificationSummary {
   const GamificationSummary({
     required this.totalPoints,
     required this.level,
-    required this.currentStreak,
-    required this.longestStreak,
-    required this.totalPresentDays,
     required this.achievements,
   });
 
   final int totalPoints;
   final int level;
-  final int currentStreak;
-  final int longestStreak;
-  final int totalPresentDays;
   final List<EarnedAchievement> achievements;
 
   factory GamificationSummary.fromJson(Map<String, dynamic> json) => GamificationSummary(
         totalPoints: json['totalPoints'] as int,
         level: json['level'] as int,
-        currentStreak: json['currentStreak'] as int,
-        longestStreak: json['longestStreak'] as int,
-        totalPresentDays: json['totalPresentDays'] as int,
         achievements: (json['achievements'] as List<dynamic>)
             .map((e) => EarnedAchievement.fromJson(e as Map<String, dynamic>))
             .toList(),

@@ -16,45 +16,32 @@ class StudentResourcesTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    final bottom = MediaQuery.paddingOf(context).bottom;
     final days = ref.watch(classDaysProvider).valueOrNull;
     final latest = days == null || days.isEmpty ? null : days.first;
     final className = latest?.sectionName == null
         ? null
         : '${s.lang == 'ar' ? (latest!.gradeNameAr ?? '') : (latest!.gradeNameEn ?? '')} ${latest.sectionName}'
               .trim();
-    return RefreshIndicator.adaptive(
+    return StudentTealPage(
+      title: s.t('student.tab.study'),
+      chip: className == null ? null : StudentStatusChip(text: className),
       onRefresh: () async {
         ref.invalidate(classDaysProvider);
         ref.invalidate(examSchedulesProvider);
         await ref.read(classDaysProvider.future);
       },
-      child: CustomScrollView(
-        slivers: [
-          SliverSafeArea(
-            bottom: false,
-            sliver: SliverToBoxAdapter(
-              child: StudentPageHeader(
-                title: s.t('student.tab.study'),
-                eyebrow: className,
-              ),
+      slivers: [
+        ...classNewsSlivers(
+          context,
+          ref,
+          showAllExams: false,
+          onSeeAllExams: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const ClassNewsScreen(examsOnly: true),
             ),
           ),
-          ...classNewsSlivers(
-            context,
-            ref,
-            showAllExams: false,
-            onSeeAllExams: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const ClassNewsScreen(examsOnly: true),
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.only(bottom: bottom + AppSpace.xxl),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

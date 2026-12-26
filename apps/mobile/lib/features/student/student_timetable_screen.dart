@@ -12,6 +12,7 @@ import 'student_providers.dart';
 import 'student_ui.dart';
 
 const _weekOrder = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
 /// Indexed by DateTime.weekday - 1.
 const _isoDays = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
@@ -29,7 +30,8 @@ class StudentTimetableTab extends ConsumerStatefulWidget {
   const StudentTimetableTab({super.key});
 
   @override
-  ConsumerState<StudentTimetableTab> createState() => _StudentTimetableTabState();
+  ConsumerState<StudentTimetableTab> createState() =>
+      _StudentTimetableTabState();
 }
 
 class _StudentTimetableTabState extends ConsumerState<StudentTimetableTab> {
@@ -66,7 +68,6 @@ class _StudentTimetableTabState extends ConsumerState<StudentTimetableTab> {
     final lang = ref.watch(formatsProvider).lang;
     final async = ref.watch(studentTimetableProvider);
     final entries = async.valueOrNull;
-    final bottom = MediaQuery.paddingOf(context).bottom;
 
     final byDay = <String, List<TimetableEntry>>{};
     for (final e in entries ?? const <TimetableEntry>[]) {
@@ -75,7 +76,10 @@ class _StudentTimetableTabState extends ConsumerState<StudentTimetableTab> {
     for (final list in byDay.values) {
       list.sort((a, b) => a.classNumber.compareTo(b.classNumber));
     }
-    final days = [for (final d in _weekOrder) if (byDay.containsKey(d)) d];
+    final days = [
+      for (final d in _weekOrder)
+        if (byDay.containsKey(d)) d,
+    ];
     final today = _isoDays[DateTime.now().weekday - 1];
     // Default: today, else the next day that has classes.
     String? defaultDay;
@@ -83,80 +87,82 @@ class _StudentTimetableTabState extends ConsumerState<StudentTimetableTab> {
       final d = _isoDays[DateTime.now().add(Duration(days: i)).weekday - 1];
       if (byDay.containsKey(d)) defaultDay = d;
     }
-    final picked = (_picked != null && byDay.containsKey(_picked)) ? _picked! : defaultDay;
+    final picked = (_picked != null && byDay.containsKey(_picked))
+        ? _picked!
+        : defaultDay;
     final classes = picked == null ? const <TimetableEntry>[] : byDay[picked]!;
 
-    return RefreshIndicator.adaptive(
+    return StudentTealPage(
+      title: s.t('student.tab.timetable'),
       onRefresh: () async {
         ref.invalidate(studentTimetableProvider);
         await ref.read(studentTimetableProvider.future);
       },
-      child: CustomScrollView(
-        slivers: [
-          SliverSafeArea(
-            bottom: false,
-            sliver: SliverToBoxAdapter(child: StudentPageHeader(title: s.t('student.tab.timetable'))),
-          ),
-          if (async.isLoading && entries == null)
-            const SliverToBoxAdapter(child: SizedBox(height: 240))
-          else if (async.hasError && entries == null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpace.lg),
-                child: StudentQuiet(
-                  text: s.t('student.loadFailed'),
-                  action: s.t('common.retry'),
-                  onAction: () => ref.invalidate(studentTimetableProvider),
-                ),
-              ),
-            )
-          else if (days.isEmpty)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpace.lg),
-                child: StudentQuiet(text: s.t('student.home.noClasses')),
-              ),
-            )
-          else ...[
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, 0),
-                child: Row(
-                  children: [
-                    for (final d in days)
-                      Expanded(
-                        child: _DayButton(
-                          short: DateFormat.E(lang).format(_dateFor(d)),
-                          long: DateFormat.EEEE(lang).format(_dateFor(d)),
-                          count: byDay[d]!.length,
-                          selected: d == picked,
-                          isToday: d == today,
-                          onTap: () => setState(() => _picked = d),
-                        ),
-                      ),
-                  ],
-                ),
+      slivers: [
+        if (async.isLoading && entries == null)
+          const SliverToBoxAdapter(child: SizedBox(height: 240))
+        else if (async.hasError && entries == null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpace.lg),
+              child: StudentQuiet(
+                text: s.t('student.loadFailed'),
+                action: s.t('common.retry'),
+                onAction: () => ref.invalidate(studentTimetableProvider),
               ),
             ),
-            SliverToBoxAdapter(
-              child: StudentSectionTitle(
-                title: picked == today
-                    ? s.t('student.tt.today')
-                    : DateFormat.EEEE(lang).format(_dateFor(picked!)),
-              ),
+          )
+        else if (days.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpace.lg),
+              child: StudentQuiet(text: s.t('student.home.noClasses')),
             ),
-            SliverToBoxAdapter(
-              child: StudentPanelRows(
-                indent: 58,
+          )
+        else ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.lg,
+                AppSpace.lg,
+                AppSpace.lg,
+                0,
+              ),
+              child: Row(
                 children: [
-                  for (final c in classes) _ClassRow(entry: c, today: picked == today),
+                  for (final d in days)
+                    Expanded(
+                      child: _DayButton(
+                        short: DateFormat.E(lang).format(_dateFor(d)),
+                        long: DateFormat.EEEE(lang).format(_dateFor(d)),
+                        count: byDay[d]!.length,
+                        selected: d == picked,
+                        isToday: d == today,
+                        onTap: () => setState(() => _picked = d),
+                      ),
+                    ),
                 ],
               ),
             ),
-          ],
-          SliverPadding(padding: EdgeInsets.only(bottom: bottom + AppSpace.xxl)),
+          ),
+          SliverToBoxAdapter(
+            child: StudentSectionTitle(
+              title: picked == today
+                  ? s.t('student.tt.today')
+                  : DateFormat.EEEE(lang).format(_dateFor(picked!)),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: StudentPanelRows(
+              indent: 58,
+              children: [
+                for (final c in classes)
+                  _ClassRow(entry: c, today: picked == today),
+              ],
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -184,7 +190,9 @@ class _DayButton extends StatelessWidget {
     final colors = theme.colorScheme;
     final accent = studentAccent(context);
     final dark = theme.brightness == Brightness.dark;
-    final fg = selected ? (dark ? colors.surface : colors.onPrimary) : colors.onSurface;
+    final fg = selected
+        ? (dark ? colors.surface : colors.onPrimary)
+        : colors.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3),
       child: Semantics(
@@ -196,7 +204,9 @@ class _DayButton extends StatelessWidget {
             color: selected ? accent : studentPanelColor(context),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              side: BorderSide(color: selected ? accent : colors.outlineVariant),
+              side: BorderSide(
+                color: selected ? accent : colors.outlineVariant,
+              ),
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(AppRadius.md),
@@ -209,7 +219,10 @@ class _DayButton extends StatelessWidget {
                     Text(
                       short,
                       maxLines: 1,
-                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: fg),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
                     ),
                     const SizedBox(height: AppSpace.xs),
                     // A warm dot marks today.
@@ -217,7 +230,9 @@ class _DayButton extends StatelessWidget {
                       width: 6,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: isToday ? StudentWarm.of(context) : Colors.transparent,
+                        color: isToday
+                            ? StudentWarm.of(context)
+                            : Colors.transparent,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -251,7 +266,10 @@ class _ClassRow extends ConsumerWidget {
     final over = today && nowMin >= end;
     final teacher = entry.teacherName;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -286,14 +304,18 @@ class _ClassRow extends ConsumerWidget {
                 if (teacher != null)
                   Text(
                     teacher,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
                   ),
                 if (on) ...[
                   const SizedBox(height: AppSpace.sm),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(3),
                     child: LinearProgressIndicator(
-                      value: ((nowMin - start) / (end - start).clamp(1, 1 << 20)).clamp(0.0, 1.0),
+                      value:
+                          ((nowMin - start) / (end - start).clamp(1, 1 << 20))
+                              .clamp(0.0, 1.0),
                       minHeight: 6,
                       color: StudentWarm.of(context),
                       backgroundColor: colors.outlineVariant,

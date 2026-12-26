@@ -325,7 +325,8 @@ Widget _listScaffold(
 }) {
   final bottom = MediaQuery.paddingOf(context).bottom;
   return Scaffold(
-    appBar: AppBar(title: Text(title)),
+    backgroundColor: studentPageColor(context),
+    appBar: AppBar(title: Text(title), backgroundColor: studentPageColor(context)),
     body: RefreshIndicator.adaptive(
       onRefresh: onRefresh,
       child: ListView(
