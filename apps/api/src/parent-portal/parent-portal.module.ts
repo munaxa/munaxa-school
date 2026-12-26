@@ -13,6 +13,8 @@ import { DocumentRepository } from './documents/document.repository';
 import { DashboardController } from './dashboard/dashboard.controller';
 import { DashboardService } from './dashboard/dashboard.service';
 import { DashboardRepository } from './dashboard/dashboard.repository';
+import { ClassNewsReader } from '../academics/class-news/class-news.service';
+import { ClassNewsRepository } from '../academics/class-news/class-news.repository';
 
 /**
  * Parent Portal (Phase 11): multi-child switcher + dashboard, leave/absence requests,
@@ -32,6 +34,8 @@ import { DashboardRepository } from './dashboard/dashboard.repository';
     DocumentRepository,
     DashboardService,
     DashboardRepository,
+    ClassNewsReader,
+    ClassNewsRepository,
   ],
 })
 export class ParentPortalModule {}

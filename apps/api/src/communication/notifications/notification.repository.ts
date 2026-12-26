@@ -67,17 +67,23 @@ export class NotificationRepository extends TenantRepository {
 
       // SECTION: the section's students (with accounts) + their linked parents.
       if (!sectionId) return [];
+      // Removed parents and closed accounts get nothing.
       const students = await tx.student.findMany({
         where: { sectionId, deletedAt: null },
-        select: { id: true, userId: true },
+        select: { id: true, userId: true, user: { select: { status: true, deletedAt: true } } },
       });
       const links = await tx.parentStudent.findMany({
-        where: { studentId: { in: students.map((s) => s.id) } },
-        select: { parent: { select: { userId: true } } },
+        where: { studentId: { in: students.map((s) => s.id) }, parent: { deletedAt: null } },
+        select: {
+          parent: { select: { userId: true, user: { select: { status: true, deletedAt: true } } } },
+        },
       });
+      const isActive = (u: { status: string; deletedAt: Date | null } | null) =>
+        u !== null && u.status === 'ACTIVE' && u.deletedAt === null;
       const ids = new Set<string>();
-      for (const s of students) if (s.userId) ids.add(s.userId);
-      for (const l of links) if (l.parent.userId) ids.add(l.parent.userId);
+      for (const s of students) if (s.userId && isActive(s.user)) ids.add(s.userId);
+      for (const l of links)
+        if (l.parent.userId && isActive(l.parent.user)) ids.add(l.parent.userId);
       return [...ids];
     });
   }

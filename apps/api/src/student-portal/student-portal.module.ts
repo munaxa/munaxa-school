@@ -10,6 +10,8 @@ import { ResourceRepository } from './resources/resource.repository';
 import { AchievementController } from './gamification/achievement.controller';
 import { GamificationService } from './gamification/gamification.service';
 import { GamificationRepository } from './gamification/gamification.repository';
+import { ClassNewsReader } from '../academics/class-news/class-news.service';
+import { ClassNewsRepository } from '../academics/class-news/class-news.repository';
 
 /**
  * Student App (Phase 12): the self-scoped student surface (`/me/*` — dashboard, homework,
@@ -28,6 +30,8 @@ import { GamificationRepository } from './gamification/gamification.repository';
     ResourceRepository,
     GamificationService,
     GamificationRepository,
+    ClassNewsReader,
+    ClassNewsRepository,
   ],
 })
 export class StudentPortalModule {}

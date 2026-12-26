@@ -1,3 +1,4 @@
+import '../../features/academics/class_news_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -52,6 +53,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', builder: (_, __) => const _FlavorHome()),
       // A tapped phone notification opens the person's messages (announcements, class messages).
       GoRoute(path: '/messages', builder: (_, __) => const MessagesScreen()),
+      // Daily summaries and exam schedules (the push the school office sends opens here).
+      GoRoute(path: '/study', builder: (_, __) => const ClassNewsScreen()),
     ],
   );
 });

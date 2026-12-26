@@ -137,8 +137,8 @@ export default function ExamsPage() {
     <Shell>
       <div className="w-full space-y-6">
         <PageTitle
-          title={t('exams.title')}
-          subtitle={t('exams.subtitle')}
+          title={t('examSetup.title')}
+          subtitle={t('examSetup.subtitle')}
           actions={
             canManage && grades.length ? (
               <Button onClick={() => void save()} disabled={busy || invalid || !dirty}>
@@ -164,14 +164,14 @@ export default function ExamsPage() {
 
         {grades.length === 0 ? (
           <div className="school-panel p-6">
-            <p className="text-muted-foreground text-sm">{t('exams.noGrades')}</p>
+            <p className="text-muted-foreground text-sm">{t('examSetup.noGrades')}</p>
           </div>
         ) : (
           <div className="school-panel overflow-x-auto p-2">
             <Table>
               <THead>
                 <TR>
-                  <TH>{t('exams.grade')}</TH>
+                  <TH>{t('examSetup.grade')}</TH>
                   {EXAM_KINDS.map((kind) => (
                     <TH key={kind} className="text-center">
                       <div className="flex flex-col items-center gap-1">
@@ -182,13 +182,13 @@ export default function ExamsPage() {
                             className="text-primary text-xs font-semibold hover:underline"
                             onClick={() => turnOnForAll(kind)}
                           >
-                            {t('exams.turnOnForAll')}
+                            {t('examSetup.turnOnForAll')}
                           </button>
                         ) : null}
                       </div>
                     </TH>
                   ))}
-                  <TH className="text-center">{t('exams.semesterTotal')}</TH>
+                  <TH className="text-center">{t('examSetup.semesterTotal')}</TH>
                 </TR>
               </THead>
               <TBody>
@@ -198,7 +198,7 @@ export default function ExamsPage() {
                       {gradeName(g)}
                       {!g.setUp ? (
                         <span className="text-muted-foreground block text-xs font-normal">
-                          {t('exams.notSetUp')}
+                          {t('examSetup.notSetUp')}
                         </span>
                       ) : null}
                     </TD>
@@ -214,7 +214,7 @@ export default function ExamsPage() {
                               onCheckedChange={(next) => change(g.id, e.kind, { enabled: next })}
                             />
                             <label className="text-muted-foreground flex items-center gap-1.5 text-xs whitespace-nowrap">
-                              {t('exams.outOf')}
+                              {t('examSetup.outOf')}
                               <Input
                                 type="number"
                                 inputMode="decimal"
@@ -222,7 +222,7 @@ export default function ExamsPage() {
                                 max={1000}
                                 step="any"
                                 className="h-8 w-16 text-center tabular-nums"
-                                aria-label={`${label} · ${t('exams.outOf')}`}
+                                aria-label={`${label} · ${t('examSetup.outOf')}`}
                                 disabled={!canManage || busy || !e.enabled}
                                 value={Number.isFinite(e.maxMark) ? String(e.maxMark) : ''}
                                 onChange={(ev) =>
@@ -241,7 +241,7 @@ export default function ExamsPage() {
             </Table>
           </div>
         )}
-        <p className="text-muted-foreground text-sm">{t('exams.note')}</p>
+        <p className="text-muted-foreground text-sm">{t('examSetup.note')}</p>
       </div>
     </Shell>
   );

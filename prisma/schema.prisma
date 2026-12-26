@@ -686,6 +686,10 @@ model Tenant {
   homeworkAttachments      HomeworkAttachment[]
   homeworkHandIns          HomeworkHandIn[]
   lessonPlans              LessonPlan[]
+  classDays                ClassDay[]
+  classDayEntries          ClassDayEntry[]
+  examSchedules            ExamSchedule[]
+  examScheduleEntries      ExamScheduleEntry[]
   behaviorLogs             BehaviorLog[]
   gradeRecords             GradeRecord[]
   payers                   Payer[]
@@ -975,6 +979,7 @@ model Grade {
   sections         Section[]
   resources        Resource[]
   feeSchedules     GradeFeeSchedule[]
+  examSchedules    ExamSchedule[]
   gradeFeeItems    GradeFeeItem[]
   charges          Charge[]
   enrollmentQuotes EnrollmentQuote[]
@@ -1037,6 +1042,7 @@ model Section {
   attendance         StudentAttendance[]
   homework           Homework[]
   lessonPlans        LessonPlan[]
+  classDays          ClassDay[]
   gradeRecords       GradeRecord[]
   announcements      Announcement[]
   ptmSlots           PtmSlot[]
@@ -2803,6 +2809,84 @@ model LessonPlan {
 
   @@index([tenantId, createdById, date])
   @@index([sectionId, date])
+}
+
+// What a class studied on one school day, written by its teachers in the Teacher app (owner, 26 Dec
+// 2026: replaces the summary teachers post on WhatsApp). One row per class and day carries the
+// class teacher's note to parents and when it was sent; each subject is a ClassDayEntry. Students
+// and parents see a day only once it is sent; entries added later show without a second alert.
+model ClassDay {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @db.Uuid
+  sectionId     String    @db.Uuid
+  date          DateTime  @db.Date
+  noteToParents String?
+  sentAt        DateTime? @db.Timestamptz(6)
+  sentById      String?   @db.Uuid // user; plain ref
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
+
+  tenant  Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  section Section         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  entries ClassDayEntry[]
+
+  @@unique([sectionId, date])
+  @@index([tenantId, sectionId, date])
+}
+
+model ClassDayEntry {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  classDayId  String   @db.Uuid
+  subject     String
+  text        String
+  writtenById String   @db.Uuid // user; plain ref
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  classDay ClassDay @relation(fields: [classDayId], references: [id], onDelete: Cascade)
+
+  @@unique([classDayId, subject])
+  @@index([tenantId, classDayId])
+}
+
+// A grade's exam timetable (owner, 26 Dec 2026: replaces the exam sheet schools send on
+// WhatsApp). The office writes it on the admin site; students and parents of every class in the
+// grade see it once it is published.
+model ExamSchedule {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  gradeId     String    @db.Uuid
+  title       String
+  publishedAt DateTime? @db.Timestamptz(6)
+  createdById String    @db.Uuid // user; plain ref
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt   DateTime? @db.Timestamptz(6)
+
+  tenant  Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  grade   Grade               @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  entries ExamScheduleEntry[]
+
+  @@index([tenantId, gradeId])
+}
+
+model ExamScheduleEntry {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  examScheduleId String   @db.Uuid
+  date           DateTime @db.Date
+  subject        String
+  /// What to study, e.g. "Student book pages 42 to 92".
+  material       String
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  examSchedule ExamSchedule @relation(fields: [examScheduleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, examScheduleId, date])
 }
 
 model BehaviorLog {

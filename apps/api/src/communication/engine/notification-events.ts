@@ -31,6 +31,8 @@ export const NotificationEventType = {
   GradePublished: 'GradePublished',
   ReportPublished: 'ReportPublished',
   DocumentUploaded: 'DocumentUploaded',
+  ClassDaySent: 'ClassDaySent',
+  ExamSchedulePublished: 'ExamSchedulePublished',
   // Behavior
   BehaviorRecorded: 'BehaviorRecorded',
   // Communication
@@ -83,6 +85,8 @@ export const EVENT_DEFAULTS: Record<
   GradePublished: { category: 'ACADEMIC', priority: 'NORMAL' },
   ReportPublished: { category: 'ACADEMIC', priority: 'NORMAL' },
   DocumentUploaded: { category: 'ACADEMIC', priority: 'NORMAL' },
+  ClassDaySent: { category: 'ACADEMIC', priority: 'NORMAL' },
+  ExamSchedulePublished: { category: 'ACADEMIC', priority: 'HIGH' },
   BehaviorRecorded: { category: 'BEHAVIOR', priority: 'NORMAL' },
   AnnouncementCreated: { category: 'ANNOUNCEMENT', priority: 'NORMAL' },
   PaymentDue: { category: 'FINANCE', priority: 'NORMAL' },

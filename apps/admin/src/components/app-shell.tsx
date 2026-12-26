@@ -153,6 +153,18 @@ const NAV_GROUPS: NavGroup[] = [
         perm: 'homework:manage',
       },
       { href: '/academics', labelKey: 'nav.academics', icon: 'academics', perm: 'grade:read' },
+      {
+        href: '/class-days',
+        labelKey: 'nav.classDays',
+        icon: 'lessonPlans',
+        perm: 'announcement:manage',
+      },
+      {
+        href: '/exam-schedules',
+        labelKey: 'nav.examSchedules',
+        icon: 'timetable',
+        perm: 'timetable:manage',
+      },
     ],
   },
   {

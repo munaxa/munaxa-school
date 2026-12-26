@@ -11,14 +11,26 @@ import { GradeRepository } from './grades/grade.repository';
 import { ExamSetupController } from './exams/exam-setup.controller';
 import { ExamSetupService } from './exams/exam-setup.service';
 import { ExamSetupRepository } from './exams/exam-setup.repository';
+import { CommunicationModule } from '../communication/communication.module';
+import { ClassDaysController, ExamSchedulesController } from './class-news/class-news.controller';
+import { ClassNewsService } from './class-news/class-news.service';
+import { ClassNewsRepository } from './class-news/class-news.repository';
 
 /**
  * Academics: Homework (+ S3 attachments), Behavior logs, and the Grade import engine
- * (+ CSV) with grade reports for the parent/student academic views, and the exams each grade
- * has (Settings > Exams).
+ * (+ CSV) with grade reports for the parent/student academic views, the office's daily class
+ * summaries and exam schedules, and the exams each grade has (Settings > Exams).
  */
 @Module({
-  controllers: [HomeworkController, BehaviorController, GradeController, ExamSetupController],
+  imports: [CommunicationModule],
+  controllers: [
+    HomeworkController,
+    BehaviorController,
+    GradeController,
+    ClassDaysController,
+    ExamSchedulesController,
+    ExamSetupController,
+  ],
   providers: [
     HomeworkService,
     HomeworkRepository,
@@ -26,6 +38,8 @@ import { ExamSetupRepository } from './exams/exam-setup.repository';
     BehaviorRepository,
     GradeService,
     GradeRepository,
+    ClassNewsService,
+    ClassNewsRepository,
     ExamSetupService,
     ExamSetupRepository,
   ],

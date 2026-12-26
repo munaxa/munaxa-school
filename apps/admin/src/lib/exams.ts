@@ -11,10 +11,10 @@ export const EXAM_KINDS: ExamKind[] = ['FIRST_MONTH', 'SECOND_MONTH', 'PARTICIPA
 
 /** i18n key of each exam's name. */
 export const EXAM_LABEL_KEY: Record<ExamKind, string> = {
-  FIRST_MONTH: 'exams.firstMonth',
-  SECOND_MONTH: 'exams.secondMonth',
-  PARTICIPATION: 'exams.participation',
-  FINAL: 'exams.final',
+  FIRST_MONTH: 'examSetup.firstMonth',
+  SECOND_MONTH: 'examSetup.secondMonth',
+  PARTICIPATION: 'examSetup.participation',
+  FINAL: 'examSetup.final',
 };
 
 export interface ExamSetting {
