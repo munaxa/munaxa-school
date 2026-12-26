@@ -28,6 +28,7 @@ describe('Teacher app (e2e)', () => {
   let parentToken: string;
 
   let semesterId: string;
+  let gradeId: string;
   let sectionA: string;
   let sectionB: string;
   let sectionC: string;
@@ -131,6 +132,7 @@ describe('Teacher app (e2e)', () => {
       .set(auth(adminToken))
       .send({ campusId: campus.body.id, nameEn: 'Grade 5', nameAr: 'الخامس', level: 5 })
       .expect(201);
+    gradeId = grade.body.id;
     const section = async (name: string) =>
       (
         await http()
@@ -699,6 +701,68 @@ describe('Teacher app (e2e)', () => {
         .get(`/api/v1/grade-records/students/${studentA}/report`)
         .set(auth(teacherAToken))
         .expect(200);
+    });
+  });
+
+  describe('exams per grade', () => {
+    it("picks one of the grade's exams once the school sets them up", async () => {
+      await http()
+        .put('/api/v1/exam-setup')
+        .set(auth(teacherAToken))
+        .send({ grades: [] })
+        .expect(403);
+      await http()
+        .put('/api/v1/exam-setup')
+        .set(auth(adminToken))
+        .send({
+          grades: [
+            {
+              gradeId,
+              exams: [
+                { kind: 'FIRST_MONTH', enabled: true, maxMark: 15 },
+                { kind: 'SECOND_MONTH', enabled: false, maxMark: 15 },
+                { kind: 'PARTICIPATION', enabled: true, maxMark: 10 },
+                { kind: 'FINAL', enabled: true, maxMark: 60 },
+              ],
+            },
+          ],
+        })
+        .expect(200);
+
+      const view = await http()
+        .get(`/api/v1/teacher/classes/${sectionA}/grades`)
+        .set(auth(teacherAToken))
+        .expect(200);
+      expect(view.body.exams).toEqual([
+        { kind: 'FIRST_MONTH', maxMark: 15 },
+        { kind: 'PARTICIPATION', maxMark: 10 },
+        { kind: 'FINAL', maxMark: 60 },
+      ]);
+      expect(view.body.currentSemesterId).toBe(semesterId);
+      expect(view.body.semesters.map((x: { id: string }) => x.id)).toEqual([semesterId]);
+
+      const send = (body: Record<string, unknown>) =>
+        http()
+          .put(`/api/v1/teacher/classes/${sectionA}/grades`)
+          .set(auth(teacherAToken))
+          .send({ subject: 'Mathematics', entries: [{ studentId: studentA, score: 12 }], ...body });
+      await send({ assessment: 'Quiz 9', maxScore: 20, semesterId }).expect(400);
+      await send({ examKind: 'SECOND_MONTH', semesterId }).expect(400);
+      await send({ examKind: 'FIRST_MONTH' }).expect(400);
+      await send({
+        examKind: 'FIRST_MONTH',
+        semesterId,
+        entries: [{ studentId: studentA, score: 16 }],
+      }).expect(400);
+      await send({ examKind: 'FIRST_MONTH', semesterId, maxScore: 100 }).expect(200);
+
+      const saved = await withPlatform(prisma, (tx) =>
+        tx.gradeRecord.findFirst({
+          where: { tenantId: TENANT, studentId: studentA, examKind: 'FIRST_MONTH' },
+        }),
+      );
+      expect(saved).toMatchObject({ assessment: 'First month exam', semesterId });
+      expect(Number(saved?.maxScore)).toBe(15);
     });
   });
 

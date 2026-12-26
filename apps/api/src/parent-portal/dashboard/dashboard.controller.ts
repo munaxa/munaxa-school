@@ -38,6 +38,41 @@ export class DashboardController {
     return this.service.childCurrentClass(studentId);
   }
 
+  @Get('class-days')
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: "What a child's class studied each day" })
+  classDays(@Query('studentId') studentId: string) {
+    return this.service.childClassDays(studentId);
+  }
+
+  @Get('exams')
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: "A child's upcoming exam schedules" })
+  exams(@Query('studentId') studentId: string) {
+    return this.service.childExams(studentId);
+  }
+
+  @Get('attendance')
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: "A child's attendance history" })
+  attendance(@Query('studentId') studentId: string) {
+    return this.service.childAttendance(studentId);
+  }
+
+  @Get('behavior')
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: "A child's behaviour notes" })
+  behavior(@Query('studentId') studentId: string) {
+    return this.service.childBehavior(studentId);
+  }
+
+  @Get('achievements')
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: 'The badges a child has earned' })
+  achievements(@Query('studentId') studentId: string) {
+    return this.service.childAchievements(studentId);
+  }
+
   @Get('finance/summary')
   @ApiOperation({
     summary: 'Family finance landing: outstanding, next installment, total paid, history, children',

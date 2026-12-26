@@ -1,12 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import type {
   Announcement,
+  ExamKind,
   GradeRecord,
   Homework,
   HomeworkHandIn,
   HomeworkHandInStatus,
 } from '@prisma/client';
 import { TenantRepository } from '../common/tenant.repository';
+
+export interface SemesterRow {
+  id: string;
+  name: string;
+  sequence: number;
+  startDate: string;
+  endDate: string;
+}
 
 export interface TeacherClassRow {
   sectionId: string;
@@ -271,6 +280,7 @@ export class TeacherPortalRepository extends TenantRepository {
     sectionId: string;
     subject: string;
     assessment: string;
+    examKind: ExamKind | null;
     maxScore: number;
     semesterId: string | null;
     weight: number | null;
@@ -291,6 +301,7 @@ export class TeacherPortalRepository extends TenantRepository {
         const data = {
           score: e.score,
           maxScore: input.maxScore,
+          examKind: input.examKind,
           weight: input.weight,
           sectionId: input.sectionId,
           gradedById: input.gradedById,
@@ -317,6 +328,7 @@ export class TeacherPortalRepository extends TenantRepository {
         metadata: {
           subject: input.subject,
           assessment: input.assessment,
+          examKind: input.examKind,
           count: input.entries.length,
         },
       });
@@ -324,8 +336,27 @@ export class TeacherPortalRepository extends TenantRepository {
     });
   }
 
-  semesterExists(id: string): Promise<boolean> {
-    return this.run(async (tx) => (await tx.semester.count({ where: { id } })) > 0);
+  /** The semesters of the class's current school year, first to last (dates as YYYY-MM-DD). */
+  semestersOfSection(sectionId: string): Promise<SemesterRow[]> {
+    return this.run(async (tx) => {
+      const section = await tx.section.findFirst({
+        where: { id: sectionId },
+        select: { grade: { select: { campusId: true } } },
+      });
+      if (!section) return [];
+      const rows = await tx.semester.findMany({
+        where: { academicYear: { campusId: section.grade.campusId, status: 'ACTIVE' } },
+        select: { id: true, name: true, sequence: true, startDate: true, endDate: true },
+        orderBy: { sequence: 'asc' },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        sequence: r.sequence,
+        startDate: r.startDate.toISOString().slice(0, 10),
+        endDate: r.endDate.toISOString().slice(0, 10),
+      }));
+    });
   }
 
   // ----- Class messages ------------------------------------------------------

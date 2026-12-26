@@ -347,4 +347,49 @@ describe('Parent Portal (e2e)', () => {
       .set(auth(parentToken))
       .expect(403);
   });
+
+  it('shows a parent their child’s attendance, behaviour notes and badges, and no one else’s', async () => {
+    await withPlatform(prisma, async (tx) => {
+      await tx.behaviorLog.create({
+        data: {
+          tenantId: TENANT,
+          studentId: child1,
+          type: 'POSITIVE',
+          title: 'Helped a classmate',
+          date: new Date('2026-12-20'),
+        },
+      });
+      const badge = await tx.achievement.create({
+        data: { tenantId: TENANT, key: 'reader', nameEn: 'Reader', nameAr: 'قارئ' },
+      });
+      await tx.studentAchievement.create({
+        data: { tenantId: TENANT, studentId: child1, achievementId: badge.id },
+      });
+    });
+
+    const notes = await http()
+      .get(`/api/v1/parent/behavior?studentId=${child1}`)
+      .set(auth(parentToken))
+      .expect(200);
+    expect(notes.body.map((n: { title: string }) => n.title)).toEqual(['Helped a classmate']);
+    const badges = await http()
+      .get(`/api/v1/parent/achievements?studentId=${child1}`)
+      .set(auth(parentToken))
+      .expect(200);
+    expect(
+      badges.body.map((b: { achievement: { nameEn: string } }) => b.achievement.nameEn),
+    ).toEqual(['Reader']);
+    const attendance = await http()
+      .get(`/api/v1/parent/attendance?studentId=${child1}`)
+      .set(auth(parentToken))
+      .expect(200);
+    expect(attendance.body).toEqual([]);
+
+    for (const path of ['behavior', 'achievements', 'attendance']) {
+      await http()
+        .get(`/api/v1/parent/${path}?studentId=${child1}`)
+        .set(auth(otherParentToken))
+        .expect(403);
+    }
+  });
 });

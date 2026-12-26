@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { SchedulingModule } from '../scheduling/scheduling.module';
 import { CommunicationModule } from '../communication/communication.module';
+import { AcademicsModule } from '../academics/academics.module';
 import { TeacherPortalController } from './teacher-portal.controller';
 import { TeacherPortalRepository } from './teacher-portal.repository';
 import { TeacherPortalService } from './teacher-portal.service';
@@ -15,7 +16,7 @@ import { ClassroomService } from './classroom/classroom.service';
  * TeacherScopeModule so the shared endpoints apply it too.
  */
 @Module({
-  imports: [SchedulingModule, CommunicationModule],
+  imports: [SchedulingModule, CommunicationModule, AcademicsModule],
   controllers: [TeacherPortalController, ClassroomController],
   providers: [TeacherPortalService, TeacherPortalRepository, ClassroomService, ClassroomRepository],
 })

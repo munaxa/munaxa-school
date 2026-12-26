@@ -382,9 +382,15 @@ describe('Teacher scope regressions (review 2026-11-29)', () => {
       await http().get(`/api/v1/homework?sectionId=${sectionB}`).set(auth(token)).expect(403);
       // Their own child / themselves stays open.
       await http().get(`/api/v1/grade-records?studentId=${studentA}`).set(auth(token)).expect(200);
-      await http().get(`/api/v1/behavior?studentId=${studentA}`).set(auth(token)).expect(200);
       await http().get(`/api/v1/homework?sectionId=${sectionA}`).set(auth(token)).expect(200);
     }
+    // Behaviour notes and attendance are for parents only (owner, 26 Dec 2026).
+    await http().get(`/api/v1/behavior?studentId=${studentA}`).set(auth(parentToken)).expect(200);
+    await http().get(`/api/v1/behavior?studentId=${studentA}`).set(auth(studentToken)).expect(403);
+    await http()
+      .get(`/api/v1/attendance/students/${studentA}/history`)
+      .set(auth(studentToken))
+      .expect(403);
     await http().get(`/api/v1/students/${studentB}/timeline`).set(auth(parentToken)).expect(403);
     await http().get(`/api/v1/students/${studentA}/timeline`).set(auth(parentToken)).expect(200);
   });
