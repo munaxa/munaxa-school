@@ -84,12 +84,17 @@ export class ExamSetupRepository extends TenantRepository {
     });
   }
 
-  /** The highest score already saved for each exam of a grade's current students. */
+  /** The highest score already saved for each exam in this grade. */
   async highestScores(gradeId: string): Promise<Map<ExamKind, number>> {
     const rows = await this.run((tx) =>
       tx.gradeRecord.groupBy({
         by: ['examKind'],
-        where: { examKind: { not: null }, student: { section: { gradeId } } },
+        // Marks entered in this grade's classes (a mark with no class: the student's class now),
+        // so a student's marks from the grade below last year do not count.
+        where: {
+          examKind: { not: null },
+          OR: [{ section: { gradeId } }, { sectionId: null, student: { section: { gradeId } } }],
+        },
         _max: { score: true },
       }),
     );
