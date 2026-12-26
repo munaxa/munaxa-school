@@ -3,3 +3,5 @@
 process.env.NODE_ENV = 'test';
 // Planned announcements: the tests run the once-a-minute check themselves (worker.tick()).
 process.env.ANNOUNCEMENT_SCHEDULER = '0';
+// Absence alerts: the tests run the due check themselves (worker.tick()).
+process.env.ABSENCE_ALERT_SCHEDULER = '0';

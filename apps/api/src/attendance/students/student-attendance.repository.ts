@@ -1,6 +1,80 @@
 import { Injectable } from '@nestjs/common';
-import type { AttendanceStatus, Student, StudentAttendance } from '@prisma/client';
-import { TenantRepository } from '../../common/tenant.repository';
+import type {
+  AbsenceAlertState,
+  AttendanceStatus,
+  Student,
+  StudentAttendance,
+} from '@prisma/client';
+import { Permission } from '@school/domain';
+import { TenantRepository, lockScope } from '../../common/tenant.repository';
+import { withPlatform, withTenant, type TxClient } from '../../prisma/tenant.helpers';
+
+/** An alert still in play for its day: at most one per student and day. */
+const OPEN_STATES: AbsenceAlertState[] = ['WAITING', 'HELD_BUS', 'SENT'];
+
+/** A waiting alert whose wait is over. */
+export interface DueAbsenceAlert {
+  id: string;
+  tenantId: string;
+  studentId: string;
+  sectionId: string;
+  date: Date;
+}
+
+/** A held alert as the office sees it. */
+export interface HeldAbsenceAlert {
+  id: string;
+  studentId: string;
+  nameEn: string;
+  nameAr: string;
+  classEn: string;
+  classAr: string;
+  classNumber: number;
+  heldAt: string | null;
+}
+
+function isoDay(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function alertLock(studentId: string, date: Date): string {
+  return `absence-alert:${studentId}:${isoDay(date)}`;
+}
+
+/**
+ * Did the driver have the student on the bus this morning? Only the two morning bus-list events
+ * count (got on, or got off at school); any other kind of row, such as "not here at the stop",
+ * does not. "This morning" is the alert's day in the school's own timezone.
+ */
+async function onBusThisMorning(
+  tx: TxClient,
+  studentId: string,
+  date: Date,
+  timeZone: string,
+): Promise<boolean> {
+  const dayMs = 24 * 60 * 60 * 1000;
+  const events = await tx.busAttendanceEvent.findMany({
+    where: {
+      studentId,
+      eventType: { in: ['BOARD_AM', 'ARRIVE_SCHOOL'] },
+      occurredAt: {
+        gte: new Date(date.getTime() - dayMs),
+        lt: new Date(date.getTime() + 2 * dayMs),
+      },
+    },
+    select: { occurredAt: true },
+  });
+  const day = isoDay(date);
+  return events.some((e) => localDay(e.occurredAt, timeZone) === day);
+}
+
+function localDay(at: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone }).format(at);
+  } catch {
+    return at.toISOString().slice(0, 10);
+  }
+}
 
 export interface UpsertMark {
   studentId: string;
@@ -105,34 +179,264 @@ export class StudentAttendanceRepository extends TenantRepository {
   }
 
   // ----- Absence alert to parents -------------------------------------------
+  //
+  // Each alert is a StudentAbsenceAlert row. Every step for one student and day runs under the same
+  // advisory lock, so a save, a correction, the due check and the office never race each other.
 
   /**
-   * Claim the day's one absence alert for a student. Returns true only for the caller that stamps
-   * `parentNotifiedAt` on an ABSENT mark of that day while no other mark of the day carries it.
-   * Serialized per student and day, so two saves at once (or two class periods) never both win.
+   * An absent mark today: open the day's alert, to be sent at `dueAt` unless it is fixed first.
+   * Returns false when an alert for the day is already open (waiting, held or sent): one per day.
+   * A cancelled, corrected or dismissed alert does not count, so a real absence later the same day
+   * (after a fixed mistake) still tells the parents.
    */
-  claimAbsenceNotice(studentId: string, date: Date, classNumber: number): Promise<boolean> {
-    const day = date.toISOString().slice(0, 10);
-    return this.runSerialized(`absence-alert:${studentId}:${day}`, async (tx) => {
-      const already = await tx.studentAttendance.count({
-        where: { studentId, date, parentNotifiedAt: { not: null } },
+  raiseAbsenceAlert(alert: {
+    studentId: string;
+    sectionId: string;
+    date: Date;
+    classNumber: number;
+    dueAt: Date;
+  }): Promise<boolean> {
+    return this.runSerialized(alertLock(alert.studentId, alert.date), async (tx, tenantId) => {
+      // A held alert the office closed also blocks the day, so the office is not asked again every
+      // lesson; a present or late mark later lifts it (see correctAbsenceAlert).
+      const open = await tx.studentAbsenceAlert.count({
+        where: {
+          studentId: alert.studentId,
+          date: alert.date,
+          state: { in: [...OPEN_STATES, 'DISMISSED'] },
+        },
       });
-      if (already > 0) return false;
-      const { count } = await tx.studentAttendance.updateMany({
-        where: { studentId, date, classNumber, status: 'ABSENT', parentNotifiedAt: null },
-        data: { parentNotifiedAt: new Date() },
-      });
-      return count === 1;
+      if (open > 0) return false;
+      await tx.studentAbsenceAlert.create({ data: { ...alert, tenantId } });
+      return true;
     });
   }
 
-  /** Give the day's claim back when nobody was reached, so a later absent mark can try again. */
-  releaseAbsenceNotice(studentId: string, date: Date): Promise<void> {
-    return this.run(async (tx) => {
-      await tx.studentAttendance.updateMany({
-        where: { studentId, date, parentNotifiedAt: { not: null } },
-        data: { parentNotifiedAt: null },
+  /**
+   * A present, late or excused mark: when the student has no absent mark left that day, the open
+   * alert is wrong. One not sent yet (waiting or held) is cancelled. One already sent becomes
+   * CORRECTED when the student is present or late, and its id is returned so the parents can be
+   * told the child is at school. Excused stays an absence, so the parents' alert stands.
+   */
+  correctAbsenceAlert(
+    studentId: string,
+    date: Date,
+    status: AttendanceStatus,
+  ): Promise<{ correctedAlertId: string | null; cancelled: boolean }> {
+    return this.runSerialized(alertLock(studentId, date), async (tx) => {
+      const none = { correctedAlertId: null, cancelled: false };
+      const absent = await tx.studentAttendance.count({
+        where: { studentId, date, status: 'ABSENT' },
       });
+      if (absent > 0) return none;
+      if (status === 'PRESENT' || status === 'LATE') {
+        // The child is there: a closed held alert no longer blocks a real one later that day.
+        await tx.studentAbsenceAlert.updateMany({
+          where: { studentId, date, state: 'DISMISSED' },
+          data: { state: 'CANCELLED' },
+        });
+      }
+      const open = await tx.studentAbsenceAlert.findFirst({
+        where: { studentId, date, state: { in: OPEN_STATES } },
+        select: { id: true, state: true },
+      });
+      if (!open) return none;
+      const now = new Date();
+      if (open.state !== 'SENT') {
+        await tx.studentAbsenceAlert.update({
+          where: { id: open.id },
+          data: { state: 'CANCELLED', closedAt: now },
+        });
+        return { correctedAlertId: null, cancelled: true };
+      }
+      if (status !== 'PRESENT' && status !== 'LATE') return none;
+      await tx.studentAbsenceAlert.update({
+        where: { id: open.id },
+        data: { state: 'CORRECTED', correctedAt: now },
+      });
+      return { correctedAlertId: open.id, cancelled: false };
+    });
+  }
+
+  /**
+   * Decide a waiting alert whose wait is over, reading the marks and the bus list as they are now
+   * (the driver's Undo removes a bus row). `today` is the school's own day: an alert left over from
+   * an earlier day (the API was off) is dropped, never sent late. Returns what to do next:
+   * `send` (now SENT: tell the parents), `held` (now HELD_BUS: ask the office), or `none`.
+   */
+  decideDueAbsenceAlert(
+    alert: { id: string; studentId: string; date: Date },
+    today: string,
+    timeZone: string,
+  ): Promise<'send' | 'held' | 'none'> {
+    return this.runSerialized(alertLock(alert.studentId, alert.date), async (tx) => {
+      const row = await tx.studentAbsenceAlert.findFirst({
+        where: { id: alert.id, state: 'WAITING' },
+        select: { id: true },
+      });
+      if (!row) return 'none';
+      const now = new Date();
+      const cancel = async () => {
+        await tx.studentAbsenceAlert.update({
+          where: { id: alert.id },
+          data: { state: 'CANCELLED', closedAt: now },
+        });
+        return 'none' as const;
+      };
+      if (isoDay(alert.date) !== today) return cancel();
+      const absent = await tx.studentAttendance.count({
+        where: { studentId: alert.studentId, date: alert.date, status: 'ABSENT' },
+      });
+      if (absent === 0) return cancel();
+      if (await onBusThisMorning(tx, alert.studentId, alert.date, timeZone)) {
+        await tx.studentAbsenceAlert.update({
+          where: { id: alert.id },
+          data: { state: 'HELD_BUS', heldAt: now },
+        });
+        return 'held';
+      }
+      await tx.studentAbsenceAlert.update({
+        where: { id: alert.id },
+        data: { state: 'SENT', sentAt: now },
+      });
+      return 'send';
+    });
+  }
+
+  /**
+   * Waiting alerts whose wait is over, in schools that are active, from the shared database. Read
+   * only: each one is then decided under its own lock, so several API copies never send twice.
+   */
+  dueAbsenceAlertsShared(limit: number): Promise<DueAbsenceAlert[]> {
+    return withPlatform(this.prisma, (tx) =>
+      tx.studentAbsenceAlert.findMany({
+        where: { state: 'WAITING', dueAt: { lte: new Date() }, tenant: { status: 'ACTIVE' } },
+        orderBy: { dueAt: 'asc' },
+        take: limit,
+        select: { id: true, tenantId: true, studentId: true, sectionId: true, date: true },
+      }),
+    );
+  }
+
+  /** {@link dueAbsenceAlertsShared} for one school with its own database. */
+  async dueAbsenceAlertsForTenant(tenantId: string, limit: number): Promise<DueAbsenceAlert[]> {
+    const active = await withPlatform(this.prisma, (tx) =>
+      tx.tenant.findFirst({ where: { id: tenantId, status: 'ACTIVE' }, select: { id: true } }),
+    );
+    if (!active) return [];
+    return withTenant(this.connections.clientFor(tenantId), tenantId, (tx: TxClient) =>
+      tx.studentAbsenceAlert.findMany({
+        where: { tenantId, state: 'WAITING', dueAt: { lte: new Date() } },
+        orderBy: { dueAt: 'asc' },
+        take: limit,
+        select: { id: true, tenantId: true, studentId: true, sectionId: true, date: true },
+      }),
+    );
+  }
+
+  /** Give an alert back when nobody could be reached, so a later absent mark can try again. */
+  dropAbsenceAlert(alertId: string): Promise<void> {
+    return this.run(async (tx) => {
+      await tx.studentAbsenceAlert.updateMany({
+        where: { id: alertId, state: 'SENT' },
+        data: { state: 'CANCELLED', closedAt: new Date() },
+      });
+    });
+  }
+
+  /**
+   * The office's answer to a held alert: `send` tells the parents now (SENT), `dismiss` closes it
+   * without telling them (DISMISSED). Returns the alert when it was still held, else null.
+   */
+  resolveHeldAbsenceAlert(
+    alertId: string,
+    action: 'send' | 'dismiss',
+    userId: string | null,
+  ): Promise<{ id: string; studentId: string; sectionId: string; date: Date } | null> {
+    return this.run(async (tx, tenantId) => {
+      const found = await tx.studentAbsenceAlert.findFirst({
+        where: { id: alertId },
+        select: { studentId: true, date: true },
+      });
+      if (!found) return null;
+      await lockScope(tx, alertLock(found.studentId, found.date), tenantId);
+      const alert = await tx.studentAbsenceAlert.findFirst({
+        where: { id: alertId, state: 'HELD_BUS' },
+        select: { id: true, studentId: true, sectionId: true, date: true },
+      });
+      if (!alert) return null;
+      const now = new Date();
+      await tx.studentAbsenceAlert.update({
+        where: { id: alertId },
+        data:
+          action === 'send'
+            ? { state: 'SENT', sentAt: now, closedAt: now, closedById: userId }
+            : { state: 'DISMISSED', closedAt: now, closedById: userId },
+      });
+      return alert;
+    });
+  }
+
+  /** The held alerts of one school day, for the office to check (oldest first). */
+  heldAbsenceAlerts(date: Date): Promise<HeldAbsenceAlert[]> {
+    return this.run(async (tx) => {
+      const rows = await tx.studentAbsenceAlert.findMany({
+        where: { date, state: 'HELD_BUS' },
+        orderBy: { heldAt: 'asc' },
+        select: {
+          id: true,
+          studentId: true,
+          sectionId: true,
+          classNumber: true,
+          heldAt: true,
+          student: {
+            select: { firstNameEn: true, lastNameEn: true, firstNameAr: true, lastNameAr: true },
+          },
+        },
+      });
+      const sections = await tx.section.findMany({
+        where: { id: { in: [...new Set(rows.map((r) => r.sectionId))] } },
+        select: { id: true, name: true, grade: { select: { nameEn: true, nameAr: true } } },
+      });
+      const byId = new Map(sections.map((s) => [s.id, s]));
+      return rows.map((r) => {
+        const section = byId.get(r.sectionId);
+        return {
+          id: r.id,
+          studentId: r.studentId,
+          nameEn: `${r.student.firstNameEn} ${r.student.lastNameEn}`.trim(),
+          nameAr: `${r.student.firstNameAr} ${r.student.lastNameAr}`.trim(),
+          classEn: section ? `${section.grade.nameEn} ${section.name}` : '',
+          classAr: section ? `${section.grade.nameAr} ${section.name}` : '',
+          classNumber: r.classNumber,
+          heldAt: r.heldAt?.toISOString() ?? null,
+        };
+      });
+    });
+  }
+
+  /**
+   * Who checks a held alert: active staff whose role may set up attendance (school admin,
+   * principal, vice principal, or a custom role given that right).
+   */
+  officeUserIds(): Promise<string[]> {
+    return this.run(async (tx) => {
+      const users = await tx.user.findMany({
+        where: {
+          status: 'ACTIVE',
+          deletedAt: null,
+          userRoles: {
+            some: {
+              role: {
+                rolePermissions: { some: { permission: { key: Permission.ATTENDANCE_CONFIGURE } } },
+              },
+            },
+          },
+        },
+        select: { id: true },
+        take: 50,
+      });
+      return users.map((u) => u.id);
     });
   }
 
@@ -178,6 +482,17 @@ export class StudentAttendanceRepository extends TenantRepository {
         },
       });
       return section?.grade.campus.school.timezone ?? 'Asia/Amman';
+    });
+  }
+
+  /** The school's IANA timezone for the current tenant (its first school). */
+  tenantTimezone(): Promise<string> {
+    return this.run(async (tx) => {
+      const school = await tx.school.findFirst({
+        orderBy: { createdAt: 'asc' },
+        select: { timezone: true },
+      });
+      return school?.timezone ?? 'Asia/Amman';
     });
   }
 

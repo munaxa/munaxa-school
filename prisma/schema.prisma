@@ -681,6 +681,7 @@ model Tenant {
   sectionTimetables        SectionTimetable[]
   scheduledClasses         ScheduledClass[]
   studentAttendance        StudentAttendance[]
+  studentAbsenceAlerts     StudentAbsenceAlert[]
   teacherAttendance        TeacherAttendance[]
   homework                 Homework[]
   homeworkAttachments      HomeworkAttachment[]
@@ -1105,6 +1106,7 @@ model Student {
   area                   Area?                    @relation(fields: [areaId], references: [id], onDelete: SetNull)
   parentLinks            ParentStudent[]
   attendance             StudentAttendance[]
+  absenceAlerts          StudentAbsenceAlert[]
   behaviorLogs           BehaviorLog[]
   homeworkHandIns        HomeworkHandIn[]
   gradeRecords           GradeRecord[]
@@ -2672,7 +2674,7 @@ model StudentAttendance {
   markedById       String?          @db.Uuid
   // Client-generated id from the offline queue (audit/debug; idempotency uses the unique key).
   clientRef        String?
-  // Set on the one ABSENT mark that sent the day's absence alert to the student's parents.
+  // No longer written (26 Dec 2026): absence alerts live in StudentAbsenceAlert. Kept for history.
   parentNotifiedAt DateTime?        @db.Timestamptz(6)
   recordedAt       DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt        DateTime         @updatedAt @db.Timestamptz(6)
@@ -2687,6 +2689,45 @@ model StudentAttendance {
   @@index([tenantId, studentId, date])
   @@index([markedById])
   @@index([sectionId])
+  @@index([studentId])
+}
+
+/// Where one absence alert to a student's parents stands (owner, 26 Dec 2026).
+enum AbsenceAlertState {
+  WAITING // marked absent: the parents are told after a short wait, unless it is fixed first
+  HELD_BUS // the driver had the student on the bus this morning: the office checks first
+  SENT // the parents were told
+  CORRECTED // the parents were told, then the mark was fixed and they got "your child is at school"
+  CANCELLED // fixed (or nobody to tell) before the parents were told
+  DISMISSED // the office checked a held alert and decided the parents need no alert
+}
+
+/// One absence alert to a student's parents for one school day. At most one is open (waiting,
+/// held or sent) per student and day; a cancelled or corrected one does not block a new one later
+/// that day, so a child who really goes missing after a fixed mistake still sets off an alert.
+model StudentAbsenceAlert {
+  id          String            @id @default(uuid()) @db.Uuid
+  tenantId    String            @db.Uuid
+  studentId   String            @db.Uuid
+  sectionId   String            @db.Uuid
+  date        DateTime          @db.Date
+  classNumber Int               @default(0) // the lesson whose absent mark raised it
+  state       AbsenceAlertState @default(WAITING)
+  dueAt       DateTime          @db.Timestamptz(6) // when the parents are told if nothing changes
+  heldAt      DateTime?         @db.Timestamptz(6)
+  sentAt      DateTime?         @db.Timestamptz(6)
+  correctedAt DateTime?         @db.Timestamptz(6)
+  closedAt    DateTime?         @db.Timestamptz(6)
+  closedById  String?           @db.Uuid // the office user who sent or dismissed a held alert
+  createdAt   DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, studentId, date])
+  @@index([tenantId, state, date])
+  @@index([state, dueAt])
   @@index([studentId])
 }
 

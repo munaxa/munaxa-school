@@ -428,7 +428,21 @@
     "studentsMarked": "Students marked",
     "stillToMark": "{n} still to mark",
     "allMarked": "Everyone is marked",
-    "notMarkedYet": "{n} not marked yet"
+    "notMarkedYet": "{n} not marked yet",
+    "confirmAbsentTitle": "Mark {n} absent?",
+    "confirmAbsentToday": "Check the names. Their parents are told in 10 minutes. If you fix a mark before then, nothing is sent.",
+    "confirmAbsentOtherDay": "Check the names. This is not today, so no parent is told.",
+    "confirmAbsentYes": "Yes, absent",
+    "confirmAbsentBack": "Go back",
+    "heldTitle": "Check these students",
+    "heldHint": "Marked absent, but the driver had them on the bus this morning. Their parents have not been told. Find out where each one is, then choose.",
+    "heldPeriod": "Period {n}",
+    "heldSend": "Tell the parents",
+    "heldDismiss": "Found, no alert",
+    "heldSent": "The parents were told",
+    "heldDismissed": "Closed. The parents were not told",
+    "savedWaiting": "Saved. Parents of absent students are told in 10 minutes unless you fix a mark.",
+    "savedAtSchool": "Parents told their child is at school: {n}."
   },
   "finance": {
     "student": "Student",
