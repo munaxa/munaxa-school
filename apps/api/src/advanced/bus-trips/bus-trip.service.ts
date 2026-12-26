@@ -85,6 +85,8 @@ export class BusTripService {
         throw new ForbiddenException('This bus is not assigned to you');
       case 'busy':
         throw new ConflictException('Another driver is already on a trip with this bus');
+      case 'wrong_round':
+        throw new BadRequestException('This bus does not run that afternoon trip');
       default:
         return {
           id: outcome.trip.id,

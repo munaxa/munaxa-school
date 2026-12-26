@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import {
+  Matches,
   IsBoolean,
   IsIn,
   IsInt,
@@ -12,6 +13,9 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+
+/** "HH:MM" (24 hours), or empty to clear the time. */
+const TIME = /^(?:(?:[01]\d|2[0-3]):[0-5]\d)?$/;
 
 export class CreateBusRouteDto {
   @ApiProperty({ example: 'North Amman Route' })
@@ -37,18 +41,21 @@ export class CreateBusRouteDto {
   @IsOptional()
   @IsString()
   @MaxLength(5)
+  @Matches(TIME, { message: 'Use a time like 07:00' })
   morningTime?: string;
 
   @ApiPropertyOptional({ example: '13:30', description: 'Afternoon 1st trip time (HH:MM).' })
   @IsOptional()
   @IsString()
   @MaxLength(5)
+  @Matches(TIME, { message: 'Use a time like 07:00' })
   round1Time?: string;
 
   @ApiPropertyOptional({ example: '14:45', description: 'Afternoon 2nd trip time (HH:MM).' })
   @IsOptional()
   @IsString()
   @MaxLength(5)
+  @Matches(TIME, { message: 'Use a time like 07:00' })
   round2Time?: string;
 }
 

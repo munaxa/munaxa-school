@@ -15,7 +15,10 @@ import {
 } from './bus-trip.logic';
 
 export type StartOutcome =
-  { kind: 'started' | 'resumed'; trip: BusTrip } | { kind: 'not_your_bus' } | { kind: 'busy' };
+  | { kind: 'started' | 'resumed'; trip: BusTrip }
+  | { kind: 'not_your_bus' }
+  | { kind: 'busy' }
+  | { kind: 'wrong_round' };
 
 export type PointsOutcome =
   { kind: 'stored'; accepted: number; dropped: number } | { kind: 'not_found' } | { kind: 'ended' };
@@ -111,6 +114,15 @@ export class BusTripRepository extends TenantRepository {
         select: { id: true, routeId: true, tripRound: true },
       });
       if (!bus) return { kind: 'not_your_bus' };
+      // A bus kept for one afternoon trip can't run the other one (its families would see it).
+      if (
+        tripRound !== null &&
+        tripRound !== 0 &&
+        bus.tripRound !== null &&
+        tripRound !== bus.tripRound
+      ) {
+        return { kind: 'wrong_round' };
+      }
       const open = await tx.busTrip.findFirst({ where: { busId, ...OPEN } });
       if (open) {
         return open.driverId === employeeId ? { kind: 'resumed', trip: open } : { kind: 'busy' };
@@ -133,7 +145,7 @@ export class BusTripRepository extends TenantRepository {
         action: 'bus.trip.start',
         entityType: 'BusTrip',
         entityId: trip.id,
-        metadata: { busId },
+        metadata: { busId, tripRound: trip.tripRound },
       });
       return { kind: 'started', trip };
     });
