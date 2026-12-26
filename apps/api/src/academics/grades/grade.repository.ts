@@ -50,6 +50,9 @@ export class GradeRepository extends TenantRepository {
     return this.run((tx) =>
       tx.gradeRecord.findMany({
         where: { studentId, ...(semesterId ? { semesterId } : {}) },
+        // The semester's name and order travel with each mark, so the Parent app can group the
+        // marks by semester (owner, 26 Dec 2026). Read-only, same tenant and row scope.
+        include: { semester: { select: { name: true, sequence: true } } },
         orderBy: [{ subject: 'asc' }, { assessment: 'asc' }],
       }),
     );
