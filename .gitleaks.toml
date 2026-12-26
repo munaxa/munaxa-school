@@ -1,0 +1,10 @@
+# Gitleaks reads this file from the repository root. It keeps every default rule and allows one
+# file only: the School apps' Firebase settings, which are public by design (they ship inside every
+# app, as google-services.json does; Firebase calls them identifiers, not secrets). The key that can
+# send pushes is a service account key and never enters this repository.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "School apps' public Firebase settings"
+paths = ['''^apps/mobile/config/firebase_testing\.json$''']
