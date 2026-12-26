@@ -565,6 +565,13 @@ const Map<String, Map<String, String>> _catalog = {
   'grades.subjects': {'en': 'Subjects', 'ar': 'المواد'},
   'grades.empty': {'en': 'No grades recorded yet.', 'ar': 'لا توجد درجات مسجّلة بعد.'},
   'grades.assessments': {'en': 'assessments', 'ar': 'تقييم'},
+  'grades.wholeYear': {'en': 'Whole year', 'ar': 'السنة كاملة'},
+  'grades.total': {'en': 'Total {score} of {max}', 'ar': 'المجموع {score} من {max}'},
+  'grades.outOf': {'en': '{score} of {max}', 'ar': '{score} من {max}'},
+  'exam.kind.FIRST_MONTH': {'en': 'First month exam', 'ar': 'امتحان الشهر الأول'},
+  'exam.kind.SECOND_MONTH': {'en': 'Second month exam', 'ar': 'امتحان الشهر الثاني'},
+  'exam.kind.PARTICIPATION': {'en': 'Participation marks', 'ar': 'علامات المشاركة للفصل'},
+  'exam.kind.FINAL': {'en': 'Final exam', 'ar': 'الامتحان النهائي'},
   'grades.selectChild': {'en': 'Select a child to view grades.', 'ar': 'اختر طفلًا لعرض الدرجات.'},
 
   // Teacher tabs

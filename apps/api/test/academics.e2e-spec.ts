@@ -358,6 +358,8 @@ describe('Academics (e2e)', () => {
       'FIRST_MONTH',
       'FINAL',
     ]);
+    // Each mark carries its semester's name, for the apps' term switch.
+    expect(arabic.marks[0]).toMatchObject({ semesterName: 'First semester' });
 
     // A semester of another campus's school year is refused.
     const otherSemesterId = await withPlatform(prisma, async (tx) => {

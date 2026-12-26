@@ -17,6 +17,9 @@ export interface ReportMark {
   assessment: string;
   examKind: ExamKind | null;
   semesterId: string | null;
+  /** The semester's name and order, so the apps can show the marks term by term. */
+  semesterName: string | null;
+  semesterSequence: number | null;
   score: number;
   maxScore: number;
 }
@@ -211,6 +214,8 @@ export class GradeService {
         assessment: grade.assessment,
         examKind: grade.examKind,
         semesterId: grade.semesterId,
+        semesterName: grade.semester?.name ?? null,
+        semesterSequence: grade.semester?.sequence ?? null,
         score: Number(grade.score),
         maxScore: Number(grade.maxScore),
       });
