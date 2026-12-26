@@ -1,5 +1,13 @@
 import {
+  canMark,
+  eventKind,
   filterPoints,
+  markEvent,
+  minutesOf,
+  reminderMinute,
+  riderStatus,
+  schoolClock,
+  skipCovers,
   idleAnchor,
   IDLE_END_MS,
   isExpired,
@@ -100,5 +108,74 @@ describe('bus trip rules', () => {
     expect(servesRound(1, 1, MORNING_TRIP)).toBe(true);
     // But never another bus: a bus kept for the afternoon 1st trip is not a 2nd-trip child's bus.
     expect(servesRound(2, 1, MORNING_TRIP)).toBe(false);
+  });
+});
+
+describe('student list taps', () => {
+  it('stores the morning and afternoon events', () => {
+    expect(markEvent(0, 'on')).toBe('BOARD_AM');
+    expect(markEvent(0, 'off')).toBe('ARRIVE_SCHOOL');
+    expect(markEvent(0, 'not_here')).toBe('NOT_HERE_AM');
+    expect(markEvent(1, 'on')).toBe('BOARD_PM');
+    expect(markEvent(2, 'off')).toBe('ARRIVE_HOME');
+    expect(markEvent(null, 'not_here')).toBe('NOT_HERE_PM');
+    expect(eventKind('ARRIVE_HOME')).toBe('off');
+  });
+
+  it('reads where a child is: off beats on beats not here', () => {
+    expect(riderStatus([])).toBe('waiting');
+    expect(riderStatus([{ eventType: 'NOT_HERE_AM' }])).toBe('not_here');
+    expect(riderStatus([{ eventType: 'NOT_HERE_AM' }, { eventType: 'BOARD_AM' }])).toBe('on');
+    expect(riderStatus([{ eventType: 'BOARD_PM' }, { eventType: 'ARRIVE_HOME' }])).toBe('off');
+  });
+
+  it('allows only the next sensible tap', () => {
+    expect(canMark('waiting', 'on')).toBe(true);
+    expect(canMark('not_here', 'on')).toBe(true);
+    expect(canMark('waiting', 'off')).toBe(false);
+    expect(canMark('on', 'off')).toBe(true);
+    expect(canMark('on', 'not_here')).toBe(false);
+    expect(canMark('off', 'on')).toBe(false);
+  });
+
+  it('a not-riding day covers the trips the parent picked', () => {
+    expect(skipCovers(null, 0)).toBe(false);
+    expect(skipCovers({ morning: true, afternoon: false }, 0)).toBe(true);
+    expect(skipCovers({ morning: true, afternoon: false }, 1)).toBe(false);
+    expect(skipCovers({ morning: false, afternoon: true }, 2)).toBe(true);
+  });
+});
+
+describe('not-riding reminder time', () => {
+  const base = {
+    morning: false,
+    afternoon: false,
+    stopTime: null,
+    morningTime: null,
+    round1Time: null,
+    round2Time: null,
+    studentRound: null,
+  };
+
+  it('30 minutes before the child is picked up in the morning', () => {
+    expect(
+      reminderMinute({ ...base, morning: true, stopTime: '07:05', morningTime: '06:45' }),
+    ).toBe(6 * 60 + 35);
+    expect(reminderMinute({ ...base, morning: true, morningTime: '06:45' })).toBe(6 * 60 + 15);
+    expect(reminderMinute({ ...base, morning: true })).toBe(6 * 60 + 30);
+  });
+
+  it('before the afternoon trip the child rides', () => {
+    const pm = { ...base, afternoon: true, round1Time: '13:30', round2Time: '14:45' };
+    expect(reminderMinute(pm)).toBe(13 * 60);
+    expect(reminderMinute({ ...pm, studentRound: 2 })).toBe(14 * 60 + 15);
+    expect(reminderMinute({ ...base, afternoon: true })).toBe(12 * 60);
+    expect(minutesOf('7:5')).toBeNull();
+  });
+
+  it('reads the school clock in its own time zone', () => {
+    const now = new Date('2026-12-26T22:30:00Z');
+    expect(schoolClock('Asia/Amman', now)).toEqual({ day: '2026-12-27', minute: 90 });
+    expect(schoolClock('Not/AZone', now).day).toBe('2026-12-26');
   });
 });

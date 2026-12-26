@@ -3,3 +3,4 @@
 process.env.NODE_ENV = 'test';
 // Planned announcements: the tests run the once-a-minute check themselves (worker.tick()).
 process.env.ANNOUNCEMENT_SCHEDULER = '0';
+process.env.BUS_SKIP_REMINDERS = '0';

@@ -5,6 +5,7 @@ import { TenantRepository } from '../../common/tenant.repository';
 /** Driver (Employee) fields surfaced with each bus so the UI can show name + phone. */
 const BUS_DRIVER_INCLUDE = {
   driver: { select: { id: true, firstNameEn: true, lastNameEn: true, personalPhone: true } },
+  assistant: { select: { id: true, firstNameEn: true, lastNameEn: true } },
 } satisfies Prisma.BusInclude;
 
 export type BusWithDriver = Prisma.BusGetPayload<{ include: typeof BUS_DRIVER_INCLUDE }>;
@@ -32,12 +33,15 @@ export class BusRepository extends TenantRepository {
     );
   }
 
-  createBus(data: Omit<Prisma.BusUncheckedCreateInput, 'tenantId'>): Promise<Bus> {
-    return this.run((tx, tenantId) => tx.bus.create({ data: { ...data, tenantId } }));
+  // The saved bus comes back with its driver and assistant, so the office list shows them.
+  createBus(data: Omit<Prisma.BusUncheckedCreateInput, 'tenantId'>): Promise<BusWithDriver> {
+    return this.run((tx, tenantId) =>
+      tx.bus.create({ data: { ...data, tenantId }, include: BUS_DRIVER_INCLUDE }),
+    );
   }
 
-  updateBus(id: string, data: Prisma.BusUpdateInput): Promise<Bus> {
-    return this.run((tx) => tx.bus.update({ where: { id }, data }));
+  updateBus(id: string, data: Prisma.BusUpdateInput): Promise<BusWithDriver> {
+    return this.run((tx) => tx.bus.update({ where: { id }, data, include: BUS_DRIVER_INCLUDE }));
   }
 
   listBuses(): Promise<BusWithDriver[]> {
@@ -60,6 +64,17 @@ export class BusRepository extends TenantRepository {
       async (tx) =>
         (await tx.employee.findFirst({
           where: { id: employeeId, deletedAt: null, driverProfile: { deletedAt: null } },
+          select: { id: true },
+        })) !== null,
+    );
+  }
+
+  /** An active staff member who can sign in (to use the Driver app as a bus assistant). */
+  isStaffWithLogin(employeeId: string): Promise<boolean> {
+    return this.run(
+      async (tx) =>
+        (await tx.employee.findFirst({
+          where: { id: employeeId, deletedAt: null, userId: { not: null } },
           select: { id: true },
         })) !== null,
     );

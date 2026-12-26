@@ -22,6 +22,8 @@ import {
 } from './bus-trips/bus-trip.controller';
 import { BusTripService } from './bus-trips/bus-trip.service';
 import { BusTripRepository } from './bus-trips/bus-trip.repository';
+import { BusSkipReminderWorker } from './bus-trips/bus-skip-reminder.worker';
+import { CommunicationModule } from '../communication/communication.module';
 import { ParentScopeService } from '../parent-portal/common/parent-scope.service';
 import { StudentScopeService } from '../student-portal/common/student-scope.service';
 
@@ -32,6 +34,7 @@ import { StudentScopeService } from '../student-portal/common/student-scope.serv
  * `/feature-flags`.
  */
 @Module({
+  imports: [CommunicationModule],
   controllers: [
     BusController,
     AreaController,
@@ -56,6 +59,7 @@ import { StudentScopeService } from '../student-portal/common/student-scope.serv
     ClinicRepository,
     BusTripService,
     BusTripRepository,
+    BusSkipReminderWorker,
     ParentScopeService,
     StudentScopeService,
   ],

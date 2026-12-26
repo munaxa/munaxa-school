@@ -13,6 +13,8 @@ import '../bus/bus_map.dart';
 import '../settings/app_lock_widgets.dart';
 import '../settings/locale_controller.dart';
 import '../settings/two_step_screen.dart';
+import 'driver_marks_controller.dart';
+import 'driver_students.dart';
 import 'driver_trip_controller.dart';
 import 'driver_ui.dart';
 import 'location_source.dart';
@@ -274,6 +276,7 @@ class _DriverTripTabState extends ConsumerState<DriverTripTab> {
   @override
   void dispose() {
     _tick?.cancel();
+    _waitTimer?.cancel();
     super.dispose();
   }
 
@@ -289,7 +292,112 @@ class _DriverTripTabState extends ConsumerState<DriverTripTab> {
     final home = homeAsync.requireValue;
     final bus = currentBus(home, trip, ref.watch(driverBusIdProvider));
     if (bus == null) return _BusChooser(buses: home.buses, now: _now);
+    // The bus assistant follows whoever drives: no Start or End trip on their phone.
+    if (bus.isAssistant) {
+      _follow(bus.trip?.id);
+      return bus.trip == null ? _waitForDriver(s, bus) : _assistant(s, bus);
+    }
+    _follow(trip.tripId);
     return trip.onTrip ? _onTrip(s, bus, trip) : _ready(s, home, bus, trip);
+  }
+
+  String? _following;
+
+  /// Load (and keep fresh) the children of the open trip, or let go when it ends.
+  void _follow(String? tripId) {
+    if (tripId == _following) return;
+    _following = tripId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final marks = ref.read(driverMarksProvider.notifier);
+      tripId == null ? marks.clear() : marks.follow(tripId);
+    });
+  }
+
+  /// The assistant's phone before the driver starts: it looks again every 20 seconds.
+  Widget _waitForDriver(AppStrings s, DriverBus bus) {
+    _waitTimer ??= Timer.periodic(DriverMarksController.refreshEvery, (_) {
+      if (mounted) ref.invalidate(driverHomeProvider);
+    });
+    final driver = bus.driverName(s.lang) ?? s.t('students.theDriver');
+    return _MessagePage(
+      title: s.t('students.assistantRole'),
+      icon: Icons.hourglass_top_rounded,
+      message: s.f('students.waitDriver', {'name': driver}),
+      body:
+          '${[busLine(bus), if (bus.routeName != null) bus.routeName!].join(' · ')}\n'
+          '${s.t('students.waitDriverBody')}',
+    );
+  }
+
+  Timer? _waitTimer;
+
+  /// The top of an open trip: how many children are on the bus.
+  Widget _countHero(AppStrings s, String eyebrow, Widget chip) {
+    final theme = Theme.of(context);
+    final fmt = ref.watch(formatsProvider);
+    final count = busCount(ref.watch(driverMarksProvider).riders);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DriverEyebrow(eyebrow),
+        const SizedBox(height: 4),
+        Text(
+          s.t('students.onBus'),
+          style: theme.textTheme.titleMedium?.copyWith(color: Colors.white.withValues(alpha: 0.9)),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              fmt.number(count.on),
+              style: theme.textTheme.displayMedium?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1.5,
+                height: 1.05,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              s.f('students.ofN', {'n': fmt.number(count.of)}),
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: Colors.white.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        chip,
+      ],
+    );
+  }
+
+  /// The bus assistant's phone during a trip: the same big tiles, no Start or End.
+  Widget _assistant(AppStrings s, DriverBus bus) {
+    final open = bus.trip!;
+    final round = open.tripRound;
+    final driver = bus.driverName(s.lang) ?? s.t('students.theDriver');
+    final started = DateFormat.jm(s.lang).format(open.startedAt.toLocal());
+    return DriverPage(
+      heroHeight: 160,
+      hero: _countHero(
+        s,
+        [tripName(s, round), bus.name, s.t('students.assistantRole')].join(' · '),
+        DriverStatusChip(text: s.f('students.driverStarted', {'name': driver, 't': started})),
+      ),
+      onRefresh: () async {
+        ref.invalidate(driverHomeProvider);
+        await ref.read(driverMarksProvider.notifier).refresh();
+      },
+      children: [
+        DriverStopCard(round: round),
+        const DriverRiderList(canMark: true),
+        const _Privacy(),
+      ],
+    );
   }
 
   Widget _notice(DriverTripState trip) {
@@ -452,6 +560,66 @@ class _DriverTripTabState extends ConsumerState<DriverTripTab> {
     final theme = Theme.of(context);
     final fix = trip.lastFix;
     final stops = located(bus.stops);
+    final marks = ref.watch(driverMarksProvider);
+    final hasList = marks.loaded && marks.riders.isNotEmpty;
+    final iMark = hasList ? marks.canMark : bus.iMark;
+    final stage = riderStage(marks.riders, round ?? marks.tripRound, const {});
+    // End trip stays out of the way while a stop's children are on the card (round 3 picture).
+    final atStop =
+        hasList &&
+        iMark &&
+        const {StageKind.pickup, StageKind.dropoff, StageKind.schoolBoarding}.contains(stage.kind);
+    final eyebrow = [
+      tripName(s, round),
+      bus.name,
+      if (bus.routeName != null) bus.routeName!,
+    ].join(' · ');
+    final chip = DriverStatusChip(text: status, warn: offline || trip.lastFixAt == null);
+    final endButton = DriverBigButton(
+      label: trip.busy ? s.t('driver.ending') : s.t('driver.end'),
+      icon: Icons.stop_rounded,
+      background: DriverColors.endColour(context),
+      foreground: Colors.white,
+      shadow: true,
+      onPressed: trip.busy ? null : () => _confirmEnd(context, s),
+    );
+
+    if (hasList) {
+      return DriverPage(
+        heroHeight: 160,
+        hero: _countHero(s, eyebrow, chip),
+        action: atStop ? null : endButton,
+        onRefresh: () => ref.read(driverMarksProvider.notifier).refresh(),
+        children: [
+          if (trip.notice != DriverNotice.none) _notice(trip),
+          if (iMark)
+            DriverStopCard(round: round)
+          else
+            DriverAssistantNote(name: bus.assistantName(s.lang)),
+          DriverRiderList(canMark: iMark),
+          if (atStop) ...[
+            const SizedBox(height: 20),
+            Center(
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: DriverColors.endColour(context)),
+                onPressed: trip.busy ? null : () => _confirmEnd(context, s),
+                icon: const Icon(Icons.stop_rounded),
+                label: Text(s.t('driver.end')),
+              ),
+            ),
+          ],
+          if (stops.isNotEmpty || fix != null) ...[
+            const SizedBox(height: 20),
+            _MapCard(
+              stops: stops,
+              me: fix == null ? null : MapPoint(fix.lat, fix.lng),
+              heading: fix?.heading,
+            ),
+          ],
+          const _Privacy(),
+        ],
+      );
+    }
 
     final hero = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

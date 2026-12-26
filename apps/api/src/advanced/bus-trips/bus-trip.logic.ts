@@ -139,3 +139,128 @@ export function servesRound(
     studentRound === null || studentRound === 3 || round === null || round === studentRound;
   return rides(busRound) && (tripRound === MORNING_TRIP || rides(tripRound));
 }
+
+// --- The bus student list -----------------------------------------------------------------------
+
+/** What the driver (or bus assistant) taps for one child. */
+export type MarkKind = 'on' | 'off' | 'not_here';
+export const MARK_KINDS: readonly MarkKind[] = ['on', 'off', 'not_here'];
+
+export type BusEvent =
+  'BOARD_AM' | 'ARRIVE_SCHOOL' | 'BOARD_PM' | 'ARRIVE_HOME' | 'NOT_HERE_AM' | 'NOT_HERE_PM';
+
+/** The stored event for a tap on a trip: the morning trip ends at school, afternoon trips at home. */
+export function markEvent(tripRound: number | null, kind: MarkKind): BusEvent {
+  const morning = tripRound === MORNING_TRIP;
+  if (kind === 'on') return morning ? 'BOARD_AM' : 'BOARD_PM';
+  if (kind === 'off') return morning ? 'ARRIVE_SCHOOL' : 'ARRIVE_HOME';
+  return morning ? 'NOT_HERE_AM' : 'NOT_HERE_PM';
+}
+
+/** The tap an event stands for (whichever trip it was on). */
+export function eventKind(event: BusEvent): MarkKind {
+  if (event === 'BOARD_AM' || event === 'BOARD_PM') return 'on';
+  if (event === 'ARRIVE_SCHOOL' || event === 'ARRIVE_HOME') return 'off';
+  return 'not_here';
+}
+
+export type RiderStatus = 'waiting' | 'on' | 'off' | 'not_here';
+
+/**
+ * A child's place on a trip from that trip's events: got off beats got on, and either beats not
+ * here (a child marked not here who then gets on is on the bus).
+ */
+export function riderStatus(events: readonly { eventType: BusEvent }[]): RiderStatus {
+  const kinds = new Set(events.map((e) => eventKind(e.eventType)));
+  if (kinds.has('off')) return 'off';
+  if (kinds.has('on')) return 'on';
+  if (kinds.has('not_here')) return 'not_here';
+  return 'waiting';
+}
+
+/** Whether a tap is allowed next: got off only for a child on the bus. */
+export function canMark(status: RiderStatus, kind: MarkKind): boolean {
+  if (kind === 'off') return status === 'on';
+  if (kind === 'on') return status === 'waiting' || status === 'not_here';
+  return status === 'waiting';
+}
+
+/** Whether a not-riding day covers a trip. */
+export function skipCovers(
+  skip: { morning: boolean; afternoon: boolean } | null | undefined,
+  tripRound: number | null,
+): boolean {
+  if (!skip) return false;
+  return tripRound === MORNING_TRIP ? skip.morning : skip.afternoon;
+}
+
+/** How long before the bus reaches the child's stop the parent is reminded. */
+export const SKIP_REMINDER_LEAD_MIN = 30;
+/** When no trip time is set: remind at these school times. */
+const FALLBACK_MORNING = '06:30';
+const FALLBACK_AFTERNOON = '12:00';
+
+const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** Minutes after midnight of an "HH:MM" time, or null. */
+export function minutesOf(hhmm: string | null | undefined): number | null {
+  const m = hhmm ? HHMM.exec(hhmm) : null;
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/**
+ * The school time (minutes after midnight) to remind a parent of a not-riding day: the earliest
+ * trip it covers, SKIP_REMINDER_LEAD_MIN before the bus. Morning: the child's stop time, else the
+ * route's morning time. Afternoon: the child's afternoon trip time (2nd trip only if they ride
+ * only the 2nd).
+ */
+export function reminderMinute(input: {
+  morning: boolean;
+  afternoon: boolean;
+  stopTime: string | null;
+  morningTime: string | null;
+  round1Time: string | null;
+  round2Time: string | null;
+  studentRound: number | null;
+}): number {
+  if (input.morning) {
+    const t = minutesOf(input.stopTime) ?? minutesOf(input.morningTime);
+    return Math.max(
+      0,
+      (t ?? minutesOf(FALLBACK_MORNING)! + SKIP_REMINDER_LEAD_MIN) - SKIP_REMINDER_LEAD_MIN,
+    );
+  }
+  const t =
+    input.studentRound === 2
+      ? (minutesOf(input.round2Time) ?? minutesOf(input.round1Time))
+      : (minutesOf(input.round1Time) ?? minutesOf(input.round2Time));
+  return Math.max(
+    0,
+    (t ?? minutesOf(FALLBACK_AFTERNOON)! + SKIP_REMINDER_LEAD_MIN) - SKIP_REMINDER_LEAD_MIN,
+  );
+}
+
+/** The school's calendar day (YYYY-MM-DD) and minute of the day at `now`. */
+export function schoolClock(timeZone: string, now: Date): { day: string; minute: number } {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
+    return {
+      day: `${get('year')}-${get('month')}-${get('day')}`,
+      minute: Number(get('hour')) * 60 + Number(get('minute')),
+    };
+  } catch {
+    return {
+      day: now.toISOString().slice(0, 10),
+      minute: now.getUTCHours() * 60 + now.getUTCMinutes(),
+    };
+  }
+}

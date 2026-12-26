@@ -53,6 +53,7 @@ export class BusService {
       throw new BadRequestException('Route not found in this tenant');
     }
     if (dto.driverId) await this.assertDriver(dto.driverId);
+    if (dto.assistantId) await this.assertAssistant(dto.assistantId, dto.driverId ?? null);
     return this.repo.createBus({
       plateNumber: dto.plateNumber,
       routeId: dto.routeId ?? null,
@@ -60,6 +61,7 @@ export class BusService {
       capacity: dto.capacity ?? null,
       tripRound: dto.tripRound ?? null,
       driverId: dto.driverId ?? null,
+      assistantId: dto.assistantId ?? null,
     });
   }
 
@@ -70,6 +72,12 @@ export class BusService {
       throw new BadRequestException('Route not found in this tenant');
     }
     if (dto.driverId) await this.assertDriver(dto.driverId);
+    if (dto.assistantId) {
+      await this.assertAssistant(
+        dto.assistantId,
+        dto.driverId !== undefined ? (dto.driverId ?? null) : bus.driverId,
+      );
+    }
     return this.repo.updateBus(id, {
       ...(dto.plateNumber !== undefined ? { plateNumber: dto.plateNumber } : {}),
       ...(dto.routeId !== undefined
@@ -85,7 +93,22 @@ export class BusService {
           ? { driver: { connect: { id: dto.driverId } } }
           : { driver: { disconnect: true } }
         : {}),
+      ...(dto.assistantId !== undefined
+        ? dto.assistantId
+          ? { assistant: { connect: { id: dto.assistantId } } }
+          : { assistant: { disconnect: true } }
+        : {}),
     });
+  }
+
+  /** A bus assistant is a staff member with a login (the Driver app), not the bus's driver. */
+  private async assertAssistant(assistantId: string, driverId: string | null): Promise<void> {
+    if (assistantId === driverId) {
+      throw new BadRequestException('The assistant must be someone other than the driver');
+    }
+    if (!(await this.repo.isStaffWithLogin(assistantId))) {
+      throw new BadRequestException('The selected assistant has no staff login');
+    }
   }
 
   /** A bus driver must be an Employee that has a driver profile. */

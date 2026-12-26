@@ -39,6 +39,36 @@ const DEFAULTS: Record<string, DefaultTemplate> = {
     bodyEn: '{{StudentName}} arrived late on {{AttendanceDate}}.',
     bodyAr: 'وصل {{StudentName}} متأخرًا بتاريخ {{AttendanceDate}}.',
   },
+  BusBoarded: {
+    titleEn: '{{StudentName}} got on the bus',
+    titleAr: 'صعد {{StudentNameAr}} إلى الحافلة',
+    bodyEn: '{{Bus}} · {{Stop}} · {{Time}}',
+    bodyAr: '{{Bus}} · {{Stop}} · {{Time}}',
+  },
+  BusArrivedSchool: {
+    titleEn: '{{StudentName}} arrived at school',
+    titleAr: 'وصل {{StudentNameAr}} إلى المدرسة',
+    bodyEn: 'Got off {{Bus}} at school · {{Time}}',
+    bodyAr: 'نزل من {{Bus}} في المدرسة · {{Time}}',
+  },
+  BusDroppedHome: {
+    titleEn: '{{StudentName}} got off the bus',
+    titleAr: 'نزل {{StudentNameAr}} من الحافلة',
+    bodyEn: '{{Bus}} · {{Stop}} · {{Time}}',
+    bodyAr: '{{Bus}} · {{Stop}} · {{Time}}',
+  },
+  BusNotHere: {
+    titleEn: '{{StudentName}} did not get on the bus',
+    titleAr: 'لم يصعد {{StudentNameAr}} إلى الحافلة',
+    bodyEn: '{{Bus}} · {{Stop}} · {{Time}}',
+    bodyAr: '{{Bus}} · {{Stop}} · {{Time}}',
+  },
+  BusNotRidingReminder: {
+    titleEn: 'Reminder: {{StudentName}} is not riding the bus {{When}}',
+    titleAr: 'تذكير: {{StudentNameAr}} لن يركب الحافلة {{WhenAr}}',
+    bodyEn: 'You told the school. Tap if plans change.',
+    bodyAr: 'لقد أبلغت المدرسة. اضغط إذا تغيّرت الخطة.',
+  },
   HomeworkAssigned: {
     titleEn: 'New homework',
     titleAr: 'واجب جديد',

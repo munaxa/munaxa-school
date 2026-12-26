@@ -178,3 +178,65 @@ Map<String, dynamic> driverHome({Map<String, dynamic>? trip, int? round = 1}) =>
     },
   ],
 };
+
+Map<String, dynamic> _rider(
+  String id,
+  String first,
+  String last,
+  String firstAr,
+  String lastAr,
+  int stop, {
+  String status = 'waiting',
+  bool notRiding = false,
+  bool absentToday = false,
+}) {
+  const stops = ['Gate 3, Khalda', 'Mecca Street', 'Sweifieh Circle'];
+  const times = ['07:05', '07:12', '07:20'];
+  return {
+    'studentId': id,
+    'firstNameEn': first,
+    'lastNameEn': last,
+    'firstNameAr': firstAr,
+    'lastNameAr': lastAr,
+    'gradeEn': 'Grade 4',
+    'gradeAr': 'الصف الرابع',
+    'stop': {
+      'id': 'stop-$stop',
+      'name': stops[stop - 1],
+      'sequence': stop,
+      'pickupTime': times[stop - 1],
+    },
+    'status': status,
+    'markedAt': null,
+    'notRiding': notRiding,
+    'absentToday': absentToday,
+  };
+}
+
+/// The children of trip t1: two stops done, the third next (morning), or all at school.
+Map<String, dynamic> tripRiders({int round = 0, bool canMark = true, bool doneFirstStops = true}) {
+  final morningDone = round == 0 && doneFirstStops;
+  return {
+    'trip': {'id': 't1', 'tripRound': round, 'busId': 'bus-7', 'startedAt': '2026-12-27T04:00:00Z'},
+    'canMark': canMark,
+    'riders': [
+      _rider('s1', 'Yazan', 'Odeh', 'يزن', 'عودة', 1, status: morningDone ? 'on' : 'waiting'),
+      _rider('s2', 'Maya', 'Saleh', 'مايا', 'صالح', 1, status: morningDone ? 'on' : 'waiting'),
+      _rider(
+        's3',
+        'Rami',
+        'Aziz',
+        'رامي',
+        'عزيز',
+        2,
+        status: morningDone ? 'not_here' : 'waiting',
+        absentToday: round != 0,
+      ),
+      _rider('s4', 'Noor', 'Hamdan', 'نور', 'حمدان', 2, status: morningDone ? 'on' : 'waiting'),
+      _rider('s5', 'Lina', 'Haddad', 'لينا', 'حداد', 3),
+      _rider('s6', 'Omar', 'Khalil', 'عمر', 'خليل', 3),
+      _rider('s7', 'Sara', 'Nasser', 'سارة', 'ناصر', 3),
+      _rider('s8', 'Huda', 'Qasem', 'هدى', 'قاسم', 3, notRiding: true),
+    ],
+  };
+}

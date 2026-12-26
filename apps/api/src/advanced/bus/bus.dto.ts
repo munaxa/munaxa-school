@@ -102,6 +102,15 @@ export class CreateBusDto {
   @IsOptional()
   @IsUUID()
   driverId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Bus assistant who ticks the children in the Driver app (an Employee). Empty: the driver does.',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  assistantId?: string | null;
 }
 
 export class UpdateBusDto extends PartialType(CreateBusDto) {}

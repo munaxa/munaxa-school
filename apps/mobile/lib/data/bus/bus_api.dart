@@ -98,6 +98,7 @@ class FamilyBusView {
     this.tripRound,
     this.stop,
     this.buses = const [],
+    this.today = const [],
   });
 
   final bool assigned;
@@ -114,6 +115,9 @@ class FamilyBusView {
   final int? tripRound;
   final BusStopInfo? stop;
   final List<FamilyBus> buses;
+
+  /// What happened on the bus today (got on, at school, got off, not here), oldest first.
+  final List<BusDayEvent> today;
 
   /// The bus that is on a trip now, if any.
   FamilyBus? get liveBus {
@@ -140,6 +144,10 @@ class FamilyBusView {
         for (final b in json['buses'] as List<dynamic>? ?? const [])
           FamilyBus.fromJson(b as Map<String, dynamic>),
       ],
+      today: [
+        for (final e in json['today'] as List<dynamic>? ?? const [])
+          BusDayEvent.fromJson(e as Map<String, dynamic>),
+      ],
     );
   }
 }
@@ -158,6 +166,12 @@ class DriverBus {
     this.stops = const [],
     this.trip,
     this.busyWithOtherDriver = false,
+    this.role = 'driver',
+    this.marker = 'driver',
+    this.driverNameEn,
+    this.driverNameAr,
+    this.assistantNameEn,
+    this.assistantNameAr,
   });
 
   final String id;
@@ -176,10 +190,34 @@ class DriverBus {
   final LiveTrip? trip;
   final bool busyWithOtherDriver;
 
+  /// `driver`: this person drives the bus. `assistant`: they tick the children on it.
+  final String role;
+
+  /// Who ticks the children on this bus: `assistant` when the bus has one, else `driver`.
+  final String marker;
+  final String? driverNameEn;
+  final String? driverNameAr;
+  final String? assistantNameEn;
+  final String? assistantNameAr;
+
   String get name => (label == null || label!.isEmpty) ? plateNumber : label!;
+  bool get isAssistant => role == 'assistant';
+
+  /// True when this phone is the one that ticks the children.
+  bool get iMark => role == marker;
+
+  String? driverName(String lang) =>
+      lang == 'ar' && (driverNameAr ?? '').isNotEmpty ? driverNameAr : driverNameEn;
+  String? assistantName(String lang) =>
+      lang == 'ar' && (assistantNameAr ?? '').isNotEmpty ? assistantNameAr : assistantNameEn;
 
   factory DriverBus.fromJson(Map<String, dynamic> json) {
     final route = json['route'] as Map<String, dynamic>?;
+    final driver = json['driver'] as Map<String, dynamic>?;
+    final assistant = json['assistant'] as Map<String, dynamic>?;
+    String? first(Map<String, dynamic>? p, String lang) => p == null
+        ? null
+        : (p['firstName${lang == 'ar' ? 'Ar' : 'En'}'] as String?) ?? p['firstNameEn'] as String?;
     return DriverBus(
       id: json['id'] as String,
       plateNumber: json['plateNumber'] as String? ?? '',
@@ -195,8 +233,207 @@ class DriverBus {
       ],
       trip: json['trip'] == null ? null : LiveTrip.fromJson(json['trip'] as Map<String, dynamic>),
       busyWithOtherDriver: json['busyWithOtherDriver'] as bool? ?? false,
+      role: json['role'] as String? ?? 'driver',
+      marker: json['marker'] as String? ?? 'driver',
+      driverNameEn: first(driver, 'en'),
+      driverNameAr: first(driver, 'ar'),
+      assistantNameEn: first(assistant, 'en'),
+      assistantNameAr: first(assistant, 'ar'),
     );
   }
+}
+
+/// Where a child is on a trip.
+enum RiderStatus { waiting, on, off, notHere }
+
+RiderStatus _riderStatus(String? v) => switch (v) {
+  'on' => RiderStatus.on,
+  'off' => RiderStatus.off,
+  'not_here' => RiderStatus.notHere,
+  _ => RiderStatus.waiting,
+};
+
+/// One tap kind: got on, got off, or not here.
+enum MarkKind {
+  on('on'),
+  off('off'),
+  notHere('not_here');
+
+  const MarkKind(this.wire);
+  final String wire;
+}
+
+/// One child on the driver's list.
+class Rider {
+  const Rider({
+    required this.studentId,
+    required this.firstNameEn,
+    required this.lastNameEn,
+    required this.firstNameAr,
+    required this.lastNameAr,
+    this.gradeEn,
+    this.gradeAr,
+    this.stop,
+    this.stopId,
+    this.status = RiderStatus.waiting,
+    this.notRiding = false,
+    this.absentToday = false,
+  });
+
+  final String studentId;
+  final String firstNameEn;
+  final String lastNameEn;
+  final String firstNameAr;
+  final String lastNameAr;
+  final String? gradeEn;
+  final String? gradeAr;
+  final BusStopInfo? stop;
+  final String? stopId;
+  final RiderStatus status;
+
+  /// The parent said the child is not riding this trip today: greyed, not counted.
+  final bool notRiding;
+
+  /// A teacher marked the child absent today (afternoon list starts them as Not here).
+  final bool absentToday;
+
+  String firstName(String lang) =>
+      lang == 'ar' && firstNameAr.isNotEmpty ? firstNameAr : firstNameEn;
+  String fullName(String lang) => lang == 'ar' && firstNameAr.isNotEmpty
+      ? '$firstNameAr $lastNameAr'
+      : '$firstNameEn $lastNameEn';
+  String? grade(String lang) => lang == 'ar' && (gradeAr ?? '').isNotEmpty ? gradeAr : gradeEn;
+
+  Rider withStatus(RiderStatus status) => Rider(
+    studentId: studentId,
+    firstNameEn: firstNameEn,
+    lastNameEn: lastNameEn,
+    firstNameAr: firstNameAr,
+    lastNameAr: lastNameAr,
+    gradeEn: gradeEn,
+    gradeAr: gradeAr,
+    stop: stop,
+    stopId: stopId,
+    status: status,
+    notRiding: notRiding,
+    absentToday: absentToday,
+  );
+
+  factory Rider.fromJson(Map<String, dynamic> json) {
+    final stop = json['stop'] as Map<String, dynamic>?;
+    return Rider(
+      studentId: json['studentId'] as String,
+      firstNameEn: json['firstNameEn'] as String? ?? '',
+      lastNameEn: json['lastNameEn'] as String? ?? '',
+      firstNameAr: json['firstNameAr'] as String? ?? '',
+      lastNameAr: json['lastNameAr'] as String? ?? '',
+      gradeEn: json['gradeEn'] as String?,
+      gradeAr: json['gradeAr'] as String?,
+      stop: stop == null ? null : BusStopInfo.fromJson(stop),
+      stopId: stop?['id'] as String?,
+      status: _riderStatus(json['status'] as String?),
+      notRiding: json['notRiding'] as bool? ?? false,
+      absentToday: json['absentToday'] as bool? ?? false,
+    );
+  }
+}
+
+/// The children of an open trip.
+class TripRiders {
+  const TripRiders({
+    required this.tripId,
+    this.tripRound,
+    this.canMark = false,
+    this.riders = const [],
+  });
+
+  final String tripId;
+  final int? tripRound;
+
+  /// True when this phone ticks the children (false: the bus assistant does).
+  final bool canMark;
+  final List<Rider> riders;
+
+  factory TripRiders.fromJson(Map<String, dynamic> json) {
+    final trip = json['trip'] as Map<String, dynamic>? ?? const {};
+    return TripRiders(
+      tripId: trip['id'] as String? ?? '',
+      tripRound: (trip['tripRound'] as num?)?.toInt(),
+      canMark: json['canMark'] as bool? ?? false,
+      riders: parseRiders(json['riders']),
+    );
+  }
+}
+
+List<Rider> parseRiders(Object? list) => [
+  for (final r in list as List<dynamic>? ?? const []) Rider.fromJson(r as Map<String, dynamic>),
+];
+
+/// One tap waiting to be sent (kept while there is no signal).
+class TripMark {
+  const TripMark({
+    required this.studentId,
+    required this.kind,
+    required this.at,
+    required this.clientRef,
+  });
+
+  final String studentId;
+  final MarkKind kind;
+  final DateTime at;
+
+  /// Makes a resend harmless: the server keeps one row per ref.
+  final String clientRef;
+
+  Map<String, dynamic> toJson() => {
+    'studentId': studentId,
+    'kind': kind.wire,
+    'at': at.toUtc().toIso8601String(),
+    'clientRef': clientRef,
+  };
+}
+
+/// A day a parent said their child will not ride the bus.
+class BusSkip {
+  const BusSkip({
+    required this.id,
+    required this.date,
+    required this.morning,
+    required this.afternoon,
+    this.remind = true,
+  });
+
+  final String id;
+
+  /// The school day, "YYYY-MM-DD".
+  final String date;
+  final bool morning;
+  final bool afternoon;
+  final bool remind;
+
+  factory BusSkip.fromJson(Map<String, dynamic> json) => BusSkip(
+    id: json['id'] as String,
+    date: (json['date'] as String).substring(0, 10),
+    morning: json['morning'] as bool? ?? false,
+    afternoon: json['afternoon'] as bool? ?? false,
+    remind: json['remind'] as bool? ?? true,
+  );
+}
+
+/// One thing that happened on the bus today, for the parent's "Lina today".
+class BusDayEvent {
+  const BusDayEvent({required this.event, required this.at, this.stop});
+
+  /// BOARD_AM, ARRIVE_SCHOOL, BOARD_PM, ARRIVE_HOME, NOT_HERE_AM or NOT_HERE_PM.
+  final String event;
+  final DateTime at;
+  final String? stop;
+
+  factory BusDayEvent.fromJson(Map<String, dynamic> json) => BusDayEvent(
+    event: json['event'] as String? ?? '',
+    at: DateTime.parse(json['at'] as String),
+    stop: json['stop'] as String?,
+  );
 }
 
 /// The driver's home: their name and bus(es).
@@ -337,6 +574,77 @@ class BusApi {
       if (code == 403) throw const BusTrackingUnavailable();
       rethrow;
     }
+  }
+
+  /// The children of an open trip (driver or bus assistant).
+  Future<TripRiders> tripRiders(String tripId) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/driver/trips/$tripId/riders');
+      return TripRiders.fromJson(res.data ?? const {});
+    } on DioException catch (e) {
+      final code = e.response?.statusCode;
+      if (code == 409 || code == 404) throw const TripEndedException();
+      if (code == 403) throw const BusTrackingUnavailable();
+      rethrow;
+    }
+  }
+
+  /// Send taps; returns the list as the server now has it.
+  Future<List<Rider>> sendMarks(String tripId, List<TripMark> marks) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/driver/trips/$tripId/marks',
+        data: {
+          'marks': [for (final m in marks) m.toJson()],
+        },
+      );
+      return parseRiders(res.data?['riders']);
+    } on DioException catch (e) {
+      final code = e.response?.statusCode;
+      if (code == 409 || code == 404) throw const TripEndedException();
+      rethrow;
+    }
+  }
+
+  /// Take back the last tap of [kind] for one child.
+  Future<List<Rider>> undoMark(String tripId, String studentId, MarkKind kind) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/driver/trips/$tripId/marks/undo',
+      data: {'studentId': studentId, 'kind': kind.wire},
+    );
+    return parseRiders(res.data?['riders']);
+  }
+
+  /// The days a parent said this child will not ride.
+  Future<List<BusSkip>> skips(String studentId) async {
+    final res = await _dio.get<List<dynamic>>(
+      '/parent/bus/skips',
+      queryParameters: {'studentId': studentId},
+    );
+    return [for (final j in res.data ?? const []) BusSkip.fromJson(j as Map<String, dynamic>)];
+  }
+
+  Future<void> saveSkip({
+    required String studentId,
+    required String date,
+    required bool morning,
+    required bool afternoon,
+    required bool remind,
+  }) async {
+    await _dio.post<Map<String, dynamic>>(
+      '/parent/bus/skips',
+      data: {
+        'studentId': studentId,
+        'date': date,
+        'morning': morning,
+        'afternoon': afternoon,
+        'remind': remind,
+      },
+    );
+  }
+
+  Future<void> deleteSkip(String studentId, String id) async {
+    await _dio.delete<Object?>('/parent/bus/skips/$id', queryParameters: {'studentId': studentId});
   }
 
   Future<void> endTrip(String tripId) async {
