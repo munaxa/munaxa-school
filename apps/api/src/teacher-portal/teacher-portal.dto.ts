@@ -15,6 +15,8 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import type { ExamKind } from '@prisma/client';
+import { EXAM_KINDS } from '../academics/exams/exam-kinds';
 
 export class TeacherHomeworkDto {
   @ApiProperty({ format: 'uuid' })
@@ -83,17 +85,33 @@ export class SaveClassGradesDto {
   @MaxLength(120)
   subject!: string;
 
-  @ApiProperty({ example: 'Quiz 1' })
+  @ApiPropertyOptional({
+    example: 'Quiz 1',
+    description: "The mark's name, for a grade with no exams set up",
+  })
+  @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(120)
-  assessment!: string;
+  assessment?: string;
 
-  @ApiProperty({ example: 20 })
+  @ApiPropertyOptional({
+    enum: EXAM_KINDS,
+    description: "One of the grade's exams (Settings > Exams); required once the grade is set up",
+  })
+  @IsOptional()
+  @IsIn([...EXAM_KINDS])
+  examKind?: ExamKind;
+
+  @ApiPropertyOptional({
+    example: 20,
+    description: 'For a grade with no exams set up; otherwise the exam sets it',
+  })
+  @IsOptional()
   @IsNumber()
   @Min(1)
   @Max(100000)
-  maxScore!: number;
+  maxScore?: number;
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()

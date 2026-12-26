@@ -78,7 +78,14 @@ export function GradesTab() {
               {report.subjects.map((s) => (
                 <TR key={s.subject}>
                   <TD className="font-semibold">{s.subject}</TD>
-                  <TD>{s.count}</TD>
+                  <TD>
+                    {s.count}
+                    {s.totalMax ? (
+                      <span className="text-muted-foreground block text-xs tabular-nums">
+                        {t('academics.total')} {s.totalScore} / {s.totalMax}
+                      </span>
+                    ) : null}
+                  </TD>
                   <TD>
                     <span className="flex items-center gap-3">
                       <span className="h-2 w-40 overflow-hidden rounded-full bg-primary/15">
@@ -109,7 +116,9 @@ export function GradesTab() {
   );
 }
 
-const TEMPLATE = 'studentId,subject,assessment,score,maxScore\n';
+// examKind (FIRST_MONTH, SECOND_MONTH, PARTICIPATION, FINAL) and semesterId are for grades with
+// exams set up in Settings > Exams; the exam then sets the name and the mark it is out of.
+const TEMPLATE = 'studentId,subject,assessment,score,maxScore,semesterId,examKind\n';
 
 /** The grade import, now behind the "Import grades" button at the top of the page. */
 export function ImportGradesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {

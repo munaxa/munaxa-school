@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import type { GradeRecord } from '@prisma/client';
+import type { ExamKind, GradeRecord } from '@prisma/client';
 import { TenantRepository } from '../../common/tenant.repository';
 
 export interface UpsertGrade {
   studentId: string;
   subject: string;
   assessment: string;
+  examKind: ExamKind | null;
   score: number;
   maxScore: number;
   sectionId: string | null;
@@ -37,6 +38,7 @@ export class GradeRepository extends TenantRepository {
             score: grade.score,
             maxScore: grade.maxScore,
             weight: grade.weight,
+            examKind: grade.examKind,
             sectionId: grade.sectionId,
             gradedById: grade.gradedById,
           },

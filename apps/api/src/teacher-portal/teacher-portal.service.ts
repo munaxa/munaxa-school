@@ -9,6 +9,7 @@ import { SchedulingService, type TeacherDay } from '../scheduling/scheduling.ser
 import { NotificationEventBus } from '../communication/engine/notification-event-bus';
 import { NotificationEventType } from '../communication/engine/notification-events';
 import { TenantContextStore } from '../prisma/tenant-context';
+import { ExamSetupService, type GradeExams } from '../academics/exams/exam-setup.service';
 import {
   NOT_YOUR_CLASS,
   NOT_YOUR_SUBJECT,
@@ -18,6 +19,7 @@ import {
 import {
   TeacherPortalRepository,
   type RosterStudent,
+  type SemesterRow,
   type TeacherClassRow,
 } from './teacher-portal.repository';
 import type {
@@ -93,6 +95,7 @@ export class TeacherPortalService {
     private readonly repo: TeacherPortalRepository,
     private readonly scheduling: SchedulingService,
     private readonly bus: NotificationEventBus,
+    private readonly exams: ExamSetupService,
   ) {}
 
   private actorUserId(): string {
@@ -335,7 +338,15 @@ export class TeacherPortalService {
   async classGrades(
     sectionId: string,
     filter: { subject?: string; assessment?: string; semesterId?: string },
-  ): Promise<{ students: RosterStudent[]; records: GradeRecord[] }> {
+  ): Promise<{
+    students: RosterStudent[];
+    records: GradeRecord[];
+    /** The class's grade's exams that are on (null: not set up, the teacher names marks). */
+    exams: GradeExams;
+    /** This year's semesters, and the one today falls in. */
+    semesters: SemesterRow[];
+    currentSemesterId: string | null;
+  }> {
     const { teacher } = await this.requireMyClass(sectionId);
     const subjects = (await this.scope.subjectsBySection(teacher.id, [sectionId])).get(sectionId);
     if (filter.subject && !subjectAllowed(subjects, filter.subject)) {
@@ -351,7 +362,20 @@ export class TeacherPortalService {
       students.map((s) => s.id),
       { subjects: subjectFilter, assessment: filter.assessment, semesterId: filter.semesterId },
     );
-    return { students, records };
+    const [exams, semesters, timezone] = await Promise.all([
+      this.exams.examsOfSection(sectionId),
+      this.repo.semestersOfSection(sectionId),
+      this.repo.schoolTimezone(sectionId),
+    ]);
+    const today = schoolToday(timezone);
+    const current = semesters.find((s) => s.startDate <= today && today <= s.endDate);
+    return {
+      students,
+      records,
+      exams,
+      semesters,
+      currentSemesterId: current?.id ?? null,
+    };
   }
 
   async saveGrades(sectionId: string, dto: SaveClassGradesDto): Promise<{ saved: number }> {
@@ -362,17 +386,25 @@ export class TeacherPortalService {
       throw new BadRequestException('Each student can appear only once');
     }
     await this.scope.assertStudents(ids, sectionId);
+    // A grade with exams set up takes only its exams that are on, out of the school's marks.
+    const mark = this.exams.resolve(
+      await this.exams.examsOfSection(sectionId),
+      dto,
+      dto.semesterId ?? null,
+    );
     for (const e of dto.entries) {
-      if (e.score > dto.maxScore) throw new BadRequestException('A score is above the maximum');
+      if (e.score > mark.maxScore) throw new BadRequestException('A score is above the maximum');
     }
-    if (dto.semesterId && !(await this.repo.semesterExists(dto.semesterId))) {
-      throw new BadRequestException('Semester not found');
-    }
+    // Teachers enter marks only for a semester of the class's campus, in the active year.
+    await this.exams.assertSemester(
+      dto.semesterId ?? null,
+      await this.exams.gradeOfSection(sectionId),
+      true,
+    );
     const saved = await this.repo.saveGrades({
       sectionId,
       subject: dto.subject.trim(),
-      assessment: dto.assessment.trim(),
-      maxScore: dto.maxScore,
+      ...mark,
       semesterId: dto.semesterId ?? null,
       weight: dto.weight ?? null,
       gradedById: this.actorUserId(),

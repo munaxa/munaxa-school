@@ -250,7 +250,8 @@
     "signIn": "Sign-in and passkeys",
     "classTimes": "Class times",
     "classDays": "Daily summary",
-    "examSchedules": "Exam schedules"
+    "examSchedules": "Exam schedules",
+    "exams": "Exams"
   },
   "dashboard": {
     "inToday": "students in today",
@@ -944,7 +945,7 @@
     "noBehavior": "No behavior records for this student.",
     "pageHint": "Homework, grades and behaviour for your classes.",
     "importGrades": "Import grades",
-    "importHint": "Paste rows as studentId, subject, assessment, score, maxScore.",
+    "importHint": "Paste rows as studentId, subject, assessment, score, maxScore. For a grade with exams set up in Settings > Exams, leave assessment and maxScore empty and give semesterId and examKind (FIRST_MONTH, SECOND_MONTH, PARTICIPATION or FINAL).",
     "importedSummary": "Imported {imported}; {failed} failed",
     "pastDue": "Past due date",
     "dueToday": "Due today",
@@ -975,7 +976,8 @@
     "behaviourPoints": "Behaviour points",
     "fromNotes": "From {n} notes",
     "merits": "Merits",
-    "demerits": "Demerits"
+    "demerits": "Demerits",
+    "total": "Total"
   },
   "communication": {
     "newAnnouncement": "New announcement",
@@ -2694,5 +2696,20 @@
     "change": "Change",
     "publish": "Publish",
     "deleteConfirm": "Delete this exam schedule? Students and parents will no longer see it."
+  },
+  "examSetup": {
+    "title": "Exams",
+    "subtitle": "Choose which exams each grade has and the mark each one is out of. Both semesters follow the same choice. Teachers pick from these when they enter marks, and parents and students see only these.",
+    "grade": "Grade",
+    "firstMonth": "First month exam",
+    "secondMonth": "Second month exam",
+    "participation": "Participation marks",
+    "final": "Final exam",
+    "outOf": "Out of",
+    "turnOnForAll": "Turn on for all grades",
+    "semesterTotal": "Semester total",
+    "notSetUp": "Not set up yet: teachers name their own marks",
+    "noGrades": "Add grades first in Structure.",
+    "note": "Changing a mark out of applies to marks entered from now on. Marks already entered keep the number they were entered out of."
   }
 }

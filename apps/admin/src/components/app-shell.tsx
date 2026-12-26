@@ -271,6 +271,12 @@ const NAV_GROUPS: NavGroup[] = [
         perm: 'timetable:manage',
       },
       {
+        href: '/settings/exams',
+        labelKey: 'nav.exams',
+        icon: 'settings',
+        perm: 'grade:manage',
+      },
+      {
         href: '/settings/attendance',
         labelKey: 'nav.attendanceSettings',
         icon: 'settings',
