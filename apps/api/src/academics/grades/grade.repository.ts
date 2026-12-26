@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 import type { ExamKind, GradeRecord } from '@prisma/client';
 import { TenantRepository } from '../../common/tenant.repository';
 
+/** A mark with its semester's name and order (null when the mark has no semester). */
+export type GradeRecordWithSemester = GradeRecord & {
+  semester: { name: string; sequence: number } | null;
+};
+
 export interface UpsertGrade {
   studentId: string;
   subject: string;
@@ -48,10 +53,13 @@ export class GradeRepository extends TenantRepository {
     });
   }
 
-  findForStudent(studentId: string, semesterId?: string): Promise<GradeRecord[]> {
+  findForStudent(studentId: string, semesterId?: string): Promise<GradeRecordWithSemester[]> {
     return this.run((tx) =>
       tx.gradeRecord.findMany({
         where: { studentId, ...(semesterId ? { semesterId } : {}) },
+        // The semester's name and order travel with each mark, so the Parent app can group the
+        // marks by semester (owner, 26 Dec 2026). Read-only, same tenant and row scope.
+        include: { semester: { select: { name: true, sequence: true } } },
         orderBy: [{ subject: 'asc' }, { assessment: 'asc' }],
       }),
     );
