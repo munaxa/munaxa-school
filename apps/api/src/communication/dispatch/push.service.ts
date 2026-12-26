@@ -57,7 +57,7 @@ export class PushService {
     }
     try {
       const admin = await import('firebase-admin');
-      const credential = this.credential as PushCredential;
+      const credential = this.credential;
       this.app ??=
         admin.apps.find((a) => a?.name === PUSH_APP) ??
         admin.initializeApp({ credential: admin.credential.cert(credential) }, PUSH_APP);
