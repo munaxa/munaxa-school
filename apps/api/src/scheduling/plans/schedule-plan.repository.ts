@@ -344,4 +344,23 @@ export class SchedulePlanRepository extends TenantRepository {
       return res.count;
     });
   }
+
+  /** Set the times of classes of one classroom in a plan (each id is checked against the plan). */
+  setClassTimes(
+    planId: string,
+    sectionId: string,
+    changes: { id: string; startTime: string; endTime: string }[],
+  ): Promise<number> {
+    return this.run(async (tx) => {
+      let count = 0;
+      for (const c of changes) {
+        const res = await tx.scheduledClass.updateMany({
+          where: { id: c.id, sectionTimetable: { planId, sectionId } },
+          data: { startTime: c.startTime, endTime: c.endTime },
+        });
+        count += res.count;
+      }
+      return count;
+    });
+  }
 }

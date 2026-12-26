@@ -674,6 +674,7 @@ model Tenant {
   subjects                 Subject[]
   specialLocations         SpecialLocation[]
   bellSchedules            BellSchedule[]
+  classTimes               ClassTimes[]
   bellSchedulePeriods      BellSchedulePeriod[]
   schedulePlans            SchedulePlan[]
   sectionTimetables        SectionTimetable[]
@@ -868,6 +869,7 @@ model Campus {
   timetableConfig    TimetableConfig?
   specialLocations   SpecialLocation[]
   bellSchedules      BellSchedule[]
+  classTimes         ClassTimes[]
   schedulePlans      SchedulePlan[]
   departments        Department[]
   employees          Employee[]
@@ -976,6 +978,9 @@ model Grade {
   charges          Charge[]
   enrollmentQuotes EnrollmentQuote[]
   enrollments      Enrollment[]
+  // The class times this grade follows (null: the timetable's times are typed by hand).
+  classTimesId     String?            @db.Uuid
+  classTimes       ClassTimes?        @relation(fields: [classTimesId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, campusId, level])
   @@index([tenantId, campusId])
@@ -2525,6 +2530,32 @@ model BellSchedulePeriod {
 
   @@unique([bellScheduleId, classNumber])
   @@index([tenantId, bellScheduleId])
+}
+
+// Class times for one or more grades of a campus (owner, 26 Dec 2026): when the first class
+// starts, how many classes a day and how long each is, the minutes between classes, and the
+// breaks (short break or lunch) with their length and the class each comes after. The Timetable
+// fills in class times from it, and the apps show the breaks. `breaks` is a JSON list of
+// { kind: "BREAK" | "LUNCH", afterClass: Int, minutes: Int }, checked by the API.
+model ClassTimes {
+  id                    String   @id @default(uuid()) @db.Uuid
+  tenantId              String   @db.Uuid
+  campusId              String   @db.Uuid
+  name                  String
+  firstClassStart       String // "HH:MM"
+  classCount            Int
+  classMinutes          Int
+  minutesBetweenClasses Int      @default(0)
+  breaks                Json     @default("[]")
+  createdAt             DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(6)
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  campus Campus  @relation(fields: [campusId], references: [id], onDelete: Cascade)
+  grades Grade[]
+
+  @@index([tenantId, campusId])
+  @@index([campusId])
 }
 
 // A versioned scheduling plan for a semester. Only one PUBLISHED plan per semester (enforced by a

@@ -13,6 +13,7 @@ import {
   type Conflict,
   type ScheduledClassInput,
   type ExceptionInput,
+  type BreakWindow,
 } from './engine/scheduling-engine';
 import {
   SchedulingRepository,
@@ -21,6 +22,7 @@ import {
   type LoadedTeacherClass,
 } from './scheduling.repository';
 import { TenantContextStore } from '../prisma/tenant-context';
+import { breaksForDay, type BreakSlot } from './class-times/class-times';
 
 /** A resolved class enriched with the section/grade labels the teacher card needs. */
 export interface TeacherResolvedClass extends ResolvedClass {
@@ -88,13 +90,19 @@ export class SchedulingService {
       scheduleType,
       dayOfWeek,
     });
-    return buildLiveContext(day, minutes, data?.breaks ?? []);
+    const windows: BreakWindow[] = data?.breakRules
+      ? breaksForDay(day.classes, data.breakRules).map(toWindow)
+      : (data?.breaks ?? []);
+    return buildLiveContext(day, minutes, windows);
   }
 
   /** The section's published weekly grid, grouped by weekday (admin/portal week view). */
   async getSectionSchedule(sectionId: string, date: Date = new Date()) {
-    const classes = await this.repo.loadSectionWeek(sectionId, date);
-    return groupByDay(classes);
+    const [classes, rules] = await Promise.all([
+      this.repo.loadSectionWeek(sectionId, date),
+      this.repo.breakRulesForSection(sectionId),
+    ]);
+    return groupByDay(classes, rules ?? []);
   }
 
   // ----- Student inheritance -------------------------------------------------
@@ -237,6 +245,10 @@ function toException(e: LoadedException): ExceptionInput {
   };
 }
 
+function toWindow(b: BreakSlot): BreakWindow {
+  return { startTime: b.startTime, endTime: b.endTime, kind: b.kind, label: null };
+}
+
 function minutesOf(at: Date): number {
   return at.getUTCHours() * 60 + at.getUTCMinutes();
 }
@@ -247,12 +259,36 @@ function isoDate(d: Date): string {
 
 const DAY_ORDER = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
 
-/** Group a flat class list into `{ dayOfWeek, classes[] }`, Sunday-first, ordered by class number. */
-function groupByDay(classes: LoadedClass[]) {
-  return DAY_ORDER.map((dayOfWeek) => ({
-    dayOfWeek,
-    classes: classes
+export interface WeekBreak {
+  kind: BreakSlot['kind'];
+  afterClassNumber: number;
+  startTime: string;
+  endTime: string;
+}
+
+/**
+ * Group a flat class list into `{ dayOfWeek, classes[], breaks[] }`, Sunday-first, ordered by class
+ * number. `breaks` (agreed with the Student app, 26 Dec 2026) is always there: each break of the
+ * grade's class times that falls that day, from the real end of its class to the real start of the
+ * next (regular timetable), and empty when the grade follows no class times.
+ */
+function groupByDay(
+  classes: LoadedClass[],
+  rules: { kind: BreakSlot['kind']; afterClass: number }[] = [],
+) {
+  return DAY_ORDER.map((dayOfWeek) => {
+    const day = classes
       .filter((c) => c.dayOfWeek === dayOfWeek)
-      .sort((a, b) => a.classNumber - b.classNumber),
-  })).filter((d) => d.classes.length > 0);
+      .sort((a, b) => a.classNumber - b.classNumber);
+    const breaks: WeekBreak[] = breaksForDay(
+      day.filter((c) => c.scheduleType === 'REGULAR'),
+      rules,
+    ).map((b) => ({
+      kind: b.kind,
+      afterClassNumber: b.afterClass,
+      startTime: b.startTime,
+      endTime: b.endTime,
+    }));
+    return { dayOfWeek, classes: day, breaks };
+  }).filter((d) => d.classes.length > 0);
 }

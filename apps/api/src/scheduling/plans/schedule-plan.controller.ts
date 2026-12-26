@@ -18,6 +18,7 @@ import {
   UpdateClassDto,
   UpdatePlanDto,
 } from './schedule-plan.dto';
+import { ApplyClassTimesDto } from '../class-times/class-times.dto';
 
 @ApiTags('schedule-plans')
 @ApiBearerAuth()
@@ -137,6 +138,13 @@ export class SchedulePlanController {
   @RequirePermissions(Permission.TIMETABLE_MANAGE)
   clearSection(@Param('id') id: string, @Body() dto: ClearSectionDto) {
     return this.service.clearSection(id, dto);
+  }
+
+  @Post(':id/apply-class-times')
+  @HttpCode(200)
+  @RequirePermissions(Permission.TIMETABLE_MANAGE)
+  applyClassTimes(@Param('id') id: string, @Body() dto: ApplyClassTimesDto) {
+    return this.service.applyClassTimes(id, dto);
   }
 
   @Post(':id/bulk/replace-teacher')

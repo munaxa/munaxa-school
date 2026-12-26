@@ -17,6 +17,9 @@ import { RamadanConfigRepository } from './ramadan/ramadan-config.repository';
 import { ScheduleExceptionController } from './exceptions/schedule-exception.controller';
 import { ScheduleExceptionService } from './exceptions/schedule-exception.service';
 import { ScheduleExceptionRepository } from './exceptions/schedule-exception.repository';
+import { ClassTimesController } from './class-times/class-times.controller';
+import { ClassTimesService } from './class-times/class-times.service';
+import { ClassTimesRepository } from './class-times/class-times.repository';
 import { WorkingDayCalendarService } from './calendar/working-day-calendar.service';
 
 /**
@@ -34,6 +37,7 @@ import { WorkingDayCalendarService } from './calendar/working-day-calendar.servi
     SchedulePlanController,
     RamadanConfigController,
     ScheduleExceptionController,
+    ClassTimesController,
   ],
   providers: [
     SchedulingRepository,
@@ -49,6 +53,8 @@ import { WorkingDayCalendarService } from './calendar/working-day-calendar.servi
     ScheduleExceptionRepository,
     ScheduleExceptionService,
     WorkingDayCalendarService,
+    ClassTimesRepository,
+    ClassTimesService,
   ],
   // WorkingDayCalendarService is the holiday port consumed by HR leave/payroll (ADR-0001) — the
   // dependency points HR → Scheduling only, so there is no cycle.
