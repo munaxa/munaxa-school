@@ -54,6 +54,52 @@ export class ExamSetupRepository extends TenantRepository {
     return row?.gradeId ?? null;
   }
 
+  /**
+   * Whether the semester belongs to the school year of the grade's campus (optionally only the
+   * active year). RLS limits the read to this school, so another school's semester never matches.
+   */
+  async semesterFitsGrade(
+    semesterId: string,
+    gradeId: string | null,
+    activeYearOnly: boolean,
+  ): Promise<boolean> {
+    return this.run(async (tx) => {
+      const grade = gradeId
+        ? await tx.grade.findFirst({ where: { id: gradeId }, select: { campusId: true } })
+        : null;
+      const count = await tx.semester.count({
+        where: {
+          id: semesterId,
+          ...(grade || activeYearOnly
+            ? {
+                academicYear: {
+                  ...(grade ? { campusId: grade.campusId } : {}),
+                  ...(activeYearOnly ? { status: 'ACTIVE' as const } : {}),
+                },
+              }
+            : {}),
+        },
+      });
+      return count > 0;
+    });
+  }
+
+  /** The highest score already saved for each exam of a grade's current students. */
+  async highestScores(gradeId: string): Promise<Map<ExamKind, number>> {
+    const rows = await this.run((tx) =>
+      tx.gradeRecord.groupBy({
+        by: ['examKind'],
+        where: { examKind: { not: null }, student: { section: { gradeId } } },
+        _max: { score: true },
+      }),
+    );
+    const out = new Map<ExamKind, number>();
+    for (const r of rows) {
+      if (r.examKind && r._max.score !== null) out.set(r.examKind, Number(r._max.score));
+    }
+    return out;
+  }
+
   /** Save every grade's four exams in one transaction, audited once. */
   save(
     grades: Array<{

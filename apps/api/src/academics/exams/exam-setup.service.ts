@@ -74,6 +74,16 @@ export class ExamSetupService {
       if (new Set(kinds).size !== EXAM_KINDS.length) {
         throw new BadRequestException('Give each of the four exams once for every grade');
       }
+      // A mark already saved must still fit: "out of" cannot drop below the highest score.
+      const highest = await this.repo.highestScores(g.gradeId);
+      for (const e of g.exams) {
+        const top = highest.get(e.kind);
+        if (e.enabled && top !== undefined && e.maxMark < top) {
+          throw new BadRequestException(
+            `${EXAM_NAME_EN[e.kind]}: a mark of ${top} is already saved, so it cannot be out of less`,
+          );
+        }
+      }
     }
     await this.repo.save(dto.grades);
     return { saved: dto.grades.length };
@@ -103,6 +113,34 @@ export class ExamSetupService {
     const gradeId = await this.repo.gradeOfSection(sectionId);
     if (!gradeId) return null;
     return (await this.examsOfGrades([gradeId])).get(gradeId) ?? null;
+  }
+
+  /** The grade of each student's current class (null without a class). */
+  gradeOfStudents(studentIds: string[]): Promise<Map<string, string | null>> {
+    return this.repo.gradeOfStudents(studentIds);
+  }
+
+  gradeOfSection(sectionId: string): Promise<string | null> {
+    return this.repo.gradeOfSection(sectionId);
+  }
+
+  /**
+   * A mark's semester must be one of this school's, in the school year of the grade's campus;
+   * teachers enter marks only for the active year.
+   */
+  async assertSemester(
+    semesterId: string | null,
+    gradeId: string | null,
+    activeYearOnly = false,
+  ): Promise<void> {
+    if (!semesterId) return;
+    if (!(await this.repo.semesterFitsGrade(semesterId, gradeId, activeYearOnly))) {
+      throw new BadRequestException(
+        activeYearOnly
+          ? "Pick a semester of this class's current school year"
+          : "Pick a semester of this class's school year",
+      );
+    }
   }
 
   /** Each student's grade's exams (null when their grade is not set up or they have no class). */

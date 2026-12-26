@@ -312,10 +312,6 @@ export class TeacherPortalRepository extends TenantRepository {
     });
   }
 
-  semesterExists(id: string): Promise<boolean> {
-    return this.run(async (tx) => (await tx.semester.count({ where: { id } })) > 0);
-  }
-
   // ----- Class messages ------------------------------------------------------
 
   createClassMessage(data: {

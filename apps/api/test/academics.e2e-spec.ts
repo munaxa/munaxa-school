@@ -358,6 +358,70 @@ describe('Academics (e2e)', () => {
       'FIRST_MONTH',
       'FINAL',
     ]);
+
+    // A semester of another campus's school year is refused.
+    const otherSemesterId = await withPlatform(prisma, async (tx) => {
+      const school = await tx.school.findFirstOrThrow({ where: { tenantId: TENANT } });
+      const campus = await tx.campus.create({
+        data: { tenantId: TENANT, schoolId: school.id, nameEn: 'C2', nameAr: 'C2' },
+      });
+      const year = await tx.academicYear.create({
+        data: {
+          tenantId: TENANT,
+          campusId: campus.id,
+          name: '2026/2027',
+          startDate: new Date('2026-09-01'),
+          endDate: new Date('2027-06-30'),
+        },
+      });
+      return (
+        await tx.semester.create({
+          data: {
+            tenantId: TENANT,
+            academicYearId: year.id,
+            name: 'S1',
+            sequence: 1,
+            startDate: new Date('2026-09-01'),
+            endDate: new Date('2027-01-15'),
+          },
+        })
+      ).id;
+    });
+    await http()
+      .post('/api/v1/grade-records')
+      .set(auth(adminToken))
+      .send({
+        studentId,
+        subject: 'Arabic',
+        examKind: 'PARTICIPATION',
+        score: 10,
+        semesterId: otherSemesterId,
+      })
+      .expect(400);
+
+    // "Out of" cannot drop below a mark already saved (18 of 20 for the first month exam).
+    const withExams = (changes: Record<string, Partial<(typeof exams)[number]>>) => ({
+      grades: [{ gradeId, exams: exams.map((e) => ({ ...e, ...(changes[e.kind] ?? {}) })) }],
+    });
+    await http()
+      .put('/api/v1/exam-setup')
+      .set(auth(adminToken))
+      .send(withExams({ FIRST_MONTH: { maxMark: 15 } }))
+      .expect(400);
+
+    // An exam turned off no longer counts toward the total parents see.
+    await http()
+      .put('/api/v1/exam-setup')
+      .set(auth(adminToken))
+      .send(withExams({ FINAL: { enabled: false } }))
+      .expect(200);
+    const later = await http()
+      .get(`/api/v1/grade-records/students/${studentId}/report?semesterId=${semesterId}`)
+      .set(auth(parentToken))
+      .expect(200);
+    expect(
+      later.body.subjects.find((s: { subject: string }) => s.subject === 'Arabic'),
+    ).toMatchObject({ totalScore: 18, totalMax: 20, averagePercent: 90 });
   });
 
   it('enforces permissions (Parent cannot create homework)', async () => {

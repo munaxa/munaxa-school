@@ -395,9 +395,12 @@ export class TeacherPortalService {
     for (const e of dto.entries) {
       if (e.score > mark.maxScore) throw new BadRequestException('A score is above the maximum');
     }
-    if (dto.semesterId && !(await this.repo.semesterExists(dto.semesterId))) {
-      throw new BadRequestException('Semester not found');
-    }
+    // Teachers enter marks only for a semester of the class's campus, in the active year.
+    await this.exams.assertSemester(
+      dto.semesterId ?? null,
+      await this.exams.gradeOfSection(sectionId),
+      true,
+    );
     const saved = await this.repo.saveGrades({
       sectionId,
       subject: dto.subject.trim(),

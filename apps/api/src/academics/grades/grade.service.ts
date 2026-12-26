@@ -57,8 +57,15 @@ export class GradeService {
     // Teachers grade only students in their classes, in subjects they teach there.
     await this.teacherScope.assertGradeWrite([dto.studentId], dto.subject);
     if (dto.sectionId) await this.teacherScope.assertSection(dto.sectionId);
-    const exams = (await this.exams.examsOfStudents([dto.studentId])).get(dto.studentId) ?? null;
+    // The class given decides the grade; otherwise the student's current class.
+    const gradeId = dto.sectionId
+      ? await this.exams.gradeOfSection(dto.sectionId)
+      : ((await this.exams.gradeOfStudents([dto.studentId])).get(dto.studentId) ?? null);
+    const exams = gradeId
+      ? ((await this.exams.examsOfGrades([gradeId])).get(gradeId) ?? null)
+      : null;
     const mark = this.exams.resolve(exams, dto, dto.semesterId ?? null);
+    await this.exams.assertSemester(dto.semesterId ?? null, gradeId);
     if (dto.score > mark.maxScore) {
       throw new BadRequestException('score cannot exceed maxScore');
     }
@@ -94,9 +101,11 @@ export class GradeService {
     const failed: ImportResult['failed'] = [];
     const valid: UpsertGrade[] = [];
     // Each student's grade's exams: a set-up grade takes only its exams, out of the school's marks.
-    const examsOf = await this.exams.examsOfStudents([
+    const ids = [
       ...new Set(records.map((r) => r.studentId).filter((id): id is string => !!id && isUuid(id))),
-    ]);
+    ];
+    const examsOf = await this.exams.examsOfStudents(ids);
+    const gradeOf = await this.exams.gradeOfStudents(ids);
 
     records.forEach((record, index) => {
       const row = index + 2; // 1-based + header
@@ -147,6 +156,15 @@ export class GradeService {
       });
     });
 
+    // Each semester must belong to the student's campus school year (another school's never fits).
+    const checked = new Set<string>();
+    for (const g of valid) {
+      const key = `${g.semesterId}|${gradeOf.get(g.studentId) ?? ''}`;
+      if (!g.semesterId || checked.has(key)) continue;
+      await this.exams.assertSemester(g.semesterId, gradeOf.get(g.studentId) ?? null);
+      checked.add(key);
+    }
+
     // Teachers import only for their own students and subjects; one bad row refuses the file.
     for (const subject of new Set(valid.map((g) => g.subject))) {
       await this.teacherScope.assertGradeWrite(
@@ -183,8 +201,11 @@ export class GradeService {
       await this.repo.findForStudent(studentId, semesterId),
     );
     const exams = (await this.exams.examsOfStudents([studentId])).get(studentId) ?? null;
+    const on = new Set(exams?.map((e) => e.kind) ?? []);
     const bySubject = new Map<string, ReportMark[]>();
     for (const grade of grades) {
+      // An exam the school has since turned off no longer counts for the grade.
+      if (exams && grade.examKind && !on.has(grade.examKind)) continue;
       const list = bySubject.get(grade.subject) ?? [];
       list.push({
         assessment: grade.assessment,
