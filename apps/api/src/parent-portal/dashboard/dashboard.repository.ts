@@ -50,10 +50,14 @@ export interface FamilyFinance {
 @Injectable()
 export class DashboardRepository extends TenantRepository {
   /** A child's attendance records, newest first (each class, and 0 for the whole day). */
-  attendanceHistory(studentId: string): Promise<StudentAttendance[]> {
+  attendanceHistory(
+    studentId: string,
+  ): Promise<Pick<StudentAttendance, 'id' | 'date' | 'classNumber' | 'status'>[]> {
     return this.run((tx) =>
       tx.studentAttendance.findMany({
         where: { studentId },
+        // Only what a parent needs: no staff notes or who marked it.
+        select: { id: true, date: true, classNumber: true, status: true },
         orderBy: [{ date: 'desc' }, { classNumber: 'asc' }],
         take: 300,
       }),
