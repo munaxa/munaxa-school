@@ -3,6 +3,7 @@ import type { GradeRecord } from '@prisma/client';
 import { ParentScopeService } from '../common/parent-scope.service';
 import { SchedulingService } from '../../scheduling/scheduling.service';
 import { DashboardRepository, type AttendanceSummary } from './dashboard.repository';
+import { ClassNewsReader } from '../../academics/class-news/class-news.service';
 
 export interface ChildDashboard {
   student: {
@@ -30,6 +31,7 @@ export class DashboardService {
     private readonly repo: DashboardRepository,
     private readonly scope: ParentScopeService,
     private readonly scheduling: SchedulingService,
+    private readonly classNews: ClassNewsReader,
   ) {}
 
   /** Multi-child switcher: the children linked to the acting parent. */
@@ -43,6 +45,22 @@ export class DashboardService {
     const student = await this.repo.student(studentId);
     if (!student) throw new NotFoundException('Student not found');
     return this.scheduling.getStudentSchedule(student.sectionId);
+  }
+
+  /** What a child's class studied each day (sent summaries, newest first). */
+  async childClassDays(studentId: string) {
+    await this.scope.assertChildAccess(studentId);
+    const student = await this.repo.student(studentId);
+    if (!student) throw new NotFoundException('Student not found');
+    return this.classNews.classDays(student.sectionId);
+  }
+
+  /** A child's upcoming exam schedules (published, for the child's grade). */
+  async childExams(studentId: string) {
+    await this.scope.assertChildAccess(studentId);
+    const student = await this.repo.student(studentId);
+    if (!student) throw new NotFoundException('Student not found');
+    return this.classNews.exams(student.sectionId);
   }
 
   /** "Now Attending" live card for a child (current/next class, remaining time, state). */

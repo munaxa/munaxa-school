@@ -59,6 +59,18 @@ const DEFAULTS: Record<string, DefaultTemplate> = {
     bodyEn: 'A new grade was published for {{StudentName}}.',
     bodyAr: 'تم نشر درجة جديدة لـ {{StudentName}}.',
   },
+  ClassDaySent: {
+    titleEn: 'Today in class',
+    titleAr: 'اليوم في الصف',
+    bodyEn: 'What {{ClassName}} studied on {{Date}}.',
+    bodyAr: 'ما درسه صف {{ClassName}} بتاريخ {{Date}}.',
+  },
+  ExamSchedulePublished: {
+    titleEn: 'Exam schedule',
+    titleAr: 'جدول الامتحانات',
+    bodyEn: '{{Title}} is published.',
+    bodyAr: 'تم نشر {{Title}}.',
+  },
   BehaviorRecorded: {
     titleEn: 'Behavior note',
     titleAr: 'ملاحظة سلوكية',

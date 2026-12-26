@@ -50,6 +50,18 @@ export class MeController {
     return this.service.liveClass();
   }
 
+  @Get('class-days')
+  @ApiOperation({ summary: "What the student's class studied each day" })
+  classDays() {
+    return this.service.classDays();
+  }
+
+  @Get('exams')
+  @ApiOperation({ summary: "The student's upcoming exam schedules" })
+  exams() {
+    return this.service.exams();
+  }
+
   @Get('resources')
   @ApiOperation({ summary: 'Resource library visible to the student' })
   resources() {

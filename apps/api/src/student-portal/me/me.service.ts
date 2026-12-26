@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { GradeRecord, Homework, StudentAttendance } from '@prisma/client';
 import { StudentScopeService } from '../common/student-scope.service';
 import { ResourceService, type ResourceView } from '../resources/resource.service';
+import { ClassNewsReader } from '../../academics/class-news/class-news.service';
 import {
   GamificationService,
   type GamificationSummary,
@@ -40,6 +41,7 @@ export class MeService {
     private readonly resources: ResourceService,
     private readonly gamification: GamificationService,
     private readonly scheduling: SchedulingService,
+    private readonly classNews: ClassNewsReader,
   ) {}
 
   async dashboard(): Promise<StudentDashboard> {
@@ -103,6 +105,18 @@ export class MeService {
   async liveClass() {
     const student = await this.scope.requireStudent();
     return this.scheduling.getStudentCurrentClass(student.sectionId);
+  }
+
+  /** What the student's class studied each day (sent summaries, newest first). */
+  async classDays() {
+    const student = await this.scope.requireStudent();
+    return this.classNews.classDays(student.sectionId);
+  }
+
+  /** The published exam schedules of the student's grade with an exam still to come. */
+  async exams() {
+    const student = await this.scope.requireStudent();
+    return this.classNews.exams(student.sectionId);
   }
 
   async resourceLibrary(): Promise<ResourceView[]> {

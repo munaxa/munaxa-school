@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/strings.dart';
+import '../academics/class_news_providers.dart';
+import '../academics/class_news_view.dart';
 import '../shell/dashboard_widgets.dart';
+import '../student/student_ui.dart';
 import 'parent_portal_providers.dart';
 
 /// The parent dashboard tab: KPI metrics for the currently selected child.
@@ -18,10 +21,13 @@ class ParentDashboardTab extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(childrenProvider);
         ref.invalidate(childDashboardProvider);
+        ref.invalidate(classDaysProvider);
+        ref.invalidate(examSchedulesProvider);
       },
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         children: [
+          const _FromSchool(),
           dashAsync.when(
             loading: () => const AsyncSection(loading: true, error: null, child: SizedBox()),
             error: (e, _) => AsyncSection(
@@ -39,6 +45,7 @@ class ParentDashboardTab extends ConsumerWidget {
               }
               final rate = attendanceRate(dash.attendanceLast30Days);
               return GridView.count(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 crossAxisCount: 2,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -80,6 +87,47 @@ class ParentDashboardTab extends ConsumerWidget {
               );
             },
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The newest word from school for the selected child: the next exam and the latest daily
+/// summary, with a way to all of them (owner, 26 Dec 2026: instead of the WhatsApp channel).
+class _FromSchool extends ConsumerWidget {
+  const _FromSchool();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final days = ref.watch(classDaysProvider).valueOrNull ?? const [];
+    final upcoming = upcomingExams(ref.watch(examSchedulesProvider).valueOrNull ?? const []);
+    if (days.isEmpty && upcoming.isEmpty) return const SizedBox.shrink();
+    void openAll() => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const ClassNewsScreen()),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (upcoming.isNotEmpty) ...[
+            StudentSectionTitle(
+              title: upcoming.first.schedule.title,
+              action: s.t('classNews.seeAll'),
+              onAction: openAll,
+            ),
+            NextExamCard(next: upcoming.first, left: upcoming.length),
+          ],
+          if (days.isNotEmpty) ...[
+            StudentSectionTitle(
+              title: dayLabel(s, s.lang, days.first.date),
+              action: upcoming.isEmpty ? s.t('classNews.seeAll') : null,
+              onAction: upcoming.isEmpty ? openAll : null,
+            ),
+            ClassDayCard(day: days.first),
+          ],
         ],
       ),
     );
