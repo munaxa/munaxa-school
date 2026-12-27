@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../data/bus/bus_api.dart';
 import '../../l10n/formats.dart';
@@ -36,6 +37,22 @@ class DriverShell extends ConsumerStatefulWidget {
 
 class _DriverShellState extends ConsumerState<DriverShell> {
   int _index = 0;
+
+  // The screen stays on while the Driver app is open (owner, 27 Dec 2026), so the driver can glance
+  // at the trip and the next stop without unlocking the phone. Android and iOS let the screen
+  // sleep again by themselves when the app goes to the background. Where no plugin answers (tests),
+  // nothing happens.
+  @override
+  void initState() {
+    super.initState();
+    unawaited(WakelockPlus.enable().catchError((Object _) {}));
+  }
+
+  @override
+  void dispose() {
+    unawaited(WakelockPlus.disable().catchError((Object _) {}));
+    super.dispose();
+  }
 
   static const _tabs = [
     (

@@ -59,6 +59,10 @@ dependencies:
   maplibre_gl: ^0.28.1
   geolocator: ">=13.0.0 <14.0.3"
 
+  # Munaxa Driver keeps the screen on while it is open (owner, 27 Dec 2026). Below 1.6.0, which
+  # needs win32 6 (flutter_secure_storage 9 needs win32 5).
+  wakelock_plus: ">=1.5.2 <1.6.0"
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
