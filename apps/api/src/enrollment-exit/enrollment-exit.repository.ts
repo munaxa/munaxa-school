@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { AdmissionStatus, EnrollmentStatus, FeeItemKind, Prisma } from '@prisma/client';
+import {
+  AdmissionStatus,
+  EnrollmentStatus,
+  FeeItemKind,
+  Prisma,
+  StudentStatus,
+} from '@prisma/client';
 import { TenantRepository } from '../common/tenant.repository';
+import { syncStudentStatusShim } from '../people/enrollment-lifecycle/student-status-shim';
 
 export interface EnrollmentChargeSummary {
   enrollmentId: string;
@@ -75,6 +82,14 @@ export class EnrollmentExitRepository extends TenantRepository {
           ...(reason !== undefined ? { reason } : {}),
         },
       });
+      // Keep the student's status in step, as a withdrawal does, so a cancelled admission no longer
+      // reads as an active student in class lists.
+      const derived = await syncStudentStatusShim(tx, enrollment.studentId);
+      // A child with no current place no longer rides: their home location goes with it, as on
+      // withdrawal. The office sets it again if they are admitted later.
+      if (derived !== null && derived !== StudentStatus.ACTIVE) {
+        await tx.studentHomeLocation.deleteMany({ where: { studentId: enrollment.studentId } });
+      }
       await this.writeAudit(tx, tenantId, {
         action: 'admissions.cancelAdmission',
         entityType: 'Enrollment',
