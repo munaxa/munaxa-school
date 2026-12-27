@@ -273,6 +273,7 @@ describe('Route order (e2e)', () => {
 
   it('goes back to the nearest-stop order when the office clears it', async () => {
     await http().delete(url()).set(auth('admin')).expect(200);
-    expect(await driverStops()).toEqual([stopId, `home:${omar}`, `home:${sami}`, `home:${hala}`]);
+    // Homes after the stop at 3 km, nearest first: Sami (4 km), Hala (5 km), then Omar (1 km).
+    expect(await driverStops()).toEqual([stopId, `home:${sami}`, `home:${hala}`, `home:${omar}`]);
   });
 });
