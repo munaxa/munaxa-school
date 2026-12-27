@@ -138,3 +138,24 @@ export class SaveSkipDto {
   @IsBoolean()
   remind?: boolean;
 }
+
+/** Where the bus is now and the stops still ahead, in order (Driver app directions). */
+export class TripRouteDto {
+  @ApiProperty()
+  @IsLatitude()
+  lat!: number;
+
+  @ApiProperty()
+  @IsLongitude()
+  lng!: number;
+
+  @ApiProperty({
+    type: [String],
+    description: "The stops ahead in driving order: a shared stop's id or home:<studentId>.",
+  })
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @Length(1, 60, { each: true })
+  stops!: string[];
+}

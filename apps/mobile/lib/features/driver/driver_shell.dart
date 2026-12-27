@@ -14,6 +14,7 @@ import '../bus/bus_map.dart';
 import '../settings/app_lock_widgets.dart';
 import '../settings/locale_controller.dart';
 import '../settings/two_step_screen.dart';
+import 'driver_directions.dart';
 import 'driver_marks_controller.dart';
 import 'driver_students.dart';
 import 'driver_trip_controller.dart';
@@ -148,7 +149,7 @@ Widget stopsFor(AppStrings s, DriverBus bus, int round) {
           for (var i = 0; i < list.length; i++)
             DriverStopRow(
               number: i + 1,
-              name: list[i].name,
+              name: stopLabel(s, list[i]),
               time: morning ? list[i].pickupTime : null,
             ),
         ],
@@ -158,21 +159,62 @@ Widget stopsFor(AppStrings s, DriverBus bus, int round) {
 }
 
 class _MapCard extends ConsumerWidget {
-  const _MapCard({required this.stops, this.me, this.heading});
+  const _MapCard({required this.stops, this.me, this.heading, this.directions});
 
   final List<MapPoint> stops;
   final MapPoint? me;
   final double? heading;
 
+  /// The road path to the stops ahead (on a trip), with the next stop's distance and time.
+  final DriverDirectionsState? directions;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mapBuilder = ref.watch(busMapBuilderProvider);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: SizedBox(
-        height: 200,
-        child: mapBuilder(context, BusMapData(stops: stops, bus: me, busHeading: heading)),
-      ),
+    final s = ref.watch(stringsProvider);
+    final fmt = ref.watch(formatsProvider);
+    final theme = Theme.of(context);
+    final next = directions?.next;
+    final path = directions?.path ?? const <MapPoint>[];
+    String? line;
+    if (next != null) {
+      final m = next.distanceMetres;
+      final d = m >= 1000
+          ? s.f('bus.km', {'n': fmt.decimal1(m / 1000)})
+          : s.f('bus.m', {'n': fmt.number((m / 50).round() * 50)});
+      final mins = (next.durationSeconds / 60).ceil().clamp(1, 999);
+      line = s.f('driver.directionsNext', {'d': d, 'n': fmt.number(mins)});
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (line != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Icon(Icons.turn_right_rounded, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    line,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: SizedBox(
+            height: path.isEmpty ? 200 : 300,
+            child: mapBuilder(
+              context,
+              BusMapData(stops: stops, bus: me, busHeading: heading, path: path),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -328,6 +370,7 @@ class _DriverTripTabState extends ConsumerState<DriverTripTab> {
       if (!mounted) return;
       final marks = ref.read(driverMarksProvider.notifier);
       tripId == null ? marks.clear() : marks.follow(tripId);
+      if (tripId == null) ref.read(driverDirectionsProvider.notifier).clear();
     });
   }
 
@@ -581,6 +624,16 @@ class _DriverTripTabState extends ConsumerState<DriverTripTab> {
     final hasList = marks.loaded && marks.riders.isNotEmpty;
     final iMark = hasList ? marks.canMark : bus.iMark;
     final stage = riderStage(marks.riders, round ?? marks.tripRound, const {});
+    final directions = ref.watch(driverDirectionsProvider);
+    final tripId = trip.tripId;
+    if (tripId != null && fix != null && hasList) {
+      final ahead = stopsAhead(marks.riders, round ?? marks.tripRound, const {});
+      final at = MapPoint(fix.lat, fix.lng);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(driverDirectionsProvider.notifier).update(tripId: tripId, at: at, ahead: ahead);
+      });
+    }
     // End trip stays out of the way while a stop's children are on the card (round 3 picture).
     final atStop =
         hasList &&
@@ -631,6 +684,7 @@ class _DriverTripTabState extends ConsumerState<DriverTripTab> {
               stops: stops,
               me: fix == null ? null : MapPoint(fix.lat, fix.lng),
               heading: fix?.heading,
+              directions: directions.tripId == tripId ? directions : null,
             ),
           ],
           const _Privacy(),

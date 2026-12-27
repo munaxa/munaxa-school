@@ -34,6 +34,7 @@ const Map<String, Map<String, String>> _catalog = {
   'common.signOut': {'en': 'Sign out', 'ar': 'تسجيل الخروج'},
   'common.retry': {'en': 'Retry', 'ar': 'إعادة المحاولة'},
   'common.loadError': {'en': 'Could not load this content.', 'ar': 'تعذّر تحميل المحتوى.'},
+  'common.loading': {'en': 'Loading…', 'ar': 'جارٍ التحميل…'},
   'common.english': {'en': 'English', 'ar': 'الإنجليزية'},
   'common.arabic': {'en': 'Arabic', 'ar': 'العربية'},
   'common.syncNow': {'en': 'Sync now', 'ar': 'مزامنة الآن'},
@@ -1018,6 +1019,53 @@ const Map<String, Map<String, String>> _catalog = {
   'bus.km': {'en': '{n} km', 'ar': '{n} كم'},
   'bus.m': {'en': '{n} m', 'ar': '{n} م'},
   'bus.yourStop': {'en': 'Your stop', 'ar': 'محطتك'},
+  'bus.pickedUpAt': {'en': 'Picked up at', 'ar': 'يُؤخذ من'},
+  'bus.yourHome': {'en': 'Your home', 'ar': 'بيتك'},
+
+  // Home location (owner, 27 Dec 2026): the parent can send or move it, up to 2 km.
+  'home.title': {'en': 'Home location', 'ar': 'موقع البيت'},
+  'home.set': {'en': 'Set your home on the map', 'ar': 'حدّد بيتك على الخريطة'},
+  'home.change': {'en': 'Change home location', 'ar': 'تغيير موقع البيت'},
+  'home.none': {
+    'en': 'Not set yet. The bus uses it when there is no shared stop.',
+    'ar': 'غير محدد بعد. تستخدمه الحافلة عندما لا يوجد موقف مشترك.',
+  },
+  'home.saved': {'en': 'Saved by the school', 'ar': 'حفظته المدرسة'},
+  'home.yourChange': {'en': 'You changed it', 'ar': 'قمت بتغييره'},
+  'home.waiting': {
+    'en': 'Sent. Waiting for the school to accept it',
+    'ar': 'أُرسل. بانتظار موافقة المدرسة',
+  },
+  'home.pickHint': {
+    'en': 'Move the map until the pin is on your home.',
+    'ar': 'حرّك الخريطة حتى يكون الدبوس على بيتك.',
+  },
+  'home.firstNote': {
+    'en': 'The school checks this place before the bus uses it.',
+    'ar': 'تتحقق المدرسة من هذا المكان قبل أن تستخدمه الحافلة.',
+  },
+  'home.limitNote': {
+    'en': 'You can move it up to {km} km from the place the school saved.',
+    'ar': 'يمكنك تحريكه حتى {km} كم من المكان الذي حفظته المدرسة.',
+  },
+  'home.tooFarHere': {
+    'en': 'This is more than {km} km away. For a bigger change, ask the school office.',
+    'ar': 'هذا أبعد من {km} كم. لتغيير أكبر، اطلب من مكتب المدرسة.',
+  },
+  'home.tooFar': {
+    'en': 'Too far from the place the school saved. Ask the school office.',
+    'ar': 'بعيد جدًا عن المكان الذي حفظته المدرسة. اطلب من مكتب المدرسة.',
+  },
+  'home.save': {'en': 'Save home', 'ar': 'حفظ البيت'},
+  'home.saving': {'en': 'Saving…', 'ar': 'جارٍ الحفظ…'},
+  'home.savedNow': {
+    'en': 'Home saved. The bus uses it from now on.',
+    'ar': 'تم حفظ البيت. تستخدمه الحافلة من الآن.',
+  },
+  'home.sentNow': {
+    'en': 'Sent to the school. It is used once they accept it.',
+    'ar': 'أُرسل إلى المدرسة. يُستخدم بعد موافقتها.',
+  },
   'bus.pickupAt': {'en': 'Pickup {t}', 'ar': 'الصعود {t}'},
   'bus.route': {'en': 'Route', 'ar': 'المسار'},
   // One morning trip carries everyone; the afternoon has a 1st and a 2nd trip (owner, 26 Dec).
@@ -1054,6 +1102,11 @@ const Map<String, Map<String, String>> _catalog = {
   'driver.afternoonTrip1': {'en': 'Afternoon · 1st trip', 'ar': 'العودة · الرحلة الأولى'},
   'driver.afternoonTrip2': {'en': 'Afternoon · 2nd trip', 'ar': 'العودة · الرحلة الثانية'},
   'driver.pickups': {'en': 'Pickups', 'ar': 'محطات الصعود'},
+  'driver.homeOf': {'en': "{name}'s home", 'ar': 'بيت {name}'},
+  'driver.directionsNext': {
+    'en': 'Next stop: {d} · about {n} min',
+    'ar': 'المحطة التالية: {d} · نحو {n} د',
+  },
   'driver.dropoffs': {'en': 'Drop-offs', 'ar': 'محطات النزول'},
   'driver.firstPickup': {'en': 'first pickup {t}', 'ar': 'أول صعود {t}'},
   'driver.leavesSchool': {'en': 'leaves school {t}', 'ar': 'تغادر المدرسة {t}'},

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useI18n } from '@/components/i18n-provider';
 import { type Student } from '@/lib/people';
 import { busApi, type StudentTransport } from '@/lib/bus';
+import { HomeLocationCard } from './home-location-card';
 import {
   Badge,
   Button,
@@ -55,39 +56,45 @@ export function TransportTab({ student }: { student: Student }) {
     : null;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-3">
-          <CardTitle>{t('nav.fleet')}</CardTitle>
-          <Link href="/fleet">
-            <Button size="sm" variant="ghost">
-              {t('studentProfile.manageInFleet')}
-            </Button>
-          </Link>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {transport?.routeName ? (
-          <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-            <Detail label={t('fleet.route')} value={transport.routeName} />
-            <Detail label={t('fleet.trip')} value={tripLabel} />
-            <Detail
-              label={t('fleet.busNumber')}
-              value={transport.busNumber ?? transport.busPlate ?? null}
-            />
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle>{t('nav.fleet')}</CardTitle>
+            <Link href="/fleet">
+              <Button size="sm" variant="ghost">
+                {t('studentProfile.manageInFleet')}
+              </Button>
+            </Link>
           </div>
-        ) : (
-          <EmptyState
-            title={t('studentProfile.noTransport')}
-            action={
-              student.transportRequested ? (
-                <Badge tone="warning">{t('transport.editStudent.transportRequested')}</Badge>
-              ) : undefined
-            }
-          />
-        )}
-      </CardContent>
-    </Card>
+        </CardHeader>
+        <CardContent>
+          {transport?.routeName ? (
+            <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+              <Detail label={t('fleet.route')} value={transport.routeName} />
+              <Detail label={t('fleet.trip')} value={tripLabel} />
+              <Detail
+                label={t('fleet.busNumber')}
+                value={transport.busNumber ?? transport.busPlate ?? null}
+              />
+            </div>
+          ) : (
+            <EmptyState
+              title={t('studentProfile.noTransport')}
+              action={
+                student.transportRequested ? (
+                  <Badge tone="warning">{t('transport.editStudent.transportRequested')}</Badge>
+                ) : undefined
+              }
+            />
+          )}
+        </CardContent>
+      </Card>
+      <HomeLocationCard
+        studentId={student.id}
+        name={`${student.firstNameEn} ${student.lastNameEn}`.trim()}
+      />
+    </div>
   );
 }
 

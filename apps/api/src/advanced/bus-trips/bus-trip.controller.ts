@@ -25,6 +25,7 @@ import {
   StartTripDto,
   TripMarksDto,
   TripPointsDto,
+  TripRouteDto,
   UndoMarkDto,
 } from './bus-trip.dto';
 
@@ -66,6 +67,15 @@ export class DriverController {
   @ApiOperation({ summary: 'End my trip: sharing stops' })
   end(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.endMyTrip(id);
+  }
+
+  @Post('trips/:id/route')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Road path from the bus to the stops ahead (drawn on our own map in the app)',
+  })
+  route(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TripRouteDto) {
+    return this.service.tripRoute(id, dto);
   }
 
   @Get('trips/:id/riders')

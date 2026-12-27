@@ -751,6 +751,7 @@ model Tenant {
   presenceEvents           StudentPresenceEvent[]
   busAttendanceEvents      BusAttendanceEvent[]
   studentBusSkips          StudentBusSkip[]
+  studentHomeLocations     StudentHomeLocation[]
   busTrips                 BusTrip[]
   busTripPoints            BusTripPoint[]
   attendanceSourceConfig   AttendanceSourceConfig?
@@ -1130,6 +1131,7 @@ model Student {
   presenceEvents         StudentPresenceEvent[]
   busAttendanceEvents    BusAttendanceEvent[]
   busSkips               StudentBusSkip[]
+  homeLocation           StudentHomeLocation?
   cards                  StudentCard[]
   vaccines               StudentVaccine[]
   enrollments            Enrollment[]
@@ -6318,4 +6320,43 @@ model RateLimitCounter {
   blockedUntil DateTime? @db.Timestamptz(6)
 
   @@index([windowEndsAt])
+}
+
+// --- Student home location (owner, 27 Dec 2026) ----------------------------------------------
+// Where a child lives, for the bus. At registration the office opens the map and the parent points
+// at the home (source OFFICE): that point is the anchor. Later the parent can send or move it from
+// the Parent app, but only within 2 km of the anchor (source PARENT, applied at once; the office
+// sees it was changed). With no anchor yet, the parent's point waits for the office to confirm
+// (confirmedAt null) and no driver sees it. A child with no shared stop is picked up at home.
+// Only the office, the child's own parents and the driver/assistant of the child's route see it.
+
+enum HomeLocationSource {
+  OFFICE
+  PARENT
+}
+
+model StudentHomeLocation {
+  id              String             @id @default(uuid()) @db.Uuid
+  tenantId        String             @db.Uuid
+  studentId       String             @db.Uuid
+  lat             Float
+  lng             Float
+  /// The point the office saved: a parent may move the home at most 2 km from it.
+  anchorLat       Float?
+  anchorLng       Float?
+  /// Null while a parent's point waits for the office (drivers don't see it yet).
+  confirmedAt     DateTime?          @db.Timestamptz(6)
+  source          HomeLocationSource
+  updatedByUserId String?            @db.Uuid
+  /// When a parent last moved it; cleared when the office has looked (Seen or Save).
+  parentChangedAt DateTime?          @db.Timestamptz(6)
+  createdAt       DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime           @updatedAt @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, studentId])
+  @@unique([studentId])
+  @@index([tenantId, parentChangedAt])
 }

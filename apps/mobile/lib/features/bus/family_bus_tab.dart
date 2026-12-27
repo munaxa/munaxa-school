@@ -289,13 +289,13 @@ class BusStatusView extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  s.t('bus.yourStop'),
+                                  stop.home ? s.t('bus.pickedUpAt') : s.t('bus.yourStop'),
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                                 Text(
-                                  stop.name,
+                                  stop.home ? s.t('bus.yourHome') : stop.name,
                                   style: theme.textTheme.bodyLarge?.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),

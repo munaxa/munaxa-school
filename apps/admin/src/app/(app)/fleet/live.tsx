@@ -25,6 +25,8 @@ import {
 } from '@/lib/bus-live';
 import type { MapFocus, MapStop } from './live-map';
 import type { TransportData } from './lib';
+import { AddStopForm, StopStudentsDialog } from './stops';
+import { busApi, type BusStop } from '@/lib/bus';
 import { DateValue } from '@/components/calendar/calendar';
 
 // The map library only runs in the browser.
@@ -69,6 +71,7 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
   const [routeId, setRouteId] = useState('');
   const [placingStop, setPlacingStop] = useState<string | null>(null);
   const [placed, setPlaced] = useState<Record<string, { lat: number; lng: number }>>({});
+  const [studentsOf, setStudentsOf] = useState<BusStop | null>(null);
 
   const [day, setDay] = useState(todayValue);
   const [trips, setTrips] = useState<TripSummary[] | null>(null);
@@ -192,6 +195,48 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
     },
     [placingStop, toast, t],
   );
+
+  // How many children wait at each stop (the rest of a route is picked up at home).
+  const childrenAt = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of data.assignments) {
+      if (a.stopId) m.set(a.stopId, (m.get(a.stopId) ?? 0) + 1);
+    }
+    return m;
+  }, [data.assignments]);
+
+  const addedStop = (stop: BusStop) => {
+    data.setStopsByRoute((prev) => ({
+      ...prev,
+      [stop.routeId]: [...(prev[stop.routeId] ?? []), stop],
+    }));
+    // Next: the office clicks the map where the bus stops.
+    setPlacingStop(stop.id);
+  };
+
+  const removeStop = async (stop: BusStop) => {
+    const ok = await confirm({
+      title: t('transport.stops.removeTitle'),
+      description: t('transport.stops.removeBody').replace('{stop}', stop.name),
+      confirmLabel: t('transport.stops.remove'),
+    });
+    if (!ok) return;
+    try {
+      await busApi.deleteStop(stop.id);
+      data.setStopsByRoute((prev) => ({
+        ...prev,
+        [stop.routeId]: (prev[stop.routeId] ?? []).filter((s) => s.id !== stop.id),
+      }));
+      if (placingStop === stop.id) setPlacingStop(null);
+      // Its children stay on the route, now with no stop.
+      for (const a of data.assignments) {
+        if (a.stopId === stop.id) data.mergeAssignment({ ...a, stopId: null });
+      }
+      toast.success(t('transport.stops.removed'));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const select = (bus: LiveBus) => {
     setSelected(bus.id);
@@ -387,8 +432,11 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
                 ))}
               </Select>
             </Field>
+            {routeId !== '' && canManage ? (
+              <AddStopForm routeId={routeId} stops={routeStops} onAdded={addedStop} />
+            ) : null}
             {routeId === '' ? null : routeStops.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t('transport.live.noStops')}</p>
+              <p className="text-sm text-muted-foreground">{t('transport.stops.none')}</p>
             ) : (
               <ul className="divide-y rounded-lg border">
                 {routeStops.map((stop) => {
@@ -407,6 +455,12 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
                         {stop.pickupTime ? (
                           <span className="text-muted-foreground"> · {stop.pickupTime}</span>
                         ) : null}
+                        <span className="block text-xs text-muted-foreground">
+                          {t('transport.stops.children').replace(
+                            '{n}',
+                            String(childrenAt.get(stop.id) ?? 0),
+                          )}
+                        </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         <Badge tone={onMap ? 'success' : 'muted'}>
@@ -432,12 +486,36 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
                             {onMap ? t('transport.live.move') : t('transport.live.place')}
                           </Button>
                         ) : null}
+                        {canManage ? (
+                          <Button size="sm" variant="outline" onClick={() => setStudentsOf(stop)}>
+                            {t('transport.stops.students')}
+                          </Button>
+                        ) : null}
+                        {canManage ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t('transport.stops.remove')}
+                            onClick={() => void removeStop(stop)}
+                          >
+                            ✕
+                          </Button>
+                        ) : null}
                       </span>
                     </li>
                   );
                 })}
               </ul>
             )}
+            {routeId !== '' ? (
+              <p className="text-xs text-muted-foreground">{t('transport.stops.homeNote')}</p>
+            ) : null}
+            <StopStudentsDialog
+              key={studentsOf?.id ?? 'none'}
+              data={data}
+              stop={studentsOf}
+              onClose={() => setStudentsOf(null)}
+            />
           </CardContent>
         </Card>
 

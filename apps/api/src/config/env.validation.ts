@@ -28,6 +28,11 @@ export const envSchema = z
     EINVOICE_WORKER: z.string().optional(),
     /** Set to '0' to turn off the once-a-minute send of planned announcements (tests). */
     ANNOUNCEMENT_SCHEDULER: z.string().optional(),
+    /**
+     * Road directions in the Driver app (owner, 27 Dec 2026): '1' turns on Amazon Location route
+     * calculation (needs geo-routes:CalculateRoutes on the task role). Off: no path is drawn.
+     */
+    BUS_DIRECTIONS: z.string().optional(),
     /** The Google service account key (JSON) that sends School's push notifications. */
     FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
     /** SMS gateway for fee reminders (no-op until both are set). */

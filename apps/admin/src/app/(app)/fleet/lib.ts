@@ -270,6 +270,7 @@ export interface TransportData {
   setRoutes: React.Dispatch<React.SetStateAction<BusRoute[]>>;
   setBuses: React.Dispatch<React.SetStateAction<Bus[]>>;
   setAreaMaster: React.Dispatch<React.SetStateAction<Area[]>>;
+  setStopsByRoute: React.Dispatch<React.SetStateAction<Record<string, BusStop[]>>>;
 }
 
 export function useTransport(): TransportData {
@@ -564,5 +565,6 @@ export function useTransport(): TransportData {
     setRoutes,
     setBuses,
     setAreaMaster,
+    setStopsByRoute,
   };
 }

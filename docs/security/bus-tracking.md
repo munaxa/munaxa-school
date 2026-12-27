@@ -40,3 +40,25 @@ apply because of caches.
 
 Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) and
 `apps/api/test/bus-trips.e2e-spec.ts` (access rules against PostgreSQL with RLS).
+
+## Home locations, shared stops and directions (owner, 27 Dec 2026)
+
+- **Who sets a home.** The office (`bus:assign` or `bus:manage`), on the student's Transport tab,
+  usually with the parent pointing at the map at registration. That point is the anchor. A parent
+  may send or move their own child's home from the Parent app, but only within 2 km of the anchor
+  (`MAX_PARENT_MOVE_M`); further is refused (`HOME_TOO_FAR`). With no anchor yet, a parent's point
+  waits (`confirmedAt` null) until the office accepts it. Every parent change shows on the
+  Transport page for the office. **Drivers and bus assistants never set or move a home.**
+- **Who sees a home.** The office (`bus:read`), the child's own parents (`ParentScopeService`),
+  and the driver or assistant of a bus on the child's route, only for children with no shared stop
+  and only once the office saved or accepted the point. Teachers and other parents never see it.
+  The audit log records who changed a home, never the coordinates.
+- **Shared stops.** The office adds a stop on the Live buses map, places it, and ticks its children.
+  Removing a stop keeps its children on the route, picked up at home.
+- **Pickup order.** Shared stops keep the office's order; each home is placed after the nearest
+  shared stop, or (none placed) in a nearest-neighbour chain (`planStops`).
+- **Directions.** Drawn on Munaxa's own map in the Driver app. School asks Amazon Location Service
+  (`geo-routes:CalculateRoutes`, same region) for the road path from the bus through the stops
+  ahead; only map points are sent, never a name. Off unless `BUS_DIRECTIONS=1`; at most 40 paths a
+  trip and one every 20 seconds, so a phone cannot run up the bill. Only stops of the trip's own
+  route are accepted.

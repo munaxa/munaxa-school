@@ -24,8 +24,10 @@ import type {
   StartTripDto,
   TripMarksDto,
   TripPointsDto,
+  TripRouteDto,
   UndoMarkDto,
 } from './bus-trip.dto';
+import { BusDirections, MAX_ROUTE_STOPS } from './bus-directions';
 
 /**
  * Parents are told when the driver (or assistant) taps "not here". Owner's call, still open on
@@ -78,6 +80,7 @@ export class BusTripService {
     private readonly students: StudentScopeService,
     private readonly bus: NotificationEventBus,
     private readonly presence: PresenceService,
+    private readonly directions: BusDirections,
   ) {}
 
   private readonly logger = new Logger(BusTripService.name);
@@ -360,6 +363,27 @@ export class BusTripService {
     return { accepted: outcome.accepted };
   }
 
+  /**
+   * The road path from where the bus is to the stops still ahead (Driver app directions, drawn
+   * on Munaxa's own map). `route` null: directions are off, or no path could be worked out.
+   */
+  async tripRoute(tripId: string, dto: TripRouteDto) {
+    const me = await this.requireDriver();
+    const found = await this.repo.tripRouteStops(
+      me.id,
+      tripId,
+      dto.stops.slice(0, MAX_ROUTE_STOPS),
+    );
+    if (found.kind === 'not_found') throw new NotFoundException('Trip not found');
+    if (found.kind === 'ended') throw new ConflictException('This trip has ended');
+    if (!this.directions.available || found.stops.length === 0) return { route: null };
+    const allowed = this.directions.allow(tripId);
+    if (allowed !== 'ok') {
+      return { route: null, retryLater: allowed === 'too_soon' };
+    }
+    return { route: await this.directions.route({ lat: dto.lat, lng: dto.lng }, found.stops) };
+  }
+
   async endMyTrip(tripId: string) {
     const me = await this.requireDriver();
     const outcome = await this.repo.endTrip(tripId, me.id);
@@ -398,7 +422,7 @@ export class BusTripService {
   private async familyView(studentId: string) {
     const found = await this.repo.studentBus(studentId);
     if (!found) return { assigned: false as const };
-    const { assignment, buses } = found;
+    const { assignment, home, buses } = found;
     const round = assignment.tripRound;
     const now = new Date();
     return {
@@ -410,7 +434,11 @@ export class BusTripService {
         round2Time: assignment.route.round2Time,
       },
       tripRound: round,
-      stop: assignment.stop,
+      stop: assignment.stop
+        ? { ...assignment.stop, home: false }
+        : home
+          ? { name: '', lat: home.lat, lng: home.lng, pickupTime: null, home: true }
+          : null,
       buses: buses
         .filter((bus) => servesRound(round, bus.tripRound, null))
         .map((bus) => {

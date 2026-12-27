@@ -23,6 +23,13 @@ import {
 import { BusTripService } from './bus-trips/bus-trip.service';
 import { BusTripRepository } from './bus-trips/bus-trip.repository';
 import { BusSkipReminderWorker } from './bus-trips/bus-skip-reminder.worker';
+import { BusDirections } from './bus-trips/bus-directions';
+import {
+  HomeLocationController,
+  ParentHomeLocationController,
+} from './home-location/home-location.controller';
+import { HomeLocationService } from './home-location/home-location.service';
+import { HomeLocationRepository } from './home-location/home-location.repository';
 import { PresenceModule } from '../presence/presence.module';
 import { CommunicationModule } from '../communication/communication.module';
 import { ParentScopeService } from '../parent-portal/common/parent-scope.service';
@@ -46,6 +53,8 @@ import { StudentScopeService } from '../student-portal/common/student-scope.serv
     ParentBusController,
     StudentBusController,
     BusLiveController,
+    HomeLocationController,
+    ParentHomeLocationController,
   ],
   providers: [
     BusService,
@@ -61,6 +70,9 @@ import { StudentScopeService } from '../student-portal/common/student-scope.serv
     BusTripService,
     BusTripRepository,
     BusSkipReminderWorker,
+    BusDirections,
+    HomeLocationService,
+    HomeLocationRepository,
     ParentScopeService,
     StudentScopeService,
   ],
