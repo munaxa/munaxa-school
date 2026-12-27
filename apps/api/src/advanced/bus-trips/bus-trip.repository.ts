@@ -183,7 +183,7 @@ export class BusTripRepository extends TenantRepository {
   driverBuses(employeeId: string) {
     return this.run(async (tx) => {
       await this.closeExpired(tx);
-      return tx.bus.findMany({
+      const buses = await tx.bus.findMany({
         where: { OR: [{ driverId: employeeId }, { assistantId: employeeId }], deletedAt: null },
         orderBy: { plateNumber: 'asc' },
         select: {
@@ -476,7 +476,8 @@ export class BusTripRepository extends TenantRepository {
     keys: string[],
   ): Promise<
     | { kind: 'ok'; stops: { key: string; lat: number; lng: number }[] }
-    | { kind: 'not_found' | 'ended' }
+    | { kind: 'not_found' }
+    | { kind: 'ended' }
   > {
     return this.run(async (tx) => {
       const access = await this.tripAccess(tx, employeeId, tripId);

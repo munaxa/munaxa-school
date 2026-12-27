@@ -112,7 +112,7 @@ export function planStops(stops: PlanStop[], homes: PlanHome[]): PlanEntry[] {
   }
   const out: PlanEntry[] = [];
   const push = (e: { kind: 'stop'; id: string } | { kind: 'home'; studentId: string }) =>
-    out.push({ ...e, order: out.length + 1 } as PlanEntry);
+    out.push({ ...e, order: out.length + 1 });
   for (const s of ordered) {
     push({ kind: 'stop', id: s.id });
     const group = after.get(s.id);
