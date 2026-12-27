@@ -23,7 +23,7 @@ import {
   POINT_RETENTION_DAYS,
   type IncomingPoint,
 } from './bus-trip.logic';
-import { planStops } from '../home-location/home-location.logic';
+import { routeOrder } from '../route-order/route-order.logic';
 
 export type StartOutcome =
   | { kind: 'started' | 'resumed'; trip: BusTrip }
@@ -252,7 +252,7 @@ export class BusTripRepository extends TenantRepository {
     routeId: string,
     round: { busRound: number | null; tripRound: number | null },
   ): Promise<RoutePlan> {
-    const [stops, homeless] = await Promise.all([
+    const [stops, homeless, saved, campus] = await Promise.all([
       tx.busStop.findMany({
         where: { routeId },
         orderBy: { sequence: 'asc' },
@@ -280,6 +280,15 @@ export class BusTripRepository extends TenantRepository {
           },
         },
       }),
+      tx.busRouteOrder.findFirst({
+        where: { routeId, savedAt: { not: null } },
+        select: { points: true },
+      }),
+      tx.campus.findFirst({
+        where: { deletedAt: null },
+        orderBy: [{ isMain: 'desc' }, { createdAt: 'asc' }],
+        select: { lat: true, lng: true },
+      }),
     ]);
     const homes: RouteHome[] = homeless
       .filter(
@@ -292,24 +301,35 @@ export class BusTripRepository extends TenantRepository {
         lat: a.student.homeLocation!.lat,
         lng: a.student.homeLocation!.lng,
       }));
-    const plan = planStops(stops, homes);
+    // The office's saved order ("Draw best route") when there is one, otherwise nearest stops.
+    const savedKeys =
+      Array.isArray(saved?.points) && saved.points.every((k) => typeof k === 'string')
+        ? saved.points
+        : null;
+    const school =
+      campus && campus.lat !== null && campus.lng !== null
+        ? { lat: campus.lat, lng: campus.lng }
+        : null;
+    const keys = routeOrder(stops, homes, savedKeys, school);
     const order = new Map<string, number>();
     const stopById = new Map(stops.map((st) => [st.id, st]));
-    const homeById = new Map(homes.map((h) => [h.studentId, h]));
+    const homeById = new Map(homes.map((h) => [homeStopId(h.studentId), h]));
     const list: RoutePlan['stops'] = [];
-    for (const e of plan) {
-      if (e.kind === 'stop') {
-        const st = stopById.get(e.id)!;
-        order.set(st.id, e.order);
-        list.push({ ...st, sequence: e.order, home: false, student: null });
+    for (const [i, key] of keys.entries()) {
+      const at = i + 1;
+      const st = stopById.get(key);
+      if (st) {
+        order.set(st.id, at);
+        list.push({ ...st, sequence: at, home: false, student: null });
       } else {
-        const h = homeById.get(e.studentId)!;
-        const id = homeStopId(h.studentId);
-        order.set(id, e.order);
+        const h = homeById.get(key);
+        if (!h) continue;
+        const id = key;
+        order.set(id, at);
         list.push({
           id,
           name: '',
-          sequence: e.order,
+          sequence: at,
           pickupTime: null,
           lat: h.lat,
           lng: h.lng,

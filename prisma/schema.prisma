@@ -752,6 +752,7 @@ model Tenant {
   busAttendanceEvents      BusAttendanceEvent[]
   studentBusSkips          StudentBusSkip[]
   studentHomeLocations     StudentHomeLocation[]
+  busRouteOrders           BusRouteOrder[]
   busTrips                 BusTrip[]
   busTripPoints            BusTripPoint[]
   attendanceSourceConfig   AttendanceSourceConfig?
@@ -864,6 +865,9 @@ model Campus {
   address   String?
   phone     String?
   isMain    Boolean   @default(false)
+  /// Where the school building is, for bus routes (the office marks it once on the map).
+  lat       Float?
+  lng       Float?
   createdAt DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @db.Timestamptz(6)
   deletedAt DateTime? @db.Timestamptz(6)
@@ -3961,6 +3965,7 @@ model BusRoute {
   assignments    StudentBusAssignment[]
   transportFares TransportFare[]
   serviceAreas   Area[]
+  order          BusRouteOrder?
 
   @@index([tenantId])
   @@index([tenantId, academicYearId])
@@ -4078,9 +4083,9 @@ model BusTrip {
   createdAt   DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime          @updatedAt @db.Timestamptz(6)
 
-  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  bus    Bus            @relation(fields: [busId], references: [id], onDelete: Cascade)
-  driver Employee       @relation("BusTripDriver", fields: [driverId], references: [id], onDelete: Cascade)
+  tenant Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  bus    Bus                  @relation(fields: [busId], references: [id], onDelete: Cascade)
+  driver Employee             @relation("BusTripDriver", fields: [driverId], references: [id], onDelete: Cascade)
   points BusTripPoint[]
   marks  BusAttendanceEvent[]
 
@@ -6359,4 +6364,36 @@ model StudentHomeLocation {
   @@unique([tenantId, studentId])
   @@unique([studentId])
   @@index([tenantId, parentChangedAt])
+}
+
+/// The office's order for a route (owner, 27 Dec 2026, "Draw best route"): the shared stops and
+/// homes in morning pickup order, ending at the school. Drivers follow it; the afternoon runs it
+/// backwards. A child added later is placed where it adds the least distance, and the office is
+/// shown that the route changed.
+model BusRouteOrder {
+  id              String    @id @default(uuid()) @db.Uuid
+  tenantId        String    @db.Uuid
+  routeId         String    @db.Uuid
+  /// Saved order: stop ids and "home:<studentId>" keys (never a copy of a home's position).
+  points          Json?
+  distanceMetres  Int?
+  durationSeconds Int?
+  /// The road, [[lng, lat], ...], for the office's map.
+  path            Json?
+  savedAt         DateTime? @db.Timestamptz(6)
+  savedByUserId   String?   @db.Uuid
+  /// The last "Draw best route" answer, until it is saved or drawn again.
+  draftPoints     Json?
+  draftDistance   Int?
+  draftDuration   Int?
+  draftPath       Json?
+  draftAt         DateTime? @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  tenant Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  route  BusRoute @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId])
+  @@index([tenantId])
 }

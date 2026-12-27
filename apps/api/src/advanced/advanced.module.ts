@@ -30,6 +30,10 @@ import {
 } from './home-location/home-location.controller';
 import { HomeLocationService } from './home-location/home-location.service';
 import { HomeLocationRepository } from './home-location/home-location.repository';
+import { RouteOrderController } from './route-order/route-order.controller';
+import { RouteOrderService } from './route-order/route-order.service';
+import { RouteOrderRepository } from './route-order/route-order.repository';
+import { RoutePlanner } from './route-order/route-planner';
 import { PresenceModule } from '../presence/presence.module';
 import { CommunicationModule } from '../communication/communication.module';
 import { ParentScopeService } from '../parent-portal/common/parent-scope.service';
@@ -55,6 +59,7 @@ import { StudentScopeService } from '../student-portal/common/student-scope.serv
     BusLiveController,
     HomeLocationController,
     ParentHomeLocationController,
+    RouteOrderController,
   ],
   providers: [
     BusService,
@@ -73,6 +78,9 @@ import { StudentScopeService } from '../student-portal/common/student-scope.serv
     BusDirections,
     HomeLocationService,
     HomeLocationRepository,
+    RouteOrderService,
+    RouteOrderRepository,
+    RoutePlanner,
     ParentScopeService,
     StudentScopeService,
   ],
