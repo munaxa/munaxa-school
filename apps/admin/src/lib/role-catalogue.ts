@@ -106,8 +106,8 @@ const INFO: Record<string, RoleInfo> = {
   },
   BusSupervisor: {
     area: 'transport',
-    en: 'Bus riders and the bus register.',
-    ar: 'ركاب الحافلة وحضور الحافلة.',
+    en: 'The bus assistant: ticks the children on and off in the Driver app.',
+    ar: 'مرافق الحافلة: يسجّل صعود الطلاب ونزولهم في تطبيق السائق.',
   },
   BusDriver: {
     area: 'transport',

@@ -319,9 +319,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, Permission[] | '*'> = {
     Permission.DRIVER_READ,
     Permission.DRIVER_MANAGE,
   ],
-  // BusSupervisor: on-board boarding/alighting scans.
+  // BusSupervisor: the bus assistant. On-board boarding/alighting scans, and the Munaxa Driver app
+  // on their own phone to tick the children of the bus they are set on (they can't start trips).
   BusSupervisor: [
     ...ESS_PERMISSIONS,
+    Permission.BUS_DRIVE,
     Permission.TRANSPORT_CREATE,
     Permission.TRANSPORT_READ,
     Permission.CARD_READ,

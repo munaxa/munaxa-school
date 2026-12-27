@@ -24,6 +24,7 @@ import {
 } from '@munaxa/ui';
 import { useI18n } from '@/components/i18n-provider';
 import { busApi, driversApi, type Bus, type BusRoute, type DriverListRow } from '@/lib/bus';
+import { employeesApi, type Employee } from '@/lib/people';
 import { areasApi, type Area } from '@/lib/areas';
 import { type AcademicYear } from '@/lib/structure';
 import type { TransportData } from './lib';
@@ -529,10 +530,12 @@ function BusesCard({
     tripRound: '',
     capacity: '',
     driverId: '',
+    assistantId: '',
   };
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [drivers, setDrivers] = useState<DriverListRow[]>([]);
+  const [staff, setStaff] = useState<Employee[]>([]);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -540,6 +543,11 @@ function BusesCard({
       .list()
       .then(setDrivers)
       .catch(() => setDrivers([]));
+    // A bus assistant signs in to the Driver app: only staff with a login can be picked.
+    employeesApi
+      .list()
+      .then((rows) => setStaff(rows.filter((e) => Boolean(e.userId))))
+      .catch(() => setStaff([]));
   }, []);
 
   const selectedDriver = useMemo(
@@ -568,6 +576,7 @@ function BusesCard({
       tripRound: b.tripRound != null ? String(b.tripRound) : '',
       capacity: b.capacity != null ? String(b.capacity) : '',
       driverId: b.driverId ?? '',
+      assistantId: b.assistantId ?? '',
     });
   }
 
@@ -588,6 +597,7 @@ function BusesCard({
             tripRound,
             label: busNumber,
             driverId: form.driverId || null,
+            assistantId: form.assistantId || null,
           })
         : await busApi.createBus({
             ...payload,
@@ -595,6 +605,7 @@ function BusesCard({
             ...(tripRound ? { tripRound } : {}),
             ...(busNumber ? { label: busNumber } : {}),
             ...(form.driverId ? { driverId: form.driverId } : {}),
+            ...(form.assistantId ? { assistantId: form.assistantId } : {}),
           });
       onSaved(b);
       reset();
@@ -688,6 +699,29 @@ function BusesCard({
                 disabled
               />
             </Field>
+            <div className="col-span-2">
+              <Field label={t('fleet.marker')}>
+                <Select
+                  value={form.assistantId}
+                  onChange={(e) => setForm({ ...form, assistantId: e.target.value })}
+                >
+                  <option value="">{t('fleet.markerDriver')}</option>
+                  {staff
+                    .filter((e) => e.id !== form.driverId)
+                    .map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {t('fleet.markerAssistant').replace(
+                          '{name}',
+                          `${e.firstNameEn} ${e.lastNameEn}`.trim(),
+                        )}
+                      </option>
+                    ))}
+                </Select>
+              </Field>
+              {form.assistantId ? (
+                <p className="mt-1 text-xs text-muted-foreground">{t('fleet.markerHint')}</p>
+              ) : null}
+            </div>
             <div className="col-span-2 flex justify-end gap-2">
               {editingId ? (
                 <Button size="sm" variant="outline" onClick={reset} disabled={busy}>
@@ -727,6 +761,11 @@ function BusesCard({
                       <span className="block text-xs text-muted-foreground">
                         {b.driver.firstNameEn} {b.driver.lastNameEn}
                         {b.driver.personalPhone ? ` · ${b.driver.personalPhone}` : ''}
+                      </span>
+                    ) : null}
+                    {b.assistant ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {t('fleet.assistant')}: {b.assistant.firstNameEn} {b.assistant.lastNameEn}
                       </span>
                     ) : null}
                   </TD>

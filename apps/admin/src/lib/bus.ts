@@ -44,6 +44,9 @@ export interface Bus {
   tripRound: number | null;
   driverId: string | null;
   driver: BusDriver | null;
+  /** The bus assistant who ticks the children in the Driver app (null: the driver does). */
+  assistantId?: string | null;
+  assistant?: { id: string; firstNameEn: string; lastNameEn: string } | null;
   lastLat?: number | null;
   lastLng?: number | null;
 }
@@ -135,6 +138,7 @@ export const busApi = {
     capacity?: number;
     tripRound?: number;
     driverId?: string;
+    assistantId?: string;
   }) =>
     authFetch('/bus/vehicles', { method: 'POST', body: JSON.stringify(data) }).then((r) =>
       json<Bus>(r),
@@ -148,6 +152,7 @@ export const busApi = {
       capacity: number;
       tripRound: number | null;
       driverId: string | null;
+      assistantId: string | null;
     }>,
   ) =>
     authFetch(`/bus/vehicles/${id}`, { method: 'PATCH', body: JSON.stringify(data) }).then((r) =>

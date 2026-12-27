@@ -89,6 +89,15 @@ export class PresenceService {
 
   // -------------------------------------------------- attendance-source engine
 
+  /**
+   * The Driver app ticked a child off the morning bus at school: the same as a card scan of
+   * ARRIVE_SCHOOL for the school's attendance source (marks PRESENT in BUS_ARRIVAL or HYBRID mode,
+   * never over an existing mark).
+   */
+  busArrivedAtSchool(studentId: string, at: Date): Promise<void> {
+    return this.runSourceEngine('ARRIVE_SCHOOL', studentId, at);
+  }
+
   /** Decide whether an arrival event should auto-create a PRESENT mark, per tenant config. */
   private async runSourceEngine(
     kind: 'GATE_IN' | 'ARRIVE_SCHOOL',

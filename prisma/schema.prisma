@@ -750,6 +750,7 @@ model Tenant {
   dunningEvents            DunningEvent[]
   presenceEvents           StudentPresenceEvent[]
   busAttendanceEvents      BusAttendanceEvent[]
+  studentBusSkips          StudentBusSkip[]
   busTrips                 BusTrip[]
   busTripPoints            BusTripPoint[]
   attendanceSourceConfig   AttendanceSourceConfig?
@@ -1128,6 +1129,7 @@ model Student {
   billingProfile         StudentBillingProfile?
   presenceEvents         StudentPresenceEvent[]
   busAttendanceEvents    BusAttendanceEvent[]
+  busSkips               StudentBusSkip[]
   cards                  StudentCard[]
   vaccines               StudentVaccine[]
   enrollments            Enrollment[]
@@ -1288,6 +1290,7 @@ model Employee {
   bankAccounts          EmployeeBankAccount[]
   driverProfile         DriverProfile?
   busesDriven           Bus[]                         @relation("BusDriver")
+  busesAssisted         Bus[]                         @relation("BusAssistant")
   busTripsDriven        BusTrip[]                     @relation("BusTripDriver")
   leaveBalances         StaffLeaveBalance[]
   leaveRequests         StaffLeaveRequest[]
@@ -3973,6 +3976,9 @@ model Bus {
   // HR Phase 3: the driver is now a canonical Employee (with a DriverProfile), not a free-text
   // name/phone. The old driverName/driverPhone strings were migrated into Employee records.
   driverId    String?   @db.Uuid
+  // Who ticks the children on and off: the bus assistant (an Employee with the Driver app) when
+  // set, otherwise the driver.
+  assistantId String?   @db.Uuid
   lastLat     Float?
   lastLng     Float?
   lastSeenAt  DateTime? @db.Timestamptz(6)
@@ -3983,12 +3989,14 @@ model Bus {
   tenant           Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   route            BusRoute?            @relation(fields: [routeId], references: [id], onDelete: SetNull)
   driver           Employee?            @relation("BusDriver", fields: [driverId], references: [id], onDelete: SetNull)
+  assistant        Employee?            @relation("BusAssistant", fields: [assistantId], references: [id], onDelete: SetNull)
   attendanceEvents BusAttendanceEvent[]
   trips            BusTrip[]
 
   @@unique([tenantId, plateNumber])
   @@index([tenantId])
   @@index([driverId])
+  @@index([assistantId])
   @@index([routeId])
 }
 
@@ -4072,6 +4080,7 @@ model BusTrip {
   bus    Bus            @relation(fields: [busId], references: [id], onDelete: Cascade)
   driver Employee       @relation("BusTripDriver", fields: [driverId], references: [id], onDelete: Cascade)
   points BusTripPoint[]
+  marks  BusAttendanceEvent[]
 
   @@index([tenantId])
   @@index([tenantId, startedAt])
@@ -4817,6 +4826,9 @@ enum BusEventType {
   ARRIVE_SCHOOL
   BOARD_PM
   ARRIVE_HOME
+  // Not at the stop for the morning trip / not on the bus at school for the afternoon trip.
+  NOT_HERE_AM
+  NOT_HERE_PM
 }
 
 enum TransportMethod {
@@ -4869,12 +4881,15 @@ model BusAttendanceEvent {
   method     TransportMethod @default(NFC)
   occurredAt DateTime        @db.Timestamptz(6)
   clientRef  String?
+  // The Driver app's trip the mark belongs to (null for card scans and older rows).
+  tripId     String?         @db.Uuid
   createdAt  DateTime        @default(now()) @db.Timestamptz(6)
   updatedAt  DateTime        @updatedAt @db.Timestamptz(6)
 
-  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  bus     Bus     @relation(fields: [busId], references: [id], onDelete: Cascade)
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  bus     Bus      @relation(fields: [busId], references: [id], onDelete: Cascade)
+  trip    BusTrip? @relation(fields: [tripId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, clientRef])
   @@index([tenantId])
@@ -4882,6 +4897,30 @@ model BusAttendanceEvent {
   @@index([tenantId, busId])
   @@index([tenantId, occurredAt])
   @@index([busId])
+  @@index([studentId])
+  @@index([tripId])
+}
+
+/// A day a parent said their child is not riding the bus (morning, afternoon or both). The child
+/// leaves the driver's list for those trips; the parent can be reminded that morning.
+model StudentBusSkip {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  studentId   String    @db.Uuid
+  date        DateTime  @db.Date
+  morning     Boolean   @default(false)
+  afternoon   Boolean   @default(false)
+  remind      Boolean   @default(true)
+  remindedAt  DateTime? @db.Timestamptz(6)
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, studentId, date])
+  @@index([tenantId, date])
   @@index([studentId])
 }
 

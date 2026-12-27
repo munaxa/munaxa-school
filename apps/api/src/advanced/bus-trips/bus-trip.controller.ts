@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -19,7 +20,13 @@ import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
 import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
 import { RequirePlanFeature } from '../../subscription/require-plan-feature.decorator';
 import { BusTripService } from './bus-trip.service';
-import { StartTripDto, TripPointsDto } from './bus-trip.dto';
+import {
+  SaveSkipDto,
+  StartTripDto,
+  TripMarksDto,
+  TripPointsDto,
+  UndoMarkDto,
+} from './bus-trip.dto';
 
 /**
  * The Munaxa Driver app. Only the driver assigned to a bus can start a trip on it, send its
@@ -60,6 +67,28 @@ export class DriverController {
   end(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.endMyTrip(id);
   }
+
+  @Get('trips/:id/riders')
+  @ApiOperation({
+    summary: 'The children of this trip and where each one is (driver or assistant)',
+  })
+  riders(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.tripRiders(id);
+  }
+
+  @Post('trips/:id/marks')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Tick children got on, got off or not here (parents are told)' })
+  marks(@Param('id', ParseUUIDPipe) id: string, @Body() dto: TripMarksDto) {
+    return this.service.addMarks(id, dto);
+  }
+
+  @Post('trips/:id/marks/undo')
+  @HttpCode(200)
+  @ApiOperation({ summary: "Undo a child's wrong tap on this trip" })
+  undo(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UndoMarkDto) {
+    return this.service.undoMark(id, dto);
+  }
 }
 
 /** A parent's view of their own child's bus (live only during a trip the child rides). */
@@ -78,6 +107,30 @@ export class ParentBusController {
   @ApiOperation({ summary: "My child's route, stop and live bus position" })
   view(@Query('studentId', ParseUUIDPipe) studentId: string) {
     return this.service.parentView(studentId);
+  }
+
+  @Get('skips')
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: "My child's coming not-riding days" })
+  skips(@Query('studentId', ParseUUIDPipe) studentId: string) {
+    return this.service.listSkips(studentId);
+  }
+
+  @Post('skips')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'My child is not riding on a day (morning, afternoon or both)' })
+  saveSkip(@Body() dto: SaveSkipDto) {
+    return this.service.saveSkip(dto);
+  }
+
+  @Delete('skips/:id')
+  @ApiQuery({ name: 'studentId', required: true })
+  @ApiOperation({ summary: 'Remove a not-riding day (my child rides after all)' })
+  deleteSkip(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('studentId', ParseUUIDPipe) studentId: string,
+  ) {
+    return this.service.deleteSkip(studentId, id);
   }
 }
 

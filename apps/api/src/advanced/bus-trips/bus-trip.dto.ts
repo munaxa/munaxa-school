@@ -3,18 +3,22 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  IsBoolean,
   IsDateString,
   IsIn,
   IsLatitude,
   IsLongitude,
   IsNumber,
   IsOptional,
+  IsString,
   IsUUID,
+  Length,
+  Matches,
   Max,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { MAX_POINTS_PER_UPLOAD } from './bus-trip.logic';
+import { MARK_KINDS, MAX_POINTS_PER_UPLOAD, type MarkKind } from './bus-trip.logic';
 
 export class StartTripDto {
   @ApiProperty()
@@ -72,4 +76,65 @@ export class TripPointsDto {
   @ValidateNested({ each: true })
   @Type(() => TripPointDto)
   points!: TripPointDto[];
+}
+
+export class TripMarkDto {
+  @ApiProperty()
+  @IsUUID()
+  studentId!: string;
+
+  @ApiProperty({ enum: MARK_KINDS, description: 'on: got on · off: got off · not_here' })
+  @IsIn(MARK_KINDS)
+  kind!: MarkKind;
+
+  @ApiProperty({ description: 'When the tap was made on the phone (ISO 8601).' })
+  @IsDateString({ strict: true })
+  at!: string;
+
+  @ApiProperty({ description: "The phone's own id for this tap (a resend is stored once)." })
+  @IsString()
+  @Length(8, 80)
+  clientRef!: string;
+}
+
+export class TripMarksDto {
+  @ApiProperty({ type: [TripMarkDto] })
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => TripMarkDto)
+  marks!: TripMarkDto[];
+}
+
+export class UndoMarkDto {
+  @ApiProperty()
+  @IsUUID()
+  studentId!: string;
+
+  @ApiProperty({ enum: MARK_KINDS })
+  @IsIn(MARK_KINDS)
+  kind!: MarkKind;
+}
+
+export class SaveSkipDto {
+  @ApiProperty()
+  @IsUUID()
+  studentId!: string;
+
+  @ApiProperty({ example: '2026-12-28', description: 'The school day (YYYY-MM-DD).' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date!: string;
+
+  @ApiProperty()
+  @IsBoolean()
+  morning!: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
+  afternoon!: boolean;
+
+  @ApiPropertyOptional({ description: 'Remind me that day (default yes).' })
+  @IsOptional()
+  @IsBoolean()
+  remind?: boolean;
 }
