@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { BrandingService } from './branding.service';
-import { PdfRenderer, type RenderedPdf } from './pdf/pdf-renderer';
+import type { RenderedPdf } from './pdf/pdf-renderer';
+import { OffThreadPdfRenderer } from './pdf/off-thread-pdf-renderer';
 import { DocumentRepository, type DocumentMeta } from './document.repository';
 import { isDynamic } from './document-strategy';
 import type { BuiltDocument, DocumentParams } from './document.types';
@@ -21,7 +22,7 @@ import type { BrandingContext, DocumentLayout } from './pdf/document-layout';
 export class DocumentEngineService {
   constructor(
     private readonly branding: BrandingService,
-    private readonly renderer: PdfRenderer,
+    private readonly renderer: OffThreadPdfRenderer,
     private readonly repo: DocumentRepository,
   ) {}
 

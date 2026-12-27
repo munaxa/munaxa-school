@@ -11,6 +11,7 @@ import { DocumentRepository } from './document.repository';
 import { DocumentEngineService } from './document-engine.service';
 import { BrandingService } from './branding.service';
 import { PdfRenderer } from './pdf/pdf-renderer';
+import { OffThreadPdfRenderer } from './pdf/off-thread-pdf-renderer';
 import { FinanceDocumentsService } from './finance-documents.service';
 import { RegistrationAgreementService } from './registration-agreement.service';
 
@@ -33,6 +34,7 @@ import { RegistrationAgreementService } from './registration-agreement.service';
     DocumentRepository,
     BrandingService,
     PdfRenderer,
+    OffThreadPdfRenderer,
     FinanceDocumentsService,
     RegistrationAgreementService,
     // Read-only finance collaborators reused by the document collectors.
