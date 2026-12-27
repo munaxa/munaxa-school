@@ -258,15 +258,14 @@ describe('HR staff leave (e2e)', () => {
       .expect(400);
     expect(tooLong.body.message).toContain('Not enough leave days left');
 
-    // The 2030 balance was given from the yearly days on the way.
-    expect(Number((await balanceFor(yearlyTypeId, 2030)).entitledDays)).toBe(3);
-
     // 2 days fit; a second pending 2-day request does not (only 1 left after the first).
     const first = await http()
       .post(`/api/v1/employees/${employeeId}/leave-requests`)
       .set(auth(adminToken))
       .send({ leaveTypeId: yearlyTypeId, startDate: '2030-01-13', endDate: '2030-01-14' })
       .expect(201);
+    // The 2030 balance was given from the yearly days on the way.
+    expect(Number((await balanceFor(yearlyTypeId, 2030)).entitledDays)).toBe(3);
     await http()
       .post(`/api/v1/employees/${employeeId}/leave-requests`)
       .set(auth(adminToken))
