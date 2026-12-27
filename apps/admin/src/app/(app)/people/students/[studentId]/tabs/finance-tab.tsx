@@ -72,6 +72,9 @@ const ADJUSTMENT_TYPES = [
   'WRITE_OFF',
 ] as const;
 
+/** A row of figures with a thin line between each (owner, 27 Dec: "insert partitions"). */
+const STAT_ROW =
+  'grid grid-cols-2 gap-y-4 sm:divide-x sm:divide-border sm:rtl:divide-x-reverse [&>*]:px-4 sm:[&>*:first-child]:ps-0';
 const num = (v: string | number) => Number(v).toFixed(3);
 const dateStr = (v?: string | null) => (v ? new Date(v).toLocaleDateString('en-GB') : '—');
 const receiptLabel = (n: number) => `RCPT-${String(n).padStart(6, '0')}`;
@@ -415,7 +418,7 @@ export function FinanceTab({
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+          <div className={`${STAT_ROW} sm:grid-cols-5`}>
             <Stat
               label="Outstanding"
               value={num(totals.outstanding)}
@@ -973,7 +976,7 @@ function CollectionsPanel({
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {/* Overdue snapshot — the numbers the officer works from. */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+        <div className={`${STAT_ROW} sm:grid-cols-5`}>
           <Stat label="Outstanding" value={num(s.outstanding)} />
           <Stat
             label="Overdue"
@@ -1225,7 +1228,7 @@ function ChargeNode({
             </div>
           )}
 
-          <div className="mb-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div className={`mb-3 text-sm ${STAT_ROW} sm:grid-cols-4`}>
             <Stat label="Gross" value={num(cv.gross)} />
             <Stat label="Discount" value={num(cv.discount)} />
             <Stat label="Net" value={num(cv.net)} />
