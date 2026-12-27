@@ -220,6 +220,24 @@ describe('Route order (e2e)', () => {
       .expect(409);
   });
 
+  it('keeps no road line, and shows a stop placed again as a change', async () => {
+    const before = await http().get(url()).set(auth('admin')).expect(200);
+    expect(before.body.saved).not.toHaveProperty('path');
+    const row = await withPlatform(prisma, (tx) =>
+      tx.busRouteOrder.findFirst({ where: { routeId } }),
+    );
+    expect(row).not.toHaveProperty('path');
+    expect(row).not.toHaveProperty('draftPath');
+    await http()
+      .patch(`/api/v1/bus/routes/stops/${stopId}/location`)
+      .set(auth('admin'))
+      .send(north(3000))
+      .expect(200);
+    const after = await http().get(url()).set(auth('admin')).expect(200);
+    expect(after.body.saved.changes.moved.map((e: { key: string }) => e.key)).toEqual([stopId]);
+    expect(after.body.saved.distanceMetres).toBeNull();
+  });
+
   it('places a child added later and tells the office the route changed', async () => {
     await withPlatform(prisma, async (tx) => {
       await tx.studentHomeLocation.create({

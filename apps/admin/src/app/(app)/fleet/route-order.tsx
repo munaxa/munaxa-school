@@ -52,6 +52,8 @@ export function RouteOrderPanel({
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState<'draw' | 'save' | 'clear' | null>(null);
+  // The road just drawn, kept on screen after saving it (the server never stores a road line).
+  const [savedRoad, setSavedRoad] = useState<[number, number][] | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +66,7 @@ export function RouteOrderPanel({
 
   useEffect(() => {
     setDraft(null);
+    setSavedRoad(null);
     void load();
   }, [load, reloadKey]);
 
@@ -73,7 +76,7 @@ export function RouteOrderPanel({
   );
 
   const shown = useMemo(() => draft?.entries ?? order?.entries ?? [], [draft, order]);
-  const path = draft ? draft.path : (order?.saved?.path ?? null);
+  const path = draft ? draft.path : savedRoad;
 
   // The map follows the list being looked at.
   useEffect(() => {
@@ -155,6 +158,7 @@ export function RouteOrderPanel({
           draft.entries.map((e) => e.key),
         ),
       );
+      setSavedRoad(draft.changed ? null : draft.path);
       setDraft(null);
       toast.success(t('transport.order.saved'));
     } catch (e) {
@@ -169,6 +173,7 @@ export function RouteOrderPanel({
     setBusy('clear');
     try {
       setOrder(await routeOrderApi.clear(routeId));
+      setSavedRoad(null);
       setDraft(null);
       toast.success(t('transport.order.cleared'));
     } catch (e) {

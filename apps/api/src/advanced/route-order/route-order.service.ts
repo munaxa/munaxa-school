@@ -65,6 +65,9 @@ function entries(d: RouteOrderData, keys: string[]): OrderEntry[] {
   });
 }
 
+/** A drawn order older than this no longer gives its totals to a save. */
+const DRAFT_TTL_MS = 24 * 3_600_000;
+
 @Injectable()
 export class RouteOrderService {
   constructor(
@@ -96,9 +99,15 @@ export class RouteOrderService {
     if (saved && d.order?.savedAt) {
       const applied = applySavedOrder(saved, points, school);
       const savedAt = d.order.savedAt;
-      const movedKeys = d.homes
-        .filter((h) => saved.includes(homeKey(h.studentId)) && h.updatedAt > savedAt)
-        .map((h) => homeKey(h.studentId));
+      // Homes and shared stops changed since the save (security review L-1: stops too).
+      const movedKeys = [
+        ...d.stops
+          .filter((st) => saved.includes(st.id) && st.updatedAt > savedAt)
+          .map((st) => st.id),
+        ...d.homes
+          .filter((h) => saved.includes(homeKey(h.studentId)) && h.updatedAt > savedAt)
+          .map((h) => homeKey(h.studentId)),
+      ];
       changes = {
         added: entries(d, applied.added),
         removed: applied.removed.length,
@@ -121,8 +130,6 @@ export class RouteOrderService {
               savedAt: d.order.savedAt,
               distanceMetres: unchanged ? d.order.distanceMetres : null,
               durationSeconds: unchanged ? d.order.durationSeconds : null,
-              // The road is shown only while it still matches the route.
-              path: unchanged ? d.order.path : null,
               changes,
             }
           : null,
@@ -167,7 +174,9 @@ export class RouteOrderService {
     const distanceMetres = road?.distanceMetres ?? best.distanceMetres;
     const durationSeconds = road?.durationSeconds ?? best.durationSeconds;
     const path = road?.path ?? null;
-    await this.repo.saveDraft(routeId, { keys, distanceMetres, durationSeconds, path });
+    // Only the order and totals are kept until the office saves (security review M-1: a road line
+    // ends at each home, so it is answered to the office now and never stored).
+    await this.repo.saveDraft(routeId, { keys, distanceMetres, durationSeconds });
     const unplaced = d.stops.filter((s) => s.lat === null || s.lng === null).map((s) => s.id);
     return {
       entries: entries(d, [...keys, ...unplaced]),
@@ -191,19 +200,22 @@ export class RouteOrderService {
       throw new ConflictException('The route changed while you were looking. Draw it again.');
     }
     const draft = d.order?.draftPoints;
+    const fresh =
+      d.order?.draftAt !== null &&
+      d.order?.draftAt !== undefined &&
+      Date.now() - d.order.draftAt.getTime() < DRAFT_TTL_MS;
     const asDrawn =
-      draft !== null && draft !== undefined && draft.join(',') === placedKeys.join(',');
+      fresh && draft !== null && draft !== undefined && draft.join(',') === placedKeys.join(',');
     let distanceMetres = asDrawn ? (d.order?.draftDistance ?? null) : null;
     let durationSeconds = asDrawn ? (d.order?.draftDuration ?? null) : null;
-    let path = asDrawn ? (d.order?.draftPath ?? null) : null;
     if (!asDrawn && school && this.directions.available) {
       const allowed = await this.planner.allow({ tenantId: requireTenantId(), routeId });
       if (allowed === 'ok') {
         const road = await this.roadWithTotals(placedKeys, points, school);
-        if (road) ({ distanceMetres, durationSeconds, path } = road);
+        if (road) ({ distanceMetres, durationSeconds } = road);
       }
     }
-    await this.repo.save(routeId, { keys: placedKeys, distanceMetres, durationSeconds, path });
+    await this.repo.save(routeId, { keys: placedKeys, distanceMetres, durationSeconds });
     return this.get(routeId);
   }
 

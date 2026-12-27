@@ -5,8 +5,10 @@
 -- AlterTable
 ALTER TABLE "Campus" ADD COLUMN "lat" DOUBLE PRECISION;
 ALTER TABLE "Campus" ADD COLUMN "lng" DOUBLE PRECISION;
+-- A stop moved after the order was saved shows the office that the route changed.
+ALTER TABLE "BusStop" ADD COLUMN "updatedAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP;
 
--- CreateTable
+-- CreateTable: only keys and totals, never a road line or a copy of a home's position.
 CREATE TABLE "BusRouteOrder" (
     "id" UUID NOT NULL,
     "tenantId" UUID NOT NULL,
@@ -14,13 +16,11 @@ CREATE TABLE "BusRouteOrder" (
     "points" JSONB,
     "distanceMetres" INTEGER,
     "durationSeconds" INTEGER,
-    "path" JSONB,
     "savedAt" TIMESTAMPTZ(6),
     "savedByUserId" UUID,
     "draftPoints" JSONB,
     "draftDistance" INTEGER,
     "draftDuration" INTEGER,
-    "draftPath" JSONB,
     "draftAt" TIMESTAMPTZ(6),
     "createdAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMPTZ(6) NOT NULL,

@@ -124,7 +124,6 @@ export interface RouteOrder {
     savedAt: string;
     distanceMetres: number | null;
     durationSeconds: number | null;
-    path: [number, number][] | null;
     changes: { added: RouteOrderEntry[]; removed: number; moved: RouteOrderEntry[] } | null;
   } | null;
 }

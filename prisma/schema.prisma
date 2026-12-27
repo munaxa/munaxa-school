@@ -4017,6 +4017,8 @@ model BusStop {
   lng        Float?
   pickupTime String? // "HH:MM"
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  /// When it was last changed or moved (a saved route order then shows that the route changed).
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
   tenant      Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   route       BusRoute               @relation(fields: [routeId], references: [id], onDelete: Cascade)
@@ -6369,7 +6371,8 @@ model StudentHomeLocation {
 /// The office's order for a route (owner, 27 Dec 2026, "Draw best route"): the shared stops and
 /// homes in morning pickup order, ending at the school. Drivers follow it; the afternoon runs it
 /// backwards. A child added later is placed where it adds the least distance, and the office is
-/// shown that the route changed.
+/// shown that the route changed. No road line is kept (its legs end at homes): the office sees the
+/// road only while it looks at a fresh "Draw best route" answer.
 model BusRouteOrder {
   id              String    @id @default(uuid()) @db.Uuid
   tenantId        String    @db.Uuid
@@ -6378,15 +6381,12 @@ model BusRouteOrder {
   points          Json?
   distanceMetres  Int?
   durationSeconds Int?
-  /// The road, [[lng, lat], ...], for the office's map.
-  path            Json?
   savedAt         DateTime? @db.Timestamptz(6)
   savedByUserId   String?   @db.Uuid
   /// The last "Draw best route" answer, until it is saved or drawn again.
   draftPoints     Json?
   draftDistance   Int?
   draftDuration   Int?
-  draftPath       Json?
   draftAt         DateTime? @db.Timestamptz(6)
   createdAt       DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @db.Timestamptz(6)

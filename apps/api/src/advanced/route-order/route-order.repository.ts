@@ -13,32 +13,26 @@ export interface RouteOrderRow {
   points: string[] | null;
   distanceMetres: number | null;
   durationSeconds: number | null;
-  path: [number, number][] | null;
   savedAt: Date | null;
   draftPoints: string[] | null;
   draftDistance: number | null;
   draftDuration: number | null;
-  draftPath: [number, number][] | null;
+  draftAt: Date | null;
 }
 
 const ORDER_SELECT = {
   points: true,
   distanceMetres: true,
   durationSeconds: true,
-  path: true,
   savedAt: true,
   draftPoints: true,
   draftDistance: true,
   draftDuration: true,
-  draftPath: true,
+  draftAt: true,
 } satisfies Prisma.BusRouteOrderSelect;
 
 function keys(v: Prisma.JsonValue | null): string[] | null {
   return Array.isArray(v) && v.every((k) => typeof k === 'string') ? v : null;
-}
-
-function line(v: Prisma.JsonValue | null): [number, number][] | null {
-  return Array.isArray(v) ? (v as [number, number][]) : null;
 }
 
 function toRow(r: Prisma.BusRouteOrderGetPayload<{ select: typeof ORDER_SELECT }>): RouteOrderRow {
@@ -46,18 +40,24 @@ function toRow(r: Prisma.BusRouteOrderGetPayload<{ select: typeof ORDER_SELECT }
     points: keys(r.points),
     distanceMetres: r.distanceMetres,
     durationSeconds: r.durationSeconds,
-    path: line(r.path),
     savedAt: r.savedAt,
     draftPoints: keys(r.draftPoints),
     draftDistance: r.draftDistance,
     draftDuration: r.draftDuration,
-    draftPath: line(r.draftPath),
+    draftAt: r.draftAt,
   };
 }
 
 /** A route's stops, the homes of its children with no shared stop, and its saved order. */
 export interface RouteOrderData {
-  stops: { id: string; name: string; sequence: number; lat: number | null; lng: number | null }[];
+  stops: {
+    id: string;
+    name: string;
+    sequence: number;
+    lat: number | null;
+    lng: number | null;
+    updatedAt: Date;
+  }[];
   homes: {
     studentId: string;
     firstNameEn: string;
@@ -70,8 +70,6 @@ export interface RouteOrderData {
   }[];
   order: RouteOrderRow | null;
 }
-
-const json = (v: unknown) => (v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
 
 /**
  * "Draw best route": the school's point and each route's saved order. Only keys are saved, and
@@ -113,7 +111,7 @@ export class RouteOrderRepository extends TenantRepository {
         tx.busStop.findMany({
           where: { routeId },
           orderBy: { sequence: 'asc' },
-          select: { id: true, name: true, sequence: true, lat: true, lng: true },
+          select: { id: true, name: true, sequence: true, lat: true, lng: true, updatedAt: true },
         }),
         tx.studentBusAssignment.findMany({
           where: {
@@ -163,14 +161,13 @@ export class RouteOrderRepository extends TenantRepository {
     });
   }
 
-  /** Keeps the last "Draw best route" answer until it is saved or drawn again. */
+  /** Keeps the last "Draw best route" order and totals (no road line) until saved or drawn again. */
   saveDraft(
     routeId: string,
     draft: {
       keys: string[];
       distanceMetres: number;
       durationSeconds: number;
-      path: [number, number][] | null;
     },
   ): Promise<void> {
     return this.run(async (tx, tenantId) => {
@@ -178,7 +175,6 @@ export class RouteOrderRepository extends TenantRepository {
         draftPoints: draft.keys,
         draftDistance: Math.round(draft.distanceMetres),
         draftDuration: Math.round(draft.durationSeconds),
-        draftPath: json(draft.path),
         draftAt: new Date(),
       };
       await tx.busRouteOrder.upsert({
@@ -196,7 +192,6 @@ export class RouteOrderRepository extends TenantRepository {
       keys: string[];
       distanceMetres: number | null;
       durationSeconds: number | null;
-      path: [number, number][] | null;
     },
   ): Promise<void> {
     return this.run(async (tx, tenantId) => {
@@ -204,13 +199,11 @@ export class RouteOrderRepository extends TenantRepository {
         points: order.keys,
         distanceMetres: order.distanceMetres === null ? null : Math.round(order.distanceMetres),
         durationSeconds: order.durationSeconds === null ? null : Math.round(order.durationSeconds),
-        path: json(order.path),
         savedAt: new Date(),
         savedByUserId: TenantContextStore.get()?.actorUserId ?? null,
         draftPoints: Prisma.DbNull,
         draftDistance: null,
         draftDuration: null,
-        draftPath: Prisma.DbNull,
         draftAt: null,
       };
       const row = await tx.busRouteOrder.upsert({
