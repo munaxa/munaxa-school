@@ -31,6 +31,8 @@ CI builds the Teacher debug APK on every pull request that changes `apps/mobile`
 installable Android test files pointed at the Testing School (`munaxa-android-test-apps`, 14 days):
 Munaxa Teacher, Munaxa Driver, Munaxa Parent and Munaxa Student, profile builds signed with the debug
 key, so they install from a file but can never be uploaded to Google Play.
+From main, `.github/workflows/mobile-testing-apk.yml` builds the same four and publishes them on the
+Releases page as a pre-release `school-mobile-testing-1.0.<run>`, like Munaxa Work.
 
 The iPhone test apps come from `.github/workflows/mobile-testing-iphone.yml`: the same four apps,
 pointed at the Testing School, built unsigned (`--no-codesign`) on every pull request that changes

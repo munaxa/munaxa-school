@@ -10,6 +10,7 @@ import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
 import '../bus/bus_map.dart';
 import '../bus/bus_providers.dart';
+import '../bus/place_search.dart';
 import '../student/student_ui.dart';
 import 'parent_ui.dart';
 
@@ -80,6 +81,14 @@ class ParentHomeSection extends ConsumerWidget {
   }
 }
 
+/// A request to move the map (a place picked in the search). A new [key] moves it again.
+class MapJump {
+  const MapJump(this.point, this.zoom, this.key);
+  final MapPoint point;
+  final double zoom;
+  final int key;
+}
+
 /// The map under the fixed pin. Tests and screenshots replace it (no native map view).
 typedef HomePickerMapBuilder =
     Widget Function(
@@ -88,12 +97,18 @@ typedef HomePickerMapBuilder =
       MapPoint? anchor,
       double maxMetres,
       ValueChanged<MapPoint> onMoved,
+      MapJump? jump,
     );
 
 final homePickerMapBuilderProvider = Provider<HomePickerMapBuilder>(
   (ref) =>
-      (context, start, anchor, maxMetres, onMoved) =>
-          _LiveHomeMap(start: start, anchor: anchor, maxMetres: maxMetres, onMoved: onMoved),
+      (context, start, anchor, maxMetres, onMoved, jump) => _LiveHomeMap(
+        start: start,
+        anchor: anchor,
+        maxMetres: maxMetres,
+        onMoved: onMoved,
+        jump: jump,
+      ),
 );
 
 /// Move the map until the pin is on the home, then Save. Within 2 km of the school's point.
@@ -111,6 +126,27 @@ class _HomePickerScreenState extends ConsumerState<HomePickerScreen> {
   late MapPoint _at;
   bool _busy = false;
   String? _error;
+  MapJump? _jump;
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  List<PlaceHit> _hits = const [];
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  void _pick(PlaceHit hit) {
+    _search.text = hit.name;
+    _searchFocus.unfocus();
+    setState(() {
+      _hits = const [];
+      _at = MapPoint(hit.lat, hit.lng);
+      _jump = MapJump(_at, hit.zoom, DateTime.now().microsecondsSinceEpoch);
+    });
+  }
 
   MapPoint? get _anchor {
     final h = widget.home;
@@ -158,6 +194,8 @@ class _HomePickerScreenState extends ConsumerState<HomePickerScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final mapBuilder = ref.watch(homePickerMapBuilderProvider);
+    // Without the place list the map still works by hand: no search box.
+    final places = ref.watch(placeIndexProvider).valueOrNull;
     final anchor = _anchor;
     final tooFar = _tooFar;
     // "2 km", not "2.0 km".
@@ -167,7 +205,7 @@ class _HomePickerScreenState extends ConsumerState<HomePickerScreen> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: mapBuilder(context, _at, anchor, _max, (p) => setState(() => _at = p)),
+            child: mapBuilder(context, _at, anchor, _max, (p) => setState(() => _at = p), _jump),
           ),
           // The pin stays in the middle; the map moves under it.
           IgnorePointer(
@@ -182,6 +220,29 @@ class _HomePickerScreenState extends ConsumerState<HomePickerScreen> {
               ),
             ),
           ),
+          if (places != null)
+            Positioned(
+              left: 12,
+              right: 12,
+              top: 12,
+              child: _PlaceSearchBox(
+                controller: _search,
+                focus: _searchFocus,
+                hint: s.t('home.search'),
+                hits: _hits,
+                noneText: _search.text.trim().length >= 2 && _hits.isEmpty && _searchFocus.hasFocus
+                    ? s.t('home.searchNone')
+                    : null,
+                kindLabel: (k) => s.t(switch (k) {
+                  PlaceKind.town => 'home.kindTown',
+                  PlaceKind.area => 'home.kindArea',
+                  PlaceKind.street => 'home.kindStreet',
+                  PlaceKind.landmark => 'home.kindLandmark',
+                }),
+                onChanged: (q) => setState(() => _hits = places.search(q, s.lang)),
+                onPick: _pick,
+              ),
+            ),
           Positioned(
             left: 12,
             right: 12,
@@ -238,12 +299,14 @@ class _LiveHomeMap extends StatefulWidget {
     required this.anchor,
     required this.maxMetres,
     required this.onMoved,
+    this.jump,
   });
 
   final MapPoint start;
   final MapPoint? anchor;
   final double maxMetres;
   final ValueChanged<MapPoint> onMoved;
+  final MapJump? jump;
 
   @override
   State<_LiveHomeMap> createState() => _LiveHomeMapState();
@@ -251,6 +314,17 @@ class _LiveHomeMap extends StatefulWidget {
 
 class _LiveHomeMapState extends State<_LiveHomeMap> {
   MapLibreMapController? _controller;
+
+  @override
+  void didUpdateWidget(covariant _LiveHomeMap old) {
+    super.didUpdateWidget(old);
+    final j = widget.jump;
+    if (j != null && j.key != old.jump?.key) {
+      _controller?.animateCamera(
+        CameraUpdate.newLatLngZoom(LatLng(j.point.lat, j.point.lng), j.zoom),
+      );
+    }
+  }
 
   /// A circle of [metres] around [c] as a polygon (MapLibre circles are sized in pixels).
   List<LatLng> _ring(MapPoint c, double metres) {
@@ -304,6 +378,114 @@ class _LiveHomeMapState extends State<_LiveHomeMap> {
         final target = _controller?.cameraPosition?.target;
         if (target != null) widget.onMoved(MapPoint(target.latitude, target.longitude));
       },
+    );
+  }
+}
+
+/// The search box over the map, with its results under it.
+class _PlaceSearchBox extends StatelessWidget {
+  const _PlaceSearchBox({
+    required this.controller,
+    required this.focus,
+    required this.hint,
+    required this.hits,
+    required this.noneText,
+    required this.kindLabel,
+    required this.onChanged,
+    required this.onPick,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focus;
+  final String hint;
+  final List<PlaceHit> hits;
+  final String? noneText;
+  final String Function(PlaceKind) kindLabel;
+  final ValueChanged<String> onChanged;
+  final ValueChanged<PlaceHit> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final none = noneText;
+    return Material(
+      color: scheme.surface,
+      elevation: 6,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: controller,
+            focusNode: focus,
+            onChanged: onChanged,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) {
+              if (hits.isNotEmpty) onPick(hits.first);
+            },
+            decoration: InputDecoration(
+              hintText: hint,
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: controller.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
+                      onPressed: () {
+                        controller.clear();
+                        onChanged('');
+                      },
+                    ),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+          if (hits.isNotEmpty) ...[
+            const Divider(height: 1),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final hit in hits)
+                    ListTile(
+                      dense: true,
+                      leading: Icon(switch (hit.kind) {
+                        PlaceKind.town => Icons.location_city_rounded,
+                        PlaceKind.area => Icons.holiday_village_rounded,
+                        PlaceKind.street => Icons.signpost_rounded,
+                        PlaceKind.landmark => Icons.place_rounded,
+                      }, color: scheme.primary),
+                      title: Text(hit.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                        [kindLabel(hit.kind), if (hit.area.isNotEmpty) hit.area].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => onPick(hit),
+                    ),
+                ],
+              ),
+            ),
+          ] else if (none != null) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                none,
+                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

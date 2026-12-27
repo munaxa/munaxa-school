@@ -43,11 +43,15 @@ export function StatTile({
 export function SchoolStat({
   label,
   value,
+  hint,
+  tone,
   loading,
   className,
 }: {
   label: ReactNode;
   value: ReactNode;
+  hint?: ReactNode;
+  tone?: 'warning' | 'danger';
   loading?: boolean;
   className?: string;
 }) {
@@ -55,6 +59,8 @@ export function SchoolStat({
     <StatCard
       label={label}
       value={value}
+      {...(hint ? { hint } : {})}
+      {...(tone ? { tone } : {})}
       {...(loading ? { loading } : {})}
       {...(className ? { className } : {})}
     />

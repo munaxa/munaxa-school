@@ -1,0 +1,116 @@
+name: Mobile Testing APK
+
+# Builds the four Munaxa School Android apps for Testing (Munaxa Parent, Munaxa Student, Munaxa
+# Teacher and Munaxa Driver) and publishes them as one pre-release, the way munaxa-work publishes
+# Munaxa Work, so a tester can download and install them on a phone. Only from main (or by hand),
+# only when the apps changed. Profile builds signed with the build machine's debug key, as in ci.yml:
+# they install from a file but can never go to Google Play (apps/mobile/RELEASE.md).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile-testing-apk.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-testing-apk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the Testing APKs
+    # Published builds come from main only, even when started by hand.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # The same Flutter as ci.yml.
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: Test
+        working-directory: apps/mobile
+        run: flutter test
+
+      # Pointed at the Testing School. The build number is the run number, so each build installs
+      # over an older one signed with the same key. Push notifications: each app's Firebase settings
+      # come from config/firebase_testing.json (not secrets: they ship inside every app).
+      - name: Build
+        working-directory: apps/mobile
+        env:
+          API_URL: https://school.test.munaxa.com/api/v1
+          IDENTITY_URL: https://id.test.munaxa.com
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          mkdir -p ../../apk
+          for app in parent student teacher driver; do
+            extra=()
+            if [ "$app" = teacher ] || [ "$app" = driver ]; then extra=(--dart-define=IDENTITY_URL="$IDENTITY_URL"); fi
+            # shellcheck disable=SC2046
+            flutter build apk --profile --flavor "$app" -t "lib/main_$app.dart" \
+              --build-number="$RUN_NUMBER" --build-name="1.0.$RUN_NUMBER" \
+              --dart-define=API_URL="$API_URL" "${extra[@]}" $(tool/firebase_defines.sh "$app")
+            cp "build/app/outputs/flutter-apk/app-$app-profile.apk" "../../apk/munaxa-$app-testing-1.0.$RUN_NUMBER.apk"
+          done
+          ls -l ../../apk
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: testing-apks
+          path: apk/*.apk
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    name: Publish the pre-release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Only this job can write, and it runs no third-party build code: it downloads the APKs the
+      # build job made and creates the pre-release.
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: testing-apks
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
+          SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "Munaxa School Android apps, Testing build 1.0.${RUN} (commit ${SHA})."
+            echo
+            echo "Munaxa Parent, Munaxa Student, Munaxa Teacher and Munaxa Driver. They sign in to"
+            echo "Testing (school.test.munaxa.com) only. Not for production use."
+            echo
+            echo "To install on an Android phone: open this page on the phone, tap the .apk file of the"
+            echo "app you need, allow installs from your browser when Android asks, then tap Install."
+            echo "If Android says the app can't be updated, uninstall the older Testing app first."
+            echo "Install the Munaxa School apps only from this page."
+            echo
+            echo "SHA-256:"
+            sha256sum ./*.apk | sed 's/^/    /'
+          } > notes.md
+          gh release create "school-mobile-testing-1.0.${RUN}" ./*.apk \
+            --repo "${GITHUB_REPOSITORY}" --target "${SHA}" --prerelease \
+            --title "Munaxa School Android apps, Testing 1.0.${RUN}" --notes-file notes.md

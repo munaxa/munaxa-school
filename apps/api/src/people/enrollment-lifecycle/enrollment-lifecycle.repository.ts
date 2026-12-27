@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { EnrollmentStatus, StudentStatus } from '@prisma/client';
 import { TenantRepository } from '../../common/tenant.repository';
 import type { TxClient } from '../../prisma/tenant.helpers';
-import { deriveStudentStatus, type EnrollmentStatusView } from './enrollment-lifecycle.logic';
+import type { EnrollmentStatusView } from './enrollment-lifecycle.logic';
+import { syncStudentStatusShim } from './student-status-shim';
 
 /** Data access for the participation lifecycle: current-enrollment projection + status transitions. */
 @Injectable()
@@ -68,17 +69,7 @@ export class EnrollmentLifecycleRepository extends TenantRepository {
       });
 
       // Recompute + write the Student.status shim (read-through cache; never authoritative).
-      const rows = await this.statusViews(tx, studentId);
-      const derived = deriveStudentStatus(
-        rows.map((r): EnrollmentStatusView => ({
-          status: r.status,
-          academicYearStatus: r.academicYear.status,
-          academicYearStart: r.academicYear.startDate,
-        })),
-      );
-      if (derived !== null) {
-        await tx.student.update({ where: { id: studentId }, data: { status: derived } });
-      }
+      const derived = await syncStudentStatusShim(tx, studentId);
       // A child who has left no longer rides: their home location goes with it (security review
       // M-2). The office sets it again if they come back.
       if (derived === StudentStatus.WITHDRAWN || derived === StudentStatus.GRADUATED) {

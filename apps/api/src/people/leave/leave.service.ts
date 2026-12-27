@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { LeaveApprovalDecision, StaffLeaveStatus, type Prisma } from '@prisma/client';
-import { LeaveRepository, type LeaveRequestView } from './leave.repository';
+import { WorkingDayCalendarService } from '../../scheduling/calendar/working-day-calendar.service';
+import { LeaveRepository, type LeaveRequestView, type LeaveTypeLimit } from './leave.repository';
 import { workingDaysBetween } from './leave-days.logic';
 import type {
   CreateLeaveRequestDto,
@@ -13,7 +14,10 @@ import type {
 
 @Injectable()
 export class LeaveService {
-  constructor(private readonly repo: LeaveRepository) {}
+  constructor(
+    private readonly repo: LeaveRepository,
+    private readonly calendar: WorkingDayCalendarService,
+  ) {}
 
   // ----- Leave types --------------------------------------------------------
   createType(dto: CreateLeaveTypeDto) {
@@ -51,11 +55,17 @@ export class LeaveService {
     if (!type) throw new NotFoundException('Leave type not found');
     return type;
   }
+  /** The leave-type facts the balance rule needs (also for a type deleted since). */
+  private async getTypeLimit(id: string): Promise<LeaveTypeLimit> {
+    const type = await this.repo.findTypeLimit(id);
+    if (!type) throw new NotFoundException('Leave type not found');
+    return type;
+  }
 
   // ----- Balances -----------------------------------------------------------
   async listBalances(employeeId: string) {
     await this.assertEmployee(employeeId);
-    return this.repo.listBalances(employeeId);
+    return this.repo.listBalances(employeeId, new Date().getUTCFullYear());
   }
   async setBalance(employeeId: string, dto: SetLeaveBalanceDto) {
     await this.assertEmployee(employeeId);
@@ -70,21 +80,27 @@ export class LeaveService {
     const start = new Date(dto.startDate);
     const end = new Date(dto.endDate);
     if (end < start) throw new BadRequestException('endDate must be on or after startDate');
-    const workingDays = workingDaysBetween(start, end);
+    // School-wide holidays inside the leave are not taken off the balance (same calendar as
+    // staff attendance).
+    const workingDays = workingDaysBetween(start, end, await this.calendar.forRange(start, end));
     if (workingDays <= 0) {
       throw new BadRequestException('The requested range contains no working days');
     }
-    return this.repo.createRequest({
-      employeeId,
-      leaveTypeId: dto.leaveTypeId,
-      startDate: start,
-      endDate: end,
-      workingDays,
-      reason: dto.reason ?? null,
-      requiredLevels: type.approvalLevels,
-      currentLevel: 1,
-      status: StaffLeaveStatus.PENDING,
-    });
+    const limit = { id: type.id, paid: type.paid, defaultAnnualDays: type.defaultAnnualDays };
+    return this.repo.createRequest(
+      {
+        employeeId,
+        leaveTypeId: dto.leaveTypeId,
+        startDate: start,
+        endDate: end,
+        workingDays,
+        reason: dto.reason ?? null,
+        requiredLevels: type.approvalLevels,
+        currentLevel: 1,
+        status: StaffLeaveStatus.PENDING,
+      },
+      limit,
+    );
   }
 
   listRequests(query: ListLeaveRequestsQueryDto): Promise<LeaveRequestView[]> {
@@ -120,12 +136,13 @@ export class LeaveService {
     }
     const year = request.startDate.getUTCFullYear();
     const days = Number(request.workingDays);
+    const leaveType = await this.getTypeLimit(request.leaveTypeId);
 
     if (decision === LeaveApprovalDecision.REJECTED) {
       return this.repo.decide({
         requestId: id,
         employeeId: request.employeeId,
-        leaveTypeId: request.leaveTypeId,
+        leaveType,
         year,
         level: request.currentLevel,
         decision,
@@ -141,7 +158,7 @@ export class LeaveService {
     return this.repo.decide({
       requestId: id,
       employeeId: request.employeeId,
-      leaveTypeId: request.leaveTypeId,
+      leaveType,
       year,
       level: request.currentLevel,
       decision,
@@ -160,16 +177,12 @@ export class LeaveService {
     ) {
       throw new BadRequestException('This request cannot be cancelled');
     }
-    const restore =
-      request.status === StaffLeaveStatus.APPROVED
-        ? {
-            employeeId: request.employeeId,
-            leaveTypeId: request.leaveTypeId,
-            year: request.startDate.getUTCFullYear(),
-            days: Number(request.workingDays),
-          }
-        : null;
-    return this.repo.cancel({ requestId: id, restore });
+    // The repository re-reads the status under the lock and decides whether days go back.
+    return this.repo.cancel({
+      requestId: id,
+      employeeId: request.employeeId,
+      leaveType: await this.getTypeLimit(request.leaveTypeId),
+    });
   }
 
   private async getRequest(id: string): Promise<LeaveRequestView> {

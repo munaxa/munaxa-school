@@ -17,23 +17,26 @@ export function StatCard({
   label,
   hint,
   value,
+  tone,
   loading,
   className,
 }: {
   label: ReactNode;
   hint?: ReactNode;
   value: ReactNode;
+  /** Colour of the figure: orange for money still owed, red for something late. */
+  tone?: 'warning' | 'danger';
   loading?: boolean;
   className?: string;
 }) {
   return (
     <div
       className={cn(
-        'school-stat flex h-full min-h-[5.25rem] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4',
+        'school-stat flex h-full min-h-[5.25rem] min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4',
         className,
       )}
     >
-      <span className="flex min-w-[9rem] flex-1 items-center gap-3">
+      <span className="flex min-w-[7rem] flex-1 items-center gap-3">
         <span aria-hidden className="school-stat-bar h-9 w-1 shrink-0 rounded-full" />
         <span className="flex min-w-0 flex-col">
           <span className="text-[15px] leading-snug font-semibold">{label}</span>
@@ -45,8 +48,16 @@ export function StatCard({
       ) : (
         <span
           className={cn(
-            'school-stat-value font-display ms-auto shrink-0 font-semibold whitespace-nowrap tabular-nums',
-            typeof value === 'string' && value.length > 8 ? 'text-2xl' : 'text-3xl',
+            // A long figure drops under the label and, if still too wide, wraps inside the card
+            // instead of running out of it.
+            'school-stat-value font-display ms-auto max-w-full min-w-0 font-semibold break-words tabular-nums',
+            typeof value === 'string' && value.length > 14
+              ? 'text-xl'
+              : typeof value === 'string' && value.length > 8
+                ? 'text-2xl'
+                : 'text-3xl',
+            tone === 'warning' && 'text-warning-strong',
+            tone === 'danger' && 'text-destructive-strong',
           )}
         >
           {value}
