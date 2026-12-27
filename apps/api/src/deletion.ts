@@ -14,6 +14,11 @@ async function bootstrap(): Promise<void> {
   }
   const context = await NestFactory.createApplicationContext(DeletionModule);
   context.enableShutdownHooks();
+  // The worker's own timer is unref'd (it also lives inside the API, where the HTTP server keeps the
+  // process up). This process serves nothing, so it holds itself open until SIGTERM, when Nest's
+  // shutdown hooks close the context and end the process. Without it the task exited 0 right after
+  // starting and ECS restarted it forever (Testing, 27 Dec 2026).
+  setInterval(() => undefined, 60 * 60 * 1000);
   new Logger('Deletion').log('School data deletion task started');
 }
 
