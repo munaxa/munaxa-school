@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { EnrollmentStatus } from '@prisma/client';
+import { EnrollmentStatus, StudentStatus } from '@prisma/client';
 import { TenantRepository } from '../../common/tenant.repository';
 import type { TxClient } from '../../prisma/tenant.helpers';
 import { deriveStudentStatus, type EnrollmentStatusView } from './enrollment-lifecycle.logic';
@@ -78,6 +78,11 @@ export class EnrollmentLifecycleRepository extends TenantRepository {
       );
       if (derived !== null) {
         await tx.student.update({ where: { id: studentId }, data: { status: derived } });
+      }
+      // A child who has left no longer rides: their home location goes with it (security review
+      // M-2). The office sets it again if they come back.
+      if (derived === StudentStatus.WITHDRAWN || derived === StudentStatus.GRADUATED) {
+        await tx.studentHomeLocation.deleteMany({ where: { studentId } });
       }
 
       await this.writeAudit(tx, tenantId, {

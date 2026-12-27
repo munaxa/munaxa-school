@@ -13,10 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Permission, PlanFeature } from '@school/domain';
-import {
-  RequireAnyPermission,
-  RequirePermissions,
-} from '../../auth/decorators/require-permissions.decorator';
+import { RequireAnyPermission } from '../../auth/decorators/require-permissions.decorator';
 import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
 import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
 import { RequirePlanFeature } from '../../subscription/require-plan-feature.decorator';
@@ -36,15 +33,17 @@ import { HomeLocationService } from './home-location.service';
 export class HomeLocationController {
   constructor(private readonly service: HomeLocationService) {}
 
+  // Office roles only: a bus assistant or anyone with bus:read alone sees no home (security
+  // review H-1). The driver sees homes only through their own trip.
   @Get('review')
-  @RequirePermissions(Permission.BUS_READ)
+  @RequireAnyPermission(Permission.BUS_ASSIGN, Permission.BUS_MANAGE)
   @ApiOperation({ summary: 'Homes sent or moved by parents, for the office to look at' })
   review() {
     return this.service.review();
   }
 
   @Get('students/:studentId')
-  @RequirePermissions(Permission.BUS_READ)
+  @RequireAnyPermission(Permission.BUS_ASSIGN, Permission.BUS_MANAGE)
   @ApiOperation({ summary: "A student's home location" })
   get(@Param('studentId', ParseUUIDPipe) studentId: string) {
     return this.service.officeGet(studentId);

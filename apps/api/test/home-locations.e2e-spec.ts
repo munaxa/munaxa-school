@@ -93,6 +93,7 @@ describe('Student home locations (e2e)', () => {
         });
 
       await mkUser('admin@homes.example', RoleKey.SchoolAdmin);
+      await mkUser('sup@homes.example', RoleKey.BusSupervisor);
       const du = await mkUser('d1@homes.example', RoleKey.BusDriver);
       const driver = await tx.employee.create({
         data: {
@@ -155,6 +156,7 @@ describe('Student home locations (e2e)', () => {
     };
     await login('admin', 'admin@homes.example');
     await login('d1', 'd1@homes.example');
+    await login('sup', 'sup@homes.example');
     await login('p1', 'p1@homes.example');
     await login('p2', 'p2@homes.example');
   });
@@ -196,6 +198,11 @@ describe('Student home locations (e2e)', () => {
       .set(auth('d1'))
       .send(north(10))
       .expect(403);
+  });
+
+  it('shows homes to office roles only, never to a bus assistant', async () => {
+    await http().get(`/api/v1/bus/home-locations/students/${hala}`).set(auth('sup')).expect(403);
+    await http().get('/api/v1/bus/home-locations/review').set(auth('sup')).expect(403);
   });
 
   it('lets a parent move the home within 2 km, and the office sees it', async () => {

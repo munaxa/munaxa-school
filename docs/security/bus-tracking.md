@@ -49,16 +49,22 @@ Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) an
   (`MAX_PARENT_MOVE_M`); further is refused (`HOME_TOO_FAR`). With no anchor yet, a parent's point
   waits (`confirmedAt` null) until the office accepts it. Every parent change shows on the
   Transport page for the office. **Drivers and bus assistants never set or move a home.**
-- **Who sees a home.** The office (`bus:read`), the child's own parents (`ParentScopeService`),
-  and the driver or assistant of a bus on the child's route, only for children with no shared stop
-  and only once the office saved or accepted the point. Teachers and other parents never see it.
-  The audit log records who changed a home, never the coordinates.
+- **Who sees a home.** The office roles (`bus:assign` or `bus:manage`; `bus:read` alone is not
+  enough, so a bus assistant or a principal cannot look a child up), the child's own parents
+  (`ParentScopeService`), and the driver or assistant of the child's own bus and round, through
+  that bus's trip only, for children with no shared stop and only once the office saved or
+  accepted the point. Teachers and other parents never see it. The audit log records who changed
+  a home, never the coordinates.
+- **When a child leaves.** Withdrawing or graduating a child, or deleting the student, deletes
+  their home location; the office sets it again if they come back.
 - **Shared stops.** The office adds a stop on the Live buses map, places it, and ticks its children.
   Removing a stop keeps its children on the route, picked up at home.
 - **Pickup order.** Shared stops keep the office's order; each home is placed after the nearest
   shared stop, or (none placed) in a nearest-neighbour chain (`planStops`).
 - **Directions.** Drawn on Munaxa's own map in the Driver app. School asks Amazon Location Service
   (`geo-routes:CalculateRoutes`, same region) for the road path from the bus through the stops
-  ahead; only map points are sent, never a name. Off unless `BUS_DIRECTIONS=1`; at most 40 paths a
-  trip and one every 20 seconds, so a phone cannot run up the bill. Only stops of the trip's own
+  ahead; only map points are sent, never a name. Off unless `BUS_DIRECTIONS=1`; one path per bus
+  every 20 seconds, at most 120 per bus and 2,000 per school a day, counted in the database
+  (`RateLimitCounter`) so new trips and restarts give no new allowance; if the count can't be
+  read, no path is asked. Only stops of the trip's own
   route are accepted.

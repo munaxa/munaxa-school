@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CalculateRoutesCommand, GeoRoutesClient } from '@aws-sdk/client-geo-routes';
+import { PrismaService } from '../../prisma/prisma.service';
 
 /**
  * Road directions for the Driver app (owner, 27 Dec 2026): the road path from the bus to its
@@ -12,10 +13,21 @@ import { CalculateRoutesCommand, GeoRoutesClient } from '@aws-sdk/client-geo-rou
 
 /** Most stops on one route request: Amazon Location takes up to 25 waypoints. */
 export const MAX_ROUTE_STOPS = 20;
-/** At most this many route requests per trip (a phone that keeps asking can't run up a bill). */
-export const MAX_ROUTES_PER_TRIP = 40;
-/** And at least this long between two of them. */
+/** At most one route request per bus in this long. */
 export const MIN_ROUTE_GAP_MS = 20_000;
+/** At most this many route requests per bus per day (about 3 trips of 40). */
+export const MAX_ROUTES_PER_BUS_DAY = 120;
+/** And per school per day, whatever the number of buses (worst case about $1 a day). */
+export const MAX_ROUTES_PER_SCHOOL_DAY = 2_000;
+/** Day counters are kept a little over a day, then swept with the other counters. */
+const DAY_WINDOW_MS = 26 * 3_600_000;
+
+/**
+ * Counts one request against `key` in a fixed window of `windowMs` and answers the count so far.
+ * Shared by every API server (security review M-1: an in-memory count reset on restart and on
+ * every new trip).
+ */
+export type RouteCounter = (key: string, windowMs: number) => Promise<number>;
 
 export interface RouteLeg {
   /** The stop this leg ends at (a shared stop's id, or `home:<studentId>`). */
@@ -43,31 +55,71 @@ export class BusDirections {
   private readonly logger = new Logger(BusDirections.name);
   private readonly enabled: boolean;
   private readonly client: GeoRoutesClient | null;
-  /** Requests per trip (in this API instance). */
-  private readonly asked = new Map<string, { count: number; lastAt: number }>();
+  private count: RouteCounter;
 
-  constructor(config: ConfigService) {
+  constructor(config: ConfigService, prisma: PrismaService) {
     this.enabled = config.get<string>('BUS_DIRECTIONS') === '1';
     this.client = this.enabled
       ? new GeoRoutesClient({ region: config.get<string>('AWS_REGION') ?? 'eu-central-1' })
       : null;
+    this.count = BusDirections.databaseCounter(prisma);
+  }
+
+  /** The shared counter in `RateLimitCounter` (not tenant data, so no tenant context needed). */
+  static databaseCounter(prisma: PrismaService): RouteCounter {
+    return async (key, windowMs) => {
+      const rows = await prisma.$queryRaw<{ hits: number }[]>`
+        INSERT INTO "RateLimitCounter" AS c ("key", "hits", "windowEndsAt", "blockedUntil")
+        VALUES (${key}, 1, now() + make_interval(secs => ${windowMs}::double precision / 1000), NULL)
+        ON CONFLICT ("key") DO UPDATE SET
+          "hits" = CASE WHEN c."windowEndsAt" <= now() THEN 1 ELSE c."hits" + 1 END,
+          "windowEndsAt" = CASE
+            WHEN c."windowEndsAt" <= now()
+              THEN now() + make_interval(secs => ${windowMs}::double precision / 1000)
+            ELSE c."windowEndsAt"
+          END
+        RETURNING "hits"
+      `;
+      return rows[0]?.hits ?? Number.MAX_SAFE_INTEGER;
+    };
+  }
+
+  /** For tests: the same rules over another counter. */
+  withCounter(count: RouteCounter): this {
+    this.count = count;
+    return this;
   }
 
   get available(): boolean {
     return this.enabled;
   }
 
-  /** Whether this trip may ask now; counts the request when it may. */
-  allow(tripId: string, now = Date.now()): 'ok' | 'too_soon' | 'too_many' {
-    const seen = this.asked.get(tripId);
-    if (seen && seen.count >= MAX_ROUTES_PER_TRIP) return 'too_many';
-    if (seen && now - seen.lastAt < MIN_ROUTE_GAP_MS) return 'too_soon';
-    this.asked.set(tripId, { count: (seen?.count ?? 0) + 1, lastAt: now });
-    // Trips last at most 3 hours: forget old ones now and then.
-    if (this.asked.size > 5_000) {
-      for (const [id, v] of this.asked) if (now - v.lastAt > 4 * 3_600_000) this.asked.delete(id);
+  /**
+   * Whether this bus may ask now; counts the request when it may. Counted per bus and per
+   * school and day in the database, so ending and starting trips or restarting the API gives no
+   * new allowance. If the count can't be read, no route is asked (the bill stays capped).
+   */
+  async allow(
+    scope: { tenantId: string; busId: string },
+    now = new Date(),
+  ): Promise<'ok' | 'too_soon' | 'too_many'> {
+    const day = now.toISOString().slice(0, 10);
+    try {
+      if ((await this.count(`bus-route:gap:${scope.busId}`, MIN_ROUTE_GAP_MS)) > 1) {
+        return 'too_soon';
+      }
+      const perBus = await this.count(`bus-route:bus:${scope.busId}:${day}`, DAY_WINDOW_MS);
+      if (perBus > MAX_ROUTES_PER_BUS_DAY) return 'too_many';
+      const perSchool = await this.count(
+        `bus-route:school:${scope.tenantId}:${day}`,
+        DAY_WINDOW_MS,
+      );
+      if (perSchool > MAX_ROUTES_PER_SCHOOL_DAY) return 'too_many';
+      return 'ok';
+    } catch (e) {
+      this.logger.warn(`Route allowance unavailable: ${e instanceof Error ? e.name : String(e)}`);
+      return 'too_many';
     }
-    return 'ok';
   }
 
   /** The road path from `from` through `stops` in order. Null when it can't be worked out. */

@@ -25,12 +25,17 @@ const DATE_LOCALE: Record<string, string> = { en: 'en-GB', ar: 'ar-JO' };
  * and the driver sees it on the Driver app's map. A parent may later move it up to 2 km from the
  * point saved here; the office then sees it here and on the Transport page.
  */
-export function HomeLocationCard({ studentId, name }: { studentId: string; name: string }) {
+/** Office roles only (bus:assign or bus:manage): nobody else is shown a child's home. */
+export function HomeLocationCard(props: { studentId: string; name: string }) {
+  const held = new Set(usePrincipal().permissions);
+  const office = held.has('*') || held.has('bus:manage') || held.has('bus:assign');
+  return office ? <OfficeHomeLocationCard {...props} /> : null;
+}
+
+function OfficeHomeLocationCard({ studentId, name }: { studentId: string; name: string }) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const confirm = useConfirm();
-  const held = new Set(usePrincipal().permissions);
-  const canEdit = held.has('*') || held.has('bus:manage') || held.has('bus:assign');
 
   const [home, setHome] = useState<HomeLocation | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -176,44 +181,42 @@ export function HomeLocationCard({ studentId, name }: { studentId: string; name:
             language={locale}
           />
         ) : null}
-        {canEdit ? (
-          <div className="flex flex-wrap gap-2">
-            {placing ? (
-              <>
-                <Button size="sm" onClick={() => void save()} disabled={!picked || busy}>
-                  {t('transport.home.save')}
+        <div className="flex flex-wrap gap-2">
+          {placing ? (
+            <>
+              <Button size="sm" onClick={() => void save()} disabled={!picked || busy}>
+                {t('transport.home.save')}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setPlacing(false);
+                  setPicked(null);
+                }}
+                disabled={busy}
+              >
+                {t('common.cancel')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" onClick={() => setPlacing(true)}>
+                {home ? t('transport.home.move') : t('transport.home.set')}
+              </Button>
+              {home && (!home.confirmed || home.parentChangedAt) ? (
+                <Button size="sm" variant="outline" onClick={() => void accept()} disabled={busy}>
+                  {home.confirmed ? t('transport.home.markSeen') : t('transport.home.accept')}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setPlacing(false);
-                    setPicked(null);
-                  }}
-                  disabled={busy}
-                >
-                  {t('common.cancel')}
+              ) : null}
+              {home ? (
+                <Button size="sm" variant="ghost" onClick={() => void remove()}>
+                  {t('transport.home.remove')}
                 </Button>
-              </>
-            ) : (
-              <>
-                <Button size="sm" onClick={() => setPlacing(true)}>
-                  {home ? t('transport.home.move') : t('transport.home.set')}
-                </Button>
-                {home && (!home.confirmed || home.parentChangedAt) ? (
-                  <Button size="sm" variant="outline" onClick={() => void accept()} disabled={busy}>
-                    {home.confirmed ? t('transport.home.markSeen') : t('transport.home.accept')}
-                  </Button>
-                ) : null}
-                {home ? (
-                  <Button size="sm" variant="ghost" onClick={() => void remove()}>
-                    {t('transport.home.remove')}
-                  </Button>
-                ) : null}
-              </>
-            )}
-          </div>
-        ) : null}
+              ) : null}
+            </>
+          )}
+        </div>
         <p className="text-xs text-muted-foreground">{t('transport.home.privacy')}</p>
       </CardContent>
     </Card>

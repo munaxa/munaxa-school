@@ -377,7 +377,7 @@ export class BusTripService {
     if (found.kind === 'not_found') throw new NotFoundException('Trip not found');
     if (found.kind === 'ended') throw new ConflictException('This trip has ended');
     if (!this.directions.available || found.stops.length === 0) return { route: null };
-    const allowed = this.directions.allow(tripId);
+    const allowed = await this.directions.allow({ tenantId: found.tenantId, busId: found.busId });
     if (allowed !== 'ok') {
       return { route: null, retryLater: allowed === 'too_soon' };
     }

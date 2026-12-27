@@ -103,7 +103,7 @@ function Transport() {
         </TabsList>
 
         <TabsContent value="dashboard" className="school-tabpanel">
-          <HomeReview canEdit={canAssign} />
+          {canAssign ? <HomeReview canEdit /> : null}
           {data.loading ? (
             <CardSkeleton />
           ) : (

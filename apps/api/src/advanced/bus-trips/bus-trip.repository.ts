@@ -222,24 +222,36 @@ export class BusTripRepository extends TenantRepository {
       // Children with no shared stop are picked up at home: their homes join the route's stops,
       // in one pickup order (only homes the office saved or confirmed; never a parent's point
       // still waiting).
+      // Each bus lists only the homes of children on its own round (security review L-1).
       const plans = new Map<string, RoutePlan>();
       for (const bus of buses) {
-        if (bus.route && !plans.has(bus.route.id)) {
-          plans.set(bus.route.id, await this.routePlan(tx, bus.route.id));
+        if (bus.route) {
+          plans.set(
+            bus.id,
+            await this.routePlan(tx, bus.route.id, {
+              busRound: bus.tripRound,
+              tripRound: bus.trips[0]?.tripRound ?? null,
+            }),
+          );
         }
       }
       return buses.map((bus) => ({
         ...bus,
-        route: bus.route ? { ...bus.route, stops: plans.get(bus.route.id)!.stops } : null,
+        route: bus.route ? { ...bus.route, stops: plans.get(bus.id)!.stops } : null,
       }));
     });
   }
 
   /**
    * A route's pickup list: its shared stops and the homes of its children who have no shared
-   * stop, in morning order (`sequence` from 1), plus each stop's order by id.
+   * stop, in morning order (`sequence` from 1), plus each stop's order by id. Only homes of
+   * children this bus and trip carry (`servesRound`, as for the riders).
    */
-  private async routePlan(tx: TxClient, routeId: string): Promise<RoutePlan> {
+  private async routePlan(
+    tx: TxClient,
+    routeId: string,
+    round: { busRound: number | null; tripRound: number | null },
+  ): Promise<RoutePlan> {
     const [stops, homeless] = await Promise.all([
       tx.busStop.findMany({
         where: { routeId },
@@ -257,6 +269,7 @@ export class BusTripRepository extends TenantRepository {
           },
         },
         select: {
+          tripRound: true,
           student: {
             select: {
               id: true,
@@ -269,7 +282,9 @@ export class BusTripRepository extends TenantRepository {
       }),
     ]);
     const homes: RouteHome[] = homeless
-      .filter((a) => a.student.homeLocation)
+      .filter(
+        (a) => a.student.homeLocation && servesRound(a.tripRound, round.busRound, round.tripRound),
+      )
       .map((a) => ({
         studentId: a.student.id,
         firstNameEn: a.student.firstNameEn,
@@ -395,7 +410,7 @@ export class BusTripRepository extends TenantRepository {
     const riding = assignments.filter((a) => servesRound(a.tripRound, busRound, trip.tripRound));
     const ids = riding.map((a) => a.student.id);
     if (ids.length === 0) return [];
-    const plan = await this.routePlan(tx, routeId);
+    const plan = await this.routePlan(tx, routeId, { busRound, tripRound: trip.tripRound });
     const stopOf = (a: (typeof riding)[number]): RiderStop | null => {
       if (a.stop) {
         return { ...a.stop, sequence: plan.order.get(a.stop.id) ?? a.stop.sequence, home: false };
@@ -475,22 +490,31 @@ export class BusTripRepository extends TenantRepository {
     tripId: string,
     keys: string[],
   ): Promise<
-    | { kind: 'ok'; stops: { key: string; lat: number; lng: number }[] }
+    | {
+        kind: 'ok';
+        tenantId: string;
+        busId: string;
+        stops: { key: string; lat: number; lng: number }[];
+      }
     | { kind: 'not_found' }
     | { kind: 'ended' }
   > {
     return this.run(async (tx) => {
       const access = await this.tripAccess(tx, employeeId, tripId);
       if (access.kind !== 'ok') return access;
-      if (!access.routeId) return { kind: 'ok', stops: [] };
-      const plan = await this.routePlan(tx, access.routeId);
+      const scope = { tenantId: access.trip.tenantId, busId: access.trip.busId };
+      if (!access.routeId) return { kind: 'ok', ...scope, stops: [] };
+      const plan = await this.routePlan(tx, access.routeId, {
+        busRound: access.busRound,
+        tripRound: access.trip.tripRound,
+      });
       const byKey = new Map(plan.stops.map((st) => [st.id, st]));
       const stops: { key: string; lat: number; lng: number }[] = [];
       for (const key of keys) {
         const st = byKey.get(key);
         if (st && st.lat !== null && st.lng !== null) stops.push({ key, lat: st.lat, lng: st.lng });
       }
-      return { kind: 'ok', stops };
+      return { kind: 'ok', ...scope, stops };
     });
   }
 

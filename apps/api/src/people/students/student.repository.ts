@@ -90,7 +90,11 @@ export class StudentRepository extends TenantRepository {
   }
 
   softDelete(id: string): Promise<Student> {
-    return this.run((tx) => tx.student.update({ where: { id }, data: { deletedAt: new Date() } }));
+    return this.run(async (tx) => {
+      // The child's home location goes with them (security review M-2).
+      await tx.studentHomeLocation.deleteMany({ where: { studentId: id } });
+      return tx.student.update({ where: { id }, data: { deletedAt: new Date() } });
+    });
   }
 
   /**
