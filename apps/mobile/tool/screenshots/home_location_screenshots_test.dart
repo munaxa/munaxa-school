@@ -6,6 +6,7 @@
 //   OUT_DIR=<folder for the PNGs> flutter test tool/screenshots/home_location_screenshots_test.dart
 //
 // The map is the drawn stand-in (SampleBusMap): streets and park are illustrations.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -21,6 +22,7 @@ import 'package:munaxa_mobile/core/config/flavor.dart';
 import 'package:munaxa_mobile/core/theme/app_theme.dart';
 import 'package:munaxa_mobile/data/bus/bus_api.dart';
 import 'package:munaxa_mobile/features/bus/bus_map.dart';
+import 'package:munaxa_mobile/features/bus/place_search.dart';
 import 'package:munaxa_mobile/features/driver/driver_shell.dart';
 import 'package:munaxa_mobile/features/driver/driver_trip_controller.dart';
 import 'package:munaxa_mobile/features/parent_portal/parent_home_location.dart';
@@ -126,7 +128,7 @@ class _SamplePickerMap extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        SampleBusMap(data: BusMapData(bus: null, stops: const [], bottomInset: 0)),
+        const SampleBusMap(data: BusMapData(bus: null, stops: [], bottomInset: 0)),
         if (anchor != null)
           CustomPaint(
             painter: _RingPainter(
@@ -356,8 +358,22 @@ void main() {
       }),
       lang: lang,
     ),
+    // The real place list when PLACES_JSON names a copy of it, otherwise a few sample places.
+    placeIndexProvider.overrideWith((ref) async {
+      final file = Platform.environment['PLACES_JSON'];
+      if (file != null) return PlaceIndex.fromJson(jsonDecode(File(file).readAsStringSync()));
+      return PlaceIndex.fromJson({
+        'format': 1,
+        'rows': [
+          ['c', 'عمّان', 'Amman', 35.93, 31.95, -1],
+          ['a', 'الصويفية', 'Sweifieh', 35.866, 31.958, 0],
+          ['s', 'شارع الصويفية', 'Sweifieh Street', 35.864, 31.957, 1],
+          ['l', 'مسجد الصويفية', 'Sweifieh Mosque', 35.867, 31.959, 1],
+        ],
+      });
+    }),
     homePickerMapBuilderProvider.overrideWithValue(
-      (context, start, anchor, maxMetres, onMoved) =>
+      (context, start, anchor, maxMetres, onMoved, jump) =>
           _SamplePickerMap(at: start, anchor: anchor, maxMetres: maxMetres),
     ),
   ];
@@ -413,6 +429,24 @@ void main() {
         overrides: parent(lang),
         lang: lang,
         dark: dark,
+      );
+    });
+
+    testWidgets('parent picker search $tag', skip: skip, (tester) async {
+      parentFlavor();
+      await _shoot(
+        tester,
+        '6-parent-search-the-map-$tag',
+        home: HomePickerScreen(studentId: 'kid-1', home: HomeLocation.fromJson(homeJson())),
+        overrides: parent(lang),
+        lang: lang,
+        dark: dark,
+        before: () async {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1500)));
+          await tester.pump();
+          await tester.tap(find.byType(TextField).first);
+          await tester.enterText(find.byType(TextField).first, lang == 'ar' ? 'صويف' : 'sweif');
+        },
       );
     });
 

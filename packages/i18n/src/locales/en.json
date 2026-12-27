@@ -1601,6 +1601,16 @@
       "help": "Parents sent or moved these homes from the Parent app. Moves within 2 km are already in use; new homes wait for you.",
       "moved": "Moved",
       "waiting": "Waiting for you"
+    },
+    "placeSearch": {
+      "label": "Search the map",
+      "placeholder": "Search an area, street or landmark",
+      "loading": "Loading places…",
+      "none": "No place found. Move the map by hand.",
+      "town": "Town",
+      "area": "Area",
+      "street": "Street",
+      "landmark": "Landmark"
     }
   },
   "admissionsIdentity": {

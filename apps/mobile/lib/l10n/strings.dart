@@ -1036,6 +1036,15 @@ const Map<String, Map<String, String>> _catalog = {
     'en': 'Sent. Waiting for the school to accept it',
     'ar': 'أُرسل. بانتظار موافقة المدرسة',
   },
+  'home.search': {'en': 'Search an area, street or landmark', 'ar': 'ابحث عن منطقة أو شارع أو معلم'},
+  'home.searchNone': {
+    'en': 'No place found. Move the map by hand.',
+    'ar': 'لم نجد المكان. حرّك الخريطة بيدك.',
+  },
+  'home.kindTown': {'en': 'Town', 'ar': 'مدينة'},
+  'home.kindArea': {'en': 'Area', 'ar': 'منطقة'},
+  'home.kindStreet': {'en': 'Street', 'ar': 'شارع'},
+  'home.kindLandmark': {'en': 'Landmark', 'ar': 'معلم'},
   'home.pickHint': {
     'en': 'Move the map until the pin is on your home.',
     'ar': 'حرّك الخريطة حتى يكون الدبوس على بيتك.',

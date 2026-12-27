@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, LngLatBounds, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { MAP_BASE_URL } from './map-host';
 
 /**
  * Munaxa's own map (munaxa-platform infra/maps): one OpenStreetMap file in the PMTiles format with
@@ -10,10 +11,6 @@ import 'maplibre-gl/dist/maplibre-gl.css';
  * service. NEXT_PUBLIC_MAP_BASE_URL changes the host at build time; next.config.mjs allows its
  * origin in the page's connect-src.
  */
-const MAP_BASE_URL = (process.env.NEXT_PUBLIC_MAP_BASE_URL || 'https://maps.munaxa.com').replace(
-  /\/+$/,
-  '',
-);
 
 /** The style for the page's theme and language (Arabic labels in Arabic, English otherwise). */
 export function mapStyleUrl(dark: boolean, language: string): string {
@@ -49,6 +46,8 @@ export interface MapFocus {
   lng: number;
   /** Changes on every request, so asking for the same place twice still moves the map. */
   key: number;
+  /** How close to zoom in (a town less than a street); otherwise street level. */
+  zoom?: number;
 }
 
 /**
@@ -296,7 +295,7 @@ export function LiveMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !focus) return;
-    map.flyTo({ center: [focus.lng, focus.lat], zoom: Math.max(map.getZoom(), 15) });
+    map.flyTo({ center: [focus.lng, focus.lat], zoom: focus.zoom ?? Math.max(map.getZoom(), 15) });
   }, [focus, ready]);
 
   // Labels follow the page's language.

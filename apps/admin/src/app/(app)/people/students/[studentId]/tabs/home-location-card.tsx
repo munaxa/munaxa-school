@@ -8,6 +8,7 @@ import { usePrincipal } from '@/components/shell';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, useToast } from '@munaxa/ui';
 import { homeLocationApi, type HomeLocation } from '@/lib/home-location';
 import type { MapFocus, MapStop } from '@/app/(app)/fleet/live-map';
+import { PlaceSearch } from '@/app/(app)/fleet/place-search';
 
 // The map library only runs in the browser.
 const LiveMap = dynamic(() => import('@/app/(app)/fleet/live-map').then((m) => m.LiveMap), {
@@ -166,6 +167,13 @@ function OfficeHomeLocationCard({ studentId, name }: { studentId: string; name: 
           >
             {t('transport.home.pickHint')}
           </div>
+        ) : null}
+        {placing ? (
+          <PlaceSearch
+            onPick={(hit) =>
+              setFocus({ lat: hit.lat, lng: hit.lng, zoom: hit.zoom, key: Date.now() })
+            }
+          />
         ) : null}
         {placing || home ? (
           <LiveMap
