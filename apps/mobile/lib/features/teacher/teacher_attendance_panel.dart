@@ -82,9 +82,19 @@ class _TeacherAttendancePanelState extends ConsumerState<TeacherAttendancePanel>
 
   Future<void> _save() async {
     if (_marks.isEmpty) return;
+    final strings = ref.read(stringsProvider);
+    // Before saving, the teacher checks the names of the students newly marked absent: a wrong tap
+    // would worry a parent (owner, 26 Dec 2026).
+    final roster = ref.read(classRosterProvider(widget.sectionId)).valueOrNull ?? const [];
+    final names = {for (final st in roster) st.id: st.name(strings.lang)};
+    final newlyAbsent = [
+      for (final e in _marks.entries)
+        if (e.value == 'ABSENT' && _saved[e.key] != 'ABSENT') names[e.key] ?? '',
+    ]..removeWhere((n) => n.isEmpty);
+    if (newlyAbsent.isNotEmpty && !await _confirmAbsent(strings, newlyAbsent)) return;
+    if (!mounted) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
-    final strings = ref.read(stringsProvider);
     try {
       await ref
           .read(attendanceControllerProvider.notifier)
@@ -112,6 +122,58 @@ class _TeacherAttendancePanelState extends ConsumerState<TeacherAttendancePanel>
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Shows the absent names and asks the teacher to confirm them; true when confirmed.
+  Future<bool> _confirmAbsent(AppStrings s, List<String> names) async {
+    final today = TeacherApi.isoDate(DateTime.now()) == TeacherApi.isoDate(_date);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.f('teacher.confirmAbsentTitle', {'n': '${names.length}'})),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final name in names)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      Icon(Icons.circle, size: 9, color: TeacherColors.danger(context)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                s.t(today ? 'teacher.confirmAbsentToday' : 'teacher.confirmAbsentOtherDay'),
+                style: TextStyle(fontSize: 14, color: TeacherColors.muted(context)),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(s.t('teacher.confirmAbsentBack')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: TeacherColors.danger(context)),
+            child: Text(s.t('teacher.confirmAbsentYes')),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
   }
 
   @override

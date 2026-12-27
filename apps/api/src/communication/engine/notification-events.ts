@@ -8,6 +8,10 @@ export const NotificationEventType = {
   // Attendance
   AttendanceMarked: 'AttendanceMarked',
   StudentAbsent: 'StudentAbsent',
+  // A sent absence alert was wrong (the mark was fixed): the parents are told the child is there.
+  StudentAtSchool: 'StudentAtSchool',
+  // To the office: marked absent, but the driver had the student on the bus this morning.
+  StudentAbsentOnBus: 'StudentAbsentOnBus',
   StudentLate: 'StudentLate',
   // Staff attendance (HR) — Attendance evolution program. Distinct from the student events above:
   // these target employees/managers/HR, never parents.
@@ -71,6 +75,8 @@ export const EVENT_DEFAULTS: Record<
 > = {
   AttendanceMarked: { category: 'ATTENDANCE', priority: 'NORMAL' },
   StudentAbsent: { category: 'ATTENDANCE', priority: 'HIGH' },
+  StudentAtSchool: { category: 'ATTENDANCE', priority: 'HIGH' },
+  StudentAbsentOnBus: { category: 'ATTENDANCE', priority: 'CRITICAL' },
   StudentLate: { category: 'ATTENDANCE', priority: 'NORMAL' },
   StaffLate: { category: 'ATTENDANCE', priority: 'NORMAL' },
   StaffAbsent: { category: 'ATTENDANCE', priority: 'HIGH' },

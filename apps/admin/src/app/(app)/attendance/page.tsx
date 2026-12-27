@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Shell } from '@/components/shell';
 import {
   Button,
+  Dialog,
   EntityPicker,
   Field,
   PageHeader,
@@ -21,7 +22,7 @@ import { StatBoard, StatCard, StatLead, leadButtonClass } from '@/components/sta
 import { PersonCell, initialsOf } from '@/components/table-parts';
 import { useI18n } from '@/components/i18n-provider';
 import { loadSectionOptions } from '@/lib/pickers';
-import { attendanceApi } from '@/lib/attendance';
+import { attendanceApi, type HeldAbsenceAlert } from '@/lib/attendance';
 import { studentsApi, fullNameEn, fullNameAr, type Student } from '@/lib/people';
 import { DateValue } from '@/components/calendar/calendar';
 
@@ -44,7 +45,7 @@ const PERIODS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 export default function AttendancePage() {
   const toast = useToast();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [sectionId, setSectionId] = useState('');
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [classNumber, setPeriodIndex] = useState(1);
@@ -52,6 +53,38 @@ export default function AttendancePage() {
   const [marks, setMarks] = useState<Record<string, Status>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Marks loaded from the server, to tell which absences are new in this save. */
+  const [savedMarks, setSavedMarks] = useState<Record<string, Status>>({});
+  /** Names of the students newly marked absent, while the office confirms them. */
+  const [confirming, setConfirming] = useState<string[] | null>(null);
+  const [held, setHeld] = useState<HeldAbsenceAlert[]>([]);
+  const [answering, setAnswering] = useState<string | null>(null);
+
+  const loadHeld = useCallback(async () => {
+    try {
+      setHeld(await attendanceApi.heldAlerts());
+    } catch {
+      // Not allowed to answer held alerts (or offline): show nothing.
+      setHeld([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHeld();
+  }, [loadHeld]);
+
+  async function answerHeld(alert: HeldAbsenceAlert, action: 'send' | 'dismiss') {
+    setAnswering(alert.id);
+    try {
+      await attendanceApi.resolveHeld(alert.id, action);
+      toast.success(t(action === 'send' ? 'attendance.heldSent' : 'attendance.heldDismissed'));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      setAnswering(null);
+      void loadHeld();
+    }
+  }
 
   const load = useCallback(async () => {
     if (!sectionId) return;
@@ -65,6 +98,7 @@ export default function AttendancePage() {
       const m: Record<string, Status> = {};
       for (const r of existing) m[r.studentId] = r.status;
       setMarks(m);
+      setSavedMarks(m);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to load roster');
     } finally {
@@ -86,7 +120,17 @@ export default function AttendancePage() {
     setMarks(Object.fromEntries(roster.map((s) => [s.id, status])));
   }
 
+  /** Save, after the office checks the names of students newly marked absent. */
+  function requestSave() {
+    const newlyAbsent = roster
+      .filter((s) => marks[s.id] === 'ABSENT' && savedMarks[s.id] !== 'ABSENT')
+      .map((s) => (locale === 'ar' ? fullNameAr(s) : fullNameEn(s)));
+    if (newlyAbsent.length > 0) setConfirming(newlyAbsent);
+    else void save();
+  }
+
   async function save() {
+    setConfirming(null);
     const records = roster
       .filter((s) => marks[s.id])
       .map((s) => ({ studentId: s.id, status: marks[s.id]! }));
@@ -97,7 +141,16 @@ export default function AttendancePage() {
     setSaving(true);
     try {
       const res = await attendanceApi.mark(sectionId, date, classNumber, records);
-      toast.success(`Saved ${res.marked} mark(s)`);
+      setSavedMarks(Object.fromEntries(records.map((r) => [r.studentId, r.status])));
+      toast.success(
+        (res.alertsWaiting ?? 0) > 0 ? t('attendance.savedWaiting') : `Saved ${res.marked} mark(s)`,
+      );
+      if ((res.parentsToldAtSchool ?? 0) > 0) {
+        toast.success(
+          t('attendance.savedAtSchool').replace('{n}', String(res.parentsToldAtSchool)),
+        );
+      }
+      void loadHeld();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to save');
     } finally {
@@ -111,6 +164,49 @@ export default function AttendancePage() {
     <Shell>
       <div className="w-full space-y-6">
         <PageHeader title={t('nav.attendance')} description={t('attendance.pageHint')} />
+
+        {held.length > 0 ? (
+          <section
+            aria-labelledby="held-title"
+            className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
+          >
+            <h2 id="held-title" className="text-base font-semibold text-destructive-strong">
+              {t('attendance.heldTitle')}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('attendance.heldHint')}</p>
+            <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-card">
+              {held.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <div className="min-w-48 flex-1">
+                    <div className="font-semibold">{locale === 'ar' ? a.nameAr : a.nameEn}</div>
+                    <div className="text-sm text-muted-foreground">
+                      {locale === 'ar' ? a.classAr : a.classEn}
+                      {a.classNumber > 0
+                        ? ` · ${t('attendance.heldPeriod').replace('{n}', String(a.classNumber))}`
+                        : ''}
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={answering === a.id}
+                    onClick={() => void answerHeld(a, 'dismiss')}
+                  >
+                    {t('attendance.heldDismiss')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={answering === a.id}
+                    onClick={() => void answerHeld(a, 'send')}
+                  >
+                    {t('attendance.heldSend')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <div className="school-bar flex flex-wrap items-end gap-3">
           <Field label={t('attendance.section')} className="min-w-64 flex-1">
@@ -231,7 +327,7 @@ export default function AttendancePage() {
                   ? t('attendance.notMarkedYet').replace('{n}', String(left))
                   : t('attendance.allMarked')}
               </span>
-              <Button className="rounded-full" onClick={() => void save()} disabled={saving}>
+              <Button className="rounded-full" onClick={requestSave} disabled={saving}>
                 {saving ? t('common.saving') : t('attendance.saveAttendance')}
               </Button>
             </div>
@@ -241,6 +337,37 @@ export default function AttendancePage() {
           <p className="text-sm text-muted-foreground">{t('attendance.emptyHint')}</p>
         )}
       </div>
+      {confirming ? (
+        <Dialog
+          open
+          onClose={() => setConfirming(null)}
+          title={t('attendance.confirmAbsentTitle').replace('{n}', String(confirming.length))}
+          className="max-w-sm"
+          footer={
+            <div className="flex w-full justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirming(null)}>
+                {t('attendance.confirmAbsentBack')}
+              </Button>
+              <Button variant="destructive" size="sm" onClick={() => void save()} autoFocus>
+                {t('attendance.confirmAbsentYes')}
+              </Button>
+            </div>
+          }
+        >
+          <ul className="space-y-1 text-sm font-semibold">
+            {confirming.map((name, i) => (
+              <li key={`${name}-${i}`}>{name}</li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {t(
+              date === new Date().toISOString().slice(0, 10)
+                ? 'attendance.confirmAbsentToday'
+                : 'attendance.confirmAbsentOtherDay',
+            )}
+          </p>
+        </Dialog>
+      ) : null}
     </Shell>
   );
 }

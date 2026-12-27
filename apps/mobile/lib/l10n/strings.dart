@@ -774,6 +774,22 @@ const Map<String, Map<String, String>> _catalog = {
   'teacher.nExcused': {'en': '{n} excused', 'ar': '{n} معذور'},
   'teacher.notSavedYet': {'en': 'not saved yet', 'ar': 'لم يُحفظ بعد'},
   'teacher.saved': {'en': 'saved', 'ar': 'محفوظ'},
+  'teacher.confirmAbsentTitle': {
+    'en': 'Mark {n} absent?',
+    'ar': 'تسجيل غياب هؤلاء الطلاب ({n})؟',
+  },
+  'teacher.confirmAbsentToday': {
+    'en':
+        'Check the names. Their parents are told in 10 minutes. If you fix a mark before then, nothing is sent.',
+    'ar':
+        'تأكد من الأسماء. يصل تنبيه الغياب إلى أولياء الأمور بعد 10 دقائق، وإذا صحّحت التسجيل قبل ذلك فلن يُرسل شيء.',
+  },
+  'teacher.confirmAbsentOtherDay': {
+    'en': 'Check the names. This is not today, so no parent is told.',
+    'ar': 'تأكد من الأسماء. هذا ليس اليوم، لذلك لن يُبلَّغ أي وليّ أمر.',
+  },
+  'teacher.confirmAbsentYes': {'en': 'Yes, absent', 'ar': 'نعم، غائبون'},
+  'teacher.confirmAbsentBack': {'en': 'Go back', 'ar': 'رجوع'},
   'teacher.tapAWord': {'en': 'Tap a word for each student', 'ar': 'اختر حالة لكل طالب'},
   'teacher.day': {'en': 'Day', 'ar': 'اليوم'},
   'teacher.new': {'en': 'New', 'ar': 'جديد'},
