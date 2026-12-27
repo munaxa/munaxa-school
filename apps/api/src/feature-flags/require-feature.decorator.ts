@@ -9,6 +9,10 @@ export const FeatureFlagKey = {
   INVENTORY_MANAGEMENT: 'inventory_management',
   SCHOOL_CLINIC: 'school_clinic',
   E_INVOICING: 'e_invoicing',
+  // The extra HR pages (also need the plan, see MODULE_PLAN_FEATURE).
+  RECRUITMENT: 'recruitment',
+  PERFORMANCE: 'performance',
+  TRAINING: 'training',
 } as const;
 
 export type FeatureFlagKey = (typeof FeatureFlagKey)[keyof typeof FeatureFlagKey];

@@ -36,6 +36,7 @@ import {
   leaveApi,
 } from '@/lib/people';
 import { SchoolStat } from '@/components/classroom';
+import { useModulesOn } from '@/lib/advanced';
 import { DateValue } from '@/components/calendar/calendar';
 
 const LEAVE_TONE: Record<StaffLeaveStatus, 'default' | 'success' | 'warning' | 'danger' | 'muted'> =
@@ -61,6 +62,8 @@ export default function MyHrPage() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ leaveTypeId: '', startDate: '', endDate: '', reason: '' });
   const [busy, setBusy] = useState(false);
+  // Staff training is an optional module: its card shows only once the school switches it on.
+  const trainingOn = useModulesOn()?.has('training') === true;
 
   const load = useCallback(async () => {
     try {
@@ -310,13 +313,15 @@ export default function MyHrPage() {
           </Card>
         ) : null}
 
-        <div className="grid gap-6 sm:grid-cols-3">
+        <div className={`grid gap-6 ${trainingOn ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
           <SummaryCard title={t('hr.tabAttendance')} count={attendance.length} />
           <SummaryCard
             title={t('hr.assignedAssets')}
             count={assets.filter((a) => !a.returnedAt).length}
           />
-          <SummaryCard title={t('hr.trainingRecords')} count={training.length} />
+          {trainingOn ? (
+            <SummaryCard title={t('hr.trainingRecords')} count={training.length} />
+          ) : null}
         </div>
       </div>
     </Shell>

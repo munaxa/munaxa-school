@@ -49,6 +49,13 @@ describe('HR self-service & manager portal (e2e)', () => {
         data: { id: TENANT, name: 'hress', slug: 'hress', status: 'ACTIVE' },
       });
       await rbac.provisionTenantRoles(tx, TENANT);
+      // Performance reviews and staff training are optional modules, off until switched on.
+      await tx.featureFlag.createMany({
+        data: [
+          { tenantId: TENANT, key: 'performance', enabled: true },
+          { tenantId: TENANT, key: 'training', enabled: true },
+        ],
+      });
       const ids: Record<string, string> = {};
       for (const [email, role] of [
         ['admin@hress.example', RoleKey.SchoolAdmin],

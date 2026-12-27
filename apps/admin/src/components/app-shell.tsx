@@ -21,7 +21,7 @@ import {
 } from '@munaxa/ui';
 import { displayOf, logout, type Principal } from '@/lib/auth';
 import { clearPrincipalCache } from '@/lib/session';
-import { advancedApi, moduleIsOn } from '@/lib/advanced';
+import { advancedApi } from '@/lib/advanced';
 import { useCurrentYear } from './current-year-provider';
 import { ThemeLocaleToggle } from './theme-locale-toggle';
 import { GlobalSearch } from './global-search';
@@ -111,12 +111,14 @@ const NAV_GROUPS: NavGroup[] = [
         labelKey: 'nav.performance',
         icon: 'employees',
         perm: 'performance:read',
+        flag: 'performance',
       },
       {
         href: '/people/training',
         labelKey: 'nav.training',
         icon: 'employees',
         perm: 'training:read',
+        flag: 'training',
       },
       { href: '/people/assets', labelKey: 'nav.assets', icon: 'inventory', perm: 'asset:read' },
       {
@@ -124,6 +126,7 @@ const NAV_GROUPS: NavGroup[] = [
         labelKey: 'nav.recruitment',
         icon: 'enrollment',
         perm: 'recruitment:read',
+        flag: 'recruitment',
       },
       { href: '/people/cards', labelKey: 'nav.cards', icon: 'cards', perm: 'card:read' },
     ],
@@ -343,11 +346,13 @@ export function AppShell({
   const canSee = (i: NavItem) =>
     (!i.perm || held.has(i.perm)) && (!i.flag || flags?.[i.flag] === true);
 
-  // Load feature flags so disabled modules drop out of the navigation entirely.
+  // Load the modules that work (switched on and in the plan) so the rest drop out of the
+  // navigation entirely. Read from /feature-flags/on, which every signed-in user may read, so
+  // staff who cannot manage the switches (HR, fleet, library) still see the modules that are on.
   useEffect(() => {
     advancedApi
-      .flags()
-      .then((list) => setFlags(Object.fromEntries(list.map((f) => [f.key, moduleIsOn(f)]))))
+      .modulesOn()
+      .then((keys) => setFlags(Object.fromEntries(keys.map((k) => [k, true]))))
       .catch(() => setFlags({}));
   }, []);
 

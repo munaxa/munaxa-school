@@ -17,6 +17,16 @@ export class FeatureFlagController {
     return this.service.list();
   }
 
+  /**
+   * The keys of the optional modules that work for this school right now (switched on and, where
+   * the plan decides, in the plan). Any signed-in user may read it: the menu uses it to show only
+   * modules that work, for staff who cannot manage the switches. Keys only, no settings.
+   */
+  @Get('on')
+  modulesOn() {
+    return this.service.modulesOn();
+  }
+
   @Put(':key')
   @RequirePermissions(Permission.FEATUREFLAG_MANAGE)
   set(@Param('key') key: string, @Body() dto: SetFeatureFlagDto) {

@@ -8,10 +8,13 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
+import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
+import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
 import { PerformanceService } from './performance.service';
 import {
   CreatePerformanceCycleDto,
@@ -26,6 +29,8 @@ import {
 @ApiTags('performance')
 @ApiBearerAuth()
 @Controller({ path: 'hr', version: '1' })
+@UseGuards(FeatureFlagGuard)
+@RequireFeature(FeatureFlagKey.PERFORMANCE)
 export class PerformanceController {
   constructor(private readonly service: PerformanceService) {}
 
@@ -105,6 +110,8 @@ export class PerformanceController {
 @ApiTags('performance')
 @ApiBearerAuth()
 @Controller({ path: 'employees/:employeeId', version: '1' })
+@UseGuards(FeatureFlagGuard)
+@RequireFeature(FeatureFlagKey.PERFORMANCE)
 export class EmployeePerformanceController {
   constructor(private readonly service: PerformanceService) {}
 

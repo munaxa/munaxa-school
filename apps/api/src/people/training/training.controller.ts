@@ -9,10 +9,13 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
+import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
+import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
 import { TrainingService } from './training.service';
 import {
   CreateTrainingCourseDto,
@@ -26,6 +29,8 @@ import {
 @ApiTags('training')
 @ApiBearerAuth()
 @Controller({ path: 'hr', version: '1' })
+@UseGuards(FeatureFlagGuard)
+@RequireFeature(FeatureFlagKey.TRAINING)
 export class TrainingController {
   constructor(private readonly service: TrainingService) {}
 
@@ -80,6 +85,8 @@ export class TrainingController {
 @ApiTags('training')
 @ApiBearerAuth()
 @Controller({ path: 'employees/:employeeId/training-records', version: '1' })
+@UseGuards(FeatureFlagGuard)
+@RequireFeature(FeatureFlagKey.TRAINING)
 export class EmployeeTrainingController {
   constructor(private readonly service: TrainingService) {}
 

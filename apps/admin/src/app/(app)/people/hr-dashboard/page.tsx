@@ -17,6 +17,7 @@ import {
 import { hrDashboardApi, type HrAlert, type HrDashboard } from '@/lib/people';
 import { SchoolStat } from '@/components/classroom';
 import { StatBoard, StatLead } from '@/components/stat-board';
+import { useModulesOn } from '@/lib/advanced';
 
 export default function HrDashboardPage() {
   const { t } = useI18n();
@@ -24,6 +25,10 @@ export default function HrDashboardPage() {
   const [data, setData] = useState<HrDashboard | null>(null);
   const [alerts, setAlerts] = useState<HrAlert[]>([]);
   const [loading, setLoading] = useState(true);
+  // Recruitment and performance are optional modules: their numbers show only once switched on.
+  const modulesOn = useModulesOn();
+  const recruitmentOn = modulesOn?.has('recruitment') === true;
+  const performanceOn = modulesOn?.has('performance') === true;
 
   const load = useCallback(async () => {
     try {
@@ -99,12 +104,20 @@ export default function HrDashboardPage() {
           }
         >
           <Stat label={t('hr.headcount')} value={data.headcount.total} />
-          <Stat label={t('hr.openPostings')} value={data.recruitment.openPostings} />
-          <Stat label={t('hr.reviewsAwaitingAck')} value={data.performance.reviewsAwaitingAck} />
+          {recruitmentOn ? (
+            <Stat label={t('hr.openPostings')} value={data.recruitment.openPostings} />
+          ) : null}
+          {performanceOn ? (
+            <Stat label={t('hr.reviewsAwaitingAck')} value={data.performance.reviewsAwaitingAck} />
+          ) : null}
           <Stat label={t('hr.assetsAssigned')} value={data.assets.assigned} />
           <Stat label={t('hr.assetsAvailable')} value={data.assets.available} />
-          <Stat label={t('hr.activeApplicants')} value={data.recruitment.activeApplicants} />
-          <Stat label={t('hr.activeCycles')} value={data.performance.activeCycles} />
+          {recruitmentOn ? (
+            <Stat label={t('hr.activeApplicants')} value={data.recruitment.activeApplicants} />
+          ) : null}
+          {performanceOn ? (
+            <Stat label={t('hr.activeCycles')} value={data.performance.activeCycles} />
+          ) : null}
         </StatBoard>
 
         <div className="grid gap-4 lg:grid-cols-2">

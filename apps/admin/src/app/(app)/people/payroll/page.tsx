@@ -48,6 +48,7 @@ export default function PayrollPrepPage() {
       <div className="w-full space-y-6">
         <PageTitle
           title={t('hr.payrollPrep')}
+          subtitle={t('hr.payrollSheetNote')}
           back={{ href: '/people/employees', label: t('nav.hr') }}
         />
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { authFetch } from './auth';
 
 export interface FeatureFlag {
@@ -36,6 +37,22 @@ export const ADVANCED_MODULES: AdvancedModuleDef[] = [
     label: 'School Clinic',
     description: 'Clinic visits and medical records',
   },
+  // The extra HR pages: hidden until the school switches them on (and its plan includes them).
+  {
+    key: 'recruitment',
+    label: 'Recruitment',
+    description: 'Job postings, applicants, interviews and hiring',
+  },
+  {
+    key: 'performance',
+    label: 'Performance reviews',
+    description: 'Review cycles, staff reviews and goals',
+  },
+  {
+    key: 'training',
+    label: 'Staff training',
+    description: 'Training courses and staff training records',
+  },
 ];
 
 async function json<T>(res: Response): Promise<T> {
@@ -49,6 +66,9 @@ async function json<T>(res: Response): Promise<T> {
 
 export const advancedApi = {
   flags: () => authFetch('/feature-flags').then((r) => json<FeatureFlag[]>(r)),
+
+  /** Keys of the modules that work for this school now; readable by every signed-in user. */
+  modulesOn: () => authFetch('/feature-flags/on').then((r) => json<string[]>(r)),
 
   setFlag: (key: string, enabled: boolean) =>
     authFetch(`/feature-flags/${key}`, {
@@ -270,3 +290,22 @@ export const clinicApi = {
       body: JSON.stringify(data),
     }).then((r) => json<MedicalRecord>(r)),
 };
+
+/**
+ * The optional modules that work for this school (switched on and in the plan), as a set; `null`
+ * while loading. Fails closed: on an error nothing counts as on, so optional pages stay hidden.
+ */
+export function useModulesOn(): Set<string> | null {
+  const [on, setOn] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    let live = true;
+    advancedApi
+      .modulesOn()
+      .then((keys) => live && setOn(new Set(keys)))
+      .catch(() => live && setOn(new Set()));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return on;
+}
