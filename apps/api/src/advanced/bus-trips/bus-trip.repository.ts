@@ -313,7 +313,9 @@ export class BusTripRepository extends TenantRepository {
     const keys = routeOrder(stops, homes, savedKeys, school);
     const order = new Map<string, number>();
     const stopById = new Map(stops.map((st) => [st.id, st]));
-    const homeById = new Map(homes.map((h) => [homeStopId(h.studentId), h]));
+    // By student id (the riders look a child's home up by it); the list's keys are home stop ids.
+    const homeById = new Map(homes.map((h) => [h.studentId, h]));
+    const homeByKey = new Map(homes.map((h) => [homeStopId(h.studentId), h]));
     const list: RoutePlan['stops'] = [];
     for (const [i, key] of keys.entries()) {
       const at = i + 1;
@@ -322,7 +324,7 @@ export class BusTripRepository extends TenantRepository {
         order.set(st.id, at);
         list.push({ ...st, sequence: at, home: false, student: null });
       } else {
-        const h = homeById.get(key);
+        const h = homeByKey.get(key);
         if (!h) continue;
         const id = key;
         order.set(id, at);

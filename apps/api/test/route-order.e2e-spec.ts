@@ -226,6 +226,9 @@ describe('Route order (e2e)', () => {
     const row = await withPlatform(prisma, (tx) =>
       tx.busRouteOrder.findFirst({ where: { routeId } }),
     );
+    const placed = await withPlatform(prisma, (tx) =>
+      tx.busStop.findFirstOrThrow({ where: { id: stopId }, select: { lat: true, lng: true } }),
+    );
     expect(row).not.toHaveProperty('path');
     expect(row).not.toHaveProperty('draftPath');
     await http()
@@ -236,6 +239,12 @@ describe('Route order (e2e)', () => {
     const after = await http().get(url()).set(auth('admin')).expect(200);
     expect(after.body.saved.changes.moved.map((e: { key: string }) => e.key)).toEqual([stopId]);
     expect(after.body.saved.distanceMetres).toBeNull();
+    // Put it back, so the later orders stay as they were.
+    await http()
+      .patch(`/api/v1/bus/routes/stops/${stopId}/location`)
+      .set(auth('admin'))
+      .send({ lat: placed.lat, lng: placed.lng })
+      .expect(200);
   });
 
   it('places a child added later and tells the office the route changed', async () => {
