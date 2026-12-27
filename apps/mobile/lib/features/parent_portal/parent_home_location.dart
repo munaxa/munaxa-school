@@ -92,12 +92,8 @@ typedef HomePickerMapBuilder =
 
 final homePickerMapBuilderProvider = Provider<HomePickerMapBuilder>(
   (ref) =>
-      (context, start, anchor, maxMetres, onMoved) => _LiveHomeMap(
-        start: start,
-        anchor: anchor,
-        maxMetres: maxMetres,
-        onMoved: onMoved,
-      ),
+      (context, start, anchor, maxMetres, onMoved) =>
+          _LiveHomeMap(start: start, anchor: anchor, maxMetres: maxMetres, onMoved: onMoved),
 );
 
 /// Move the map until the pin is on the home, then Save. Within 2 km of the school's point.
@@ -164,7 +160,8 @@ class _HomePickerScreenState extends ConsumerState<HomePickerScreen> {
     final mapBuilder = ref.watch(homePickerMapBuilderProvider);
     final anchor = _anchor;
     final tooFar = _tooFar;
-    final km = fmt.decimal1(_max / 1000);
+    // "2 km", not "2.0 km".
+    final km = _max % 1000 == 0 ? fmt.number((_max / 1000).round()) : fmt.decimal1(_max / 1000);
     return Scaffold(
       appBar: AppBar(title: Text(s.t('home.title'))),
       body: Stack(
