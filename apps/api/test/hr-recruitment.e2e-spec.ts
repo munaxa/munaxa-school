@@ -81,6 +81,28 @@ describe('HR recruitment (e2e)', () => {
   let postingId: string;
   let applicantId: string;
 
+  it('is off until the school switches it on (optional module, owner 27 Dec 2026)', async () => {
+    await http().get('/api/v1/hr/job-postings').set(auth(adminToken)).expect(403);
+    // Any signed-in user can read which modules are on (the menu uses it), but not switch them.
+    const before = await http().get('/api/v1/feature-flags/on').set(auth(teacherToken)).expect(200);
+    expect(before.body).not.toContain('recruitment');
+    await http()
+      .put('/api/v1/feature-flags/recruitment')
+      .set(auth(teacherToken))
+      .send({ enabled: true })
+      .expect(403);
+
+    await http()
+      .put('/api/v1/feature-flags/recruitment')
+      .set(auth(adminToken))
+      .send({ enabled: true })
+      .expect(200);
+    const after = await http().get('/api/v1/feature-flags/on').set(auth(teacherToken)).expect(200);
+    expect(after.body).toContain('recruitment');
+    expect(after.body).not.toContain('performance');
+    await http().get('/api/v1/hr/job-postings').set(auth(adminToken)).expect(200);
+  });
+
   it('creates an open posting and an applicant', async () => {
     const posting = await http()
       .post('/api/v1/hr/job-postings')

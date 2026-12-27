@@ -1,7 +1,18 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
+import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
+import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
 import { SelfServiceService } from './self-service.service';
 import { CreateLeaveRequestDto, DecideLeaveRequestDto } from '../leave/leave.dto';
 import { ListAttendanceQueryDto } from '../attendance/attendance.dto';
@@ -56,18 +67,24 @@ export class EssController {
   }
 
   @Get('training')
+  @UseGuards(FeatureFlagGuard)
+  @RequireFeature(FeatureFlagKey.TRAINING)
   @RequirePermissions(Permission.ESS_READ)
   training() {
     return this.service.myTraining();
   }
 
   @Get('reviews')
+  @UseGuards(FeatureFlagGuard)
+  @RequireFeature(FeatureFlagKey.PERFORMANCE)
   @RequirePermissions(Permission.ESS_READ)
   reviews() {
     return this.service.myReviews();
   }
 
   @Post('reviews/:id/acknowledge')
+  @UseGuards(FeatureFlagGuard)
+  @RequireFeature(FeatureFlagKey.PERFORMANCE)
   @RequirePermissions(Permission.ESS_READ)
   acknowledge(@Param('id', ParseUUIDPipe) id: string) {
     return this.service.acknowledgeReview(id);

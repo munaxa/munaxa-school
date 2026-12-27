@@ -115,6 +115,22 @@ describe('HR dashboard & alerts (e2e)', () => {
     expect(probation.employeeName).toContain('Dana');
   });
 
+  it('says nothing about recruitment while the module is off (optional module, 27 Dec 2026)', async () => {
+    await withPlatform(prisma, (tx) =>
+      tx.jobPosting.create({ data: { tenantId: TENANT, title: 'Art Teacher', status: 'OPEN' } }),
+    );
+    const off = await http().get('/api/v1/hr/dashboard').set(auth(adminToken)).expect(200);
+    expect(off.body.recruitment.openPostings).toBe(0);
+
+    await http()
+      .put('/api/v1/feature-flags/recruitment')
+      .set(auth(adminToken))
+      .send({ enabled: true })
+      .expect(200);
+    const on = await http().get('/api/v1/hr/dashboard').set(auth(adminToken)).expect(200);
+    expect(on.body.recruitment.openPostings).toBe(1);
+  });
+
   it('exports the headcount roster as CSV', async () => {
     const res = await http()
       .get('/api/v1/hr/dashboard/roster/export?format=csv')

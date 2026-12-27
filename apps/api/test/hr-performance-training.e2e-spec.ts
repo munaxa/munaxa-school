@@ -45,6 +45,13 @@ describe('HR performance & training (e2e)', () => {
         data: { id: TENANT, name: 'hrpt', slug: 'hrpt', status: 'ACTIVE' },
       });
       await rbac.provisionTenantRoles(tx, TENANT);
+      // Performance reviews and staff training are optional modules, off until switched on.
+      await tx.featureFlag.createMany({
+        data: [
+          { tenantId: TENANT, key: 'performance', enabled: true },
+          { tenantId: TENANT, key: 'training', enabled: true },
+        ],
+      });
       for (const [email, role] of [
         ['admin@hrpt.example', RoleKey.SchoolAdmin],
         ['teacher@hrpt.example', RoleKey.Teacher],

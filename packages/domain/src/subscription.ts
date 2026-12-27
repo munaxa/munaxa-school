@@ -113,6 +113,15 @@ export const PlanFeature = {
    * itself; the plan decides whether the school may switch it on at all.
    */
   BUS_TRACKING: 'bus_tracking',
+  /**
+   * The extra HR pages most schools do not need: recruitment (job postings, applicants,
+   * interviews), performance reviews and staff training. Each is also an optional module the
+   * school switches on itself (off by default); the plan decides whether it may. Staff records,
+   * leave, staff attendance, assets and the payroll sheet are core and never gated.
+   */
+  RECRUITMENT: 'recruitment',
+  PERFORMANCE: 'performance',
+  TRAINING: 'training',
 } as const;
 export type PlanFeature = (typeof PlanFeature)[keyof typeof PlanFeature];
 
@@ -133,6 +142,9 @@ export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
   [PlanFeature.ENTERPRISE_AI]: 'Enterprise AI',
   [PlanFeature.BRANDING]: 'Custom branding',
   [PlanFeature.BUS_TRACKING]: 'Bus tracking and driver app',
+  [PlanFeature.RECRUITMENT]: 'Recruitment',
+  [PlanFeature.PERFORMANCE]: 'Performance reviews',
+  [PlanFeature.TRAINING]: 'Staff training',
 };
 
 /**
@@ -143,6 +155,9 @@ export const PLAN_FEATURE_LABELS: Record<PlanFeature, string> = {
  */
 export const MODULE_PLAN_FEATURE: Readonly<Record<string, PlanFeature>> = {
   bus_tracking: PlanFeature.BUS_TRACKING,
+  recruitment: PlanFeature.RECRUITMENT,
+  performance: PlanFeature.PERFORMANCE,
+  training: PlanFeature.TRAINING,
 };
 
 /** The plan capability a module also needs, or `undefined` when the plan does not decide it. */
@@ -196,7 +211,7 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
     tier: PlanTier.PROFESSIONAL,
     name: 'Professional',
     description:
-      'Up to 5 campuses and 1,500 students, unlimited staff. Advanced reports, API, AI Assistant, SSO, JoFotara and bus tracking.',
+      'Up to 5 campuses and 1,500 students, unlimited staff. Advanced reports, API, AI Assistant, SSO, JoFotara, bus tracking, recruitment, performance reviews and staff training.',
     sortOrder: 2,
     limits: { maxStudents: 1500, maxCampuses: 5, maxStaff: null, storageGb: 100 },
     features: [
@@ -208,6 +223,9 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
       PlanFeature.AUTOMATION,
       PlanFeature.BRANDING,
       PlanFeature.BUS_TRACKING,
+      PlanFeature.RECRUITMENT,
+      PlanFeature.PERFORMANCE,
+      PlanFeature.TRAINING,
     ],
   },
   [PlanTier.ENTERPRISE]: {
@@ -226,6 +244,9 @@ export const PLAN_CATALOG: Record<PlanTier, PlanDefinition> = {
       PlanFeature.AUTOMATION,
       PlanFeature.BRANDING,
       PlanFeature.BUS_TRACKING,
+      PlanFeature.RECRUITMENT,
+      PlanFeature.PERFORMANCE,
+      PlanFeature.TRAINING,
       PlanFeature.WHITE_LABEL,
       PlanFeature.CUSTOM_INTEGRATIONS,
       PlanFeature.DEDICATED_SUPPORT,

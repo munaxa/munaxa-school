@@ -40,6 +40,16 @@ export class FeatureFlagService {
     return views.sort((a, b) => a.key.localeCompare(b.key));
   }
 
+  /** Keys of the modules that work: switched on and allowed by the plan. */
+  async modulesOn(): Promise<string[]> {
+    const flags = await this.repo.findAll();
+    const on: string[] = [];
+    for (const flag of flags) {
+      if (flag.enabled && (await this.includedInPlan(flag.key))) on.push(flag.key);
+    }
+    return on.sort();
+  }
+
   async set(key: string, dto: SetFeatureFlagDto): Promise<FeatureFlag> {
     // Switching a module off is always allowed; switching on needs the plan to include it.
     if (dto.enabled) await this.assertIncludedInPlan(key);

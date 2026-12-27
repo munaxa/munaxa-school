@@ -9,10 +9,13 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
 import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
+import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
+import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
 import { RecruitmentService } from './recruitment.service';
 import {
   CreateApplicantDto,
@@ -29,6 +32,8 @@ import {
 @ApiTags('recruitment')
 @ApiBearerAuth()
 @Controller({ path: 'hr', version: '1' })
+@UseGuards(FeatureFlagGuard)
+@RequireFeature(FeatureFlagKey.RECRUITMENT)
 export class RecruitmentController {
   constructor(private readonly service: RecruitmentService) {}
 

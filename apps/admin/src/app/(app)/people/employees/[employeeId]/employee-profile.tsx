@@ -39,6 +39,7 @@ import {
   type Employee,
   type Position,
 } from '@/lib/people';
+import { useModulesOn } from '@/lib/advanced';
 import { EmployeeEditor } from '../employee-editor';
 import { ContractsTab } from './tabs/contracts-tab';
 import { DocumentsTab } from './tabs/documents-tab';
@@ -104,10 +105,12 @@ export function EmployeeProfile() {
   const canLeaveApprove = can('staff-leave:approve');
   const canAttendanceRead = can('staff-attendance:read');
   const canAttendanceManage = can('staff-attendance:manage');
-  const canPerformanceRead = can('performance:read');
-  const canPerformanceManage = can('performance:manage');
-  const canTrainingRead = can('training:read');
-  const canTrainingManage = can('training:manage');
+  // Performance and training are optional modules: their tabs show only once switched on.
+  const modulesOn = useModulesOn();
+  const canPerformanceRead = can('performance:read') && modulesOn?.has('performance') === true;
+  const canPerformanceManage = canPerformanceRead && can('performance:manage');
+  const canTrainingRead = can('training:read') && modulesOn?.has('training') === true;
+  const canTrainingManage = canTrainingRead && can('training:manage');
   const canAssetRead = can('asset:read');
   const canAssetManage = can('asset:manage');
 
