@@ -419,7 +419,7 @@ export function FinanceTab({
             <Stat
               label="Outstanding"
               value={num(totals.outstanding)}
-              tone={Number(totals.outstanding) > 0 ? 'text-accent-warm' : ''}
+              tone={Number(totals.outstanding) > 0 ? 'text-warning-strong' : ''}
             />
             <Stat label="Paid" value={num(totals.paid)} />
             <Stat label="Discounts" value={num(totals.discounts)} />
@@ -975,7 +975,11 @@ function CollectionsPanel({
         {/* Overdue snapshot — the numbers the officer works from. */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
           <Stat label="Outstanding" value={num(s.outstanding)} />
-          <Stat label="Overdue" value={num(s.overdue)} tone={overdue ? 'text-accent-warm' : ''} />
+          <Stat
+            label="Overdue"
+            value={num(s.overdue)}
+            tone={overdue ? 'text-destructive-strong' : ''}
+          />
           <Stat label="Overdue items" value={String(s.overdueCount)} />
           <Stat
             label="Oldest overdue"
@@ -1183,7 +1187,9 @@ function ChargeNode({
         <div className="flex items-center gap-4 text-sm">
           <span className="text-muted-foreground">Net {num(cv.net)}</span>
           <span
-            className={Number(cv.balance) > 0 ? 'font-semibold text-accent-warm' : 'font-semibold'}
+            className={
+              Number(cv.balance) > 0 ? 'font-semibold text-warning-strong' : 'font-semibold'
+            }
           >
             Out {num(cv.balance)}
           </span>
@@ -1279,13 +1285,18 @@ function ChargeNode({
                 {cv.installments.map((inst) => (
                   <TR key={inst.id}>
                     <TD>{inst.seq}</TD>
-                    <TD>{dateStr(inst.dueDate)}</TD>
+                    {/* A late instalment reads red (owner, 27 Dec). */}
+                    <TD className={inst.overdue ? 'font-semibold text-destructive-strong' : ''}>
+                      {dateStr(inst.dueDate)}
+                    </TD>
                     <TD>{num(inst.amount)}</TD>
                     <TD>{num(inst.paid)}</TD>
-                    <TD>{num(inst.balance)}</TD>
+                    <TD className={inst.overdue ? 'font-semibold text-destructive-strong' : ''}>
+                      {num(inst.balance)}
+                    </TD>
                     <TD>
                       <Badge tone={installmentTone(inst)}>
-                        {inst.overdue ? 'OVERDUE' : inst.status}
+                        {inst.overdue ? 'Overdue' : humanStatus(inst.status)}
                       </Badge>
                     </TD>
                   </TR>

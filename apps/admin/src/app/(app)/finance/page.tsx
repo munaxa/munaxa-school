@@ -312,34 +312,45 @@ function FinanceWorkspace() {
             </div>
 
             {/* Account totals — the default view */}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {/* Each card as wide as its own figure (owner, 27 Dec: not all the same size). */}
+            <div className="flex flex-wrap gap-4 [&>*]:grow">
               <Metric label="Total charges" value={jod(dashboard.summary.netCharged)} />
               <Metric label="Total paid" value={jod(dashboard.summary.paid)} />
-              <Metric label="Outstanding" value={jod(dashboard.summary.outstanding)} />
+              <Metric
+                label="Outstanding"
+                value={jod(dashboard.summary.outstanding)}
+                {...(Number(dashboard.summary.outstanding) > 0 ? { tone: 'warning' as const } : {})}
+              />
               <Metric label="Credit balance" value={jod(dashboard.summary.creditBalance)} />
+              {/* Amount as the figure, the day on the line under the label: both together did not
+                  fit one card and ran out of it. */}
               <Metric
                 label="Next due"
-                value={
-                  dashboard.summary.nextDue
-                    ? `${jod(dashboard.summary.nextDue.amount)} · ${dateStr(dashboard.summary.nextDue.dueDate)}`
-                    : '—'
-                }
+                value={dashboard.summary.nextDue ? jod(dashboard.summary.nextDue.amount) : '—'}
+                {...(dashboard.summary.nextDue
+                  ? { hint: `Due ${dateStr(dashboard.summary.nextDue.dueDate)}` }
+                  : {})}
               />
               <Metric
                 label="Last payment"
                 value={
-                  dashboard.summary.lastPayment
-                    ? `${jod(dashboard.summary.lastPayment.amount)} · ${dateStr(dashboard.summary.lastPayment.date)}`
-                    : '—'
+                  dashboard.summary.lastPayment ? jod(dashboard.summary.lastPayment.amount) : '—'
+                }
+                {...(dashboard.summary.lastPayment
+                  ? { hint: `Paid ${dateStr(dashboard.summary.lastPayment.date)}` }
+                  : {})}
+              />
+              <SchoolStat
+                className="basis-[16rem]"
+                label="Collection status"
+                value={
+                  <Badge tone={COLLECTION_TONE[dashboard.summary.collectionStatus] ?? 'muted'}>
+                    {dashboard.summary.collectionStatus === 'NONE'
+                      ? 'Normal'
+                      : humanStatus(dashboard.summary.collectionStatus)}
+                  </Badge>
                 }
               />
-              <MetricNode label="Collection status">
-                <Badge tone={COLLECTION_TONE[dashboard.summary.collectionStatus] ?? 'muted'}>
-                  {dashboard.summary.collectionStatus === 'NONE'
-                    ? 'Normal'
-                    : humanStatus(dashboard.summary.collectionStatus)}
-                </Badge>
-              </MetricNode>
               <Metric label="Students" value={String(dashboard.summary.childrenCount)} />
             </div>
 
@@ -445,7 +456,15 @@ function BillingScheduleCard({ schedule }: { schedule: BillingSchedule }) {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Billing schedule</CardTitle>
         <span className="text-sm text-muted-foreground">
-          Outstanding {jod(schedule.totals.balance)} of {jod(schedule.totals.amount)}
+          Outstanding{' '}
+          <span
+            className={
+              Number(schedule.totals.balance) > 0 ? 'font-semibold text-warning-strong' : ''
+            }
+          >
+            {jod(schedule.totals.balance)}
+          </span>{' '}
+          of {jod(schedule.totals.amount)}
         </span>
       </CardHeader>
       <CardContent>
@@ -493,16 +512,18 @@ function FragmentRow({
   isOpen: boolean;
   onToggle: () => void;
 }) {
+  // A late instalment reads red: its day and what is still owed on it (owner, 27 Dec).
+  const late = row.status === 'OVERDUE' ? 'font-semibold text-destructive-strong' : '';
   return (
     <>
       <TR className="cursor-pointer" onClick={onToggle}>
-        <TD>
+        <TD className={late}>
           <span className="me-2 text-muted-foreground">{isOpen ? '▼' : '▶'}</span>
           {row.dueDate ? dateStr(row.dueDate) : 'Undated'}
         </TD>
         <TD>{jod(row.amount)}</TD>
         <TD>{jod(row.paid)}</TD>
-        <TD>{jod(row.balance)}</TD>
+        <TD className={late}>{jod(row.balance)}</TD>
         <TD>
           <Badge tone={SCHEDULE_TONE[row.status]}>{humanStatus(row.status)}</Badge>
         </TD>
@@ -515,7 +536,13 @@ function FragmentRow({
             </TD>
             <TD className="text-sm">{jod(l.amount)}</TD>
             <TD className="text-sm">{jod(l.paid)}</TD>
-            <TD className="text-sm">{jod(l.balance)}</TD>
+            <TD
+              className={
+                l.status === 'OVERDUE' ? 'text-sm font-semibold text-destructive-strong' : 'text-sm'
+              }
+            >
+              {jod(l.balance)}
+            </TD>
             <TD>
               <Badge tone={SCHEDULE_TONE[l.status]}>{humanStatus(l.status)}</Badge>
             </TD>
@@ -684,18 +711,26 @@ function FinanceDashboardPanel({
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
-  return <SchoolStat label={label} value={value} />;
-}
-
-function MetricNode({ label, children }: { label: string; children: React.ReactNode }) {
+function Metric({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: 'warning' | 'danger';
+}) {
+  // A money figure starts wider than a count, so the cards differ in size and each still fits.
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
-        {children}
-      </CardContent>
-    </Card>
+    <SchoolStat
+      label={label}
+      value={value}
+      className={value.length > 8 ? 'basis-[18rem]' : 'basis-[12rem]'}
+      {...(hint ? { hint } : {})}
+      {...(tone ? { tone } : {})}
+    />
   );
 }
 
