@@ -1,0 +1,5 @@
+# GitHub-hosted runner labels newer than actionlint 1.7.7 knows about.
+self-hosted-runner:
+  labels:
+    # Intel macOS 15 (GitHub-hosted), used by mobile-testing-iphone.yml as in munaxa-work.
+    - macos-15-intel
