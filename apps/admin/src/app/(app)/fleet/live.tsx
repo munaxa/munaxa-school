@@ -19,6 +19,7 @@ import {
 import {
   LIVE_REFRESH_MS,
   busLiveApi,
+  routeOrderApi,
   driverName,
   type LiveBus,
   type TripSummary,
@@ -26,6 +27,7 @@ import {
 import type { MapFocus, MapStop } from './live-map';
 import type { TransportData } from './lib';
 import { AddStopForm, StopStudentsDialog } from './stops';
+import { RouteOrderPanel, type RoutePreview } from './route-order';
 import { busApi, type BusStop } from '@/lib/bus';
 import { DateValue } from '@/components/calendar/calendar';
 
@@ -72,6 +74,9 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
   const [placingStop, setPlacingStop] = useState<string | null>(null);
   const [placed, setPlaced] = useState<Record<string, { lat: number; lng: number }>>({});
   const [studentsOf, setStudentsOf] = useState<BusStop | null>(null);
+  const [placingSchool, setPlacingSchool] = useState(false);
+  const [schoolKey, setSchoolKey] = useState(0);
+  const [preview, setPreview] = useState<RoutePreview | null>(null);
 
   const [day, setDay] = useState(todayValue);
   const [trips, setTrips] = useState<TripSummary[] | null>(null);
@@ -168,6 +173,8 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
   );
   // On the map: the chosen route's stops, or every placed stop.
   const mapStops: MapStop[] = useMemo(() => {
+    // The route's order, numbered, while a route is chosen.
+    if (routeId && preview) return preview.stops;
     const all = routeId
       ? routeStops
       : Object.values(data.stopsByRoute)
@@ -176,12 +183,23 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
     return all.flatMap((s) =>
       s.lat !== null && s.lng !== null ? [{ id: s.id, name: s.name, lat: s.lat, lng: s.lng }] : [],
     );
-  }, [routeId, routeStops, data.stopsByRoute, placed]);
+  }, [routeId, routeStops, data.stopsByRoute, placed, preview]);
 
   const placingName = routeStops.find((s) => s.id === placingStop)?.name ?? '';
 
   const pick = useCallback(
     async (lat: number, lng: number) => {
+      if (placingSchool) {
+        setPlacingSchool(false);
+        try {
+          await routeOrderApi.setSchool(lat, lng);
+          setSchoolKey((k) => k + 1);
+          toast.success(t('transport.order.schoolPlaced'));
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : String(e));
+        }
+        return;
+      }
       if (!placingStop) return;
       const id = placingStop;
       setPlacingStop(null);
@@ -193,7 +211,7 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
         toast.error(e instanceof Error ? e.message : String(e));
       }
     },
-    [placingStop, toast, t],
+    [placingStop, placingSchool, toast, t],
   );
 
   // How many children wait at each stop (the rest of a route is picked up at home).
@@ -302,6 +320,17 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
     <div className="space-y-6">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-2">
+          {placingSchool ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm"
+            >
+              <span>{t('transport.order.placeSchoolHint')}</span>
+              <Button size="sm" variant="outline" onClick={() => setPlacingSchool(false)}>
+                {t('common.cancel')}
+              </Button>
+            </div>
+          ) : null}
           {placingStop ? (
             <div
               role="status"
@@ -316,9 +345,9 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
           <LiveMap
             buses={mapBuses}
             stops={mapStops}
-            path={path}
+            path={path ?? (routeId ? (preview?.path ?? null) : null)}
             focus={focus}
-            placing={placingStop !== null}
+            placing={placingStop !== null || placingSchool}
             onPick={(lat, lng) => void pick(lat, lng)}
             onSelectBus={(id) => {
               const bus = buses.find((b) => b.id === id);
@@ -509,6 +538,19 @@ export function LiveBuses({ data, canManage }: { data: TransportData; canManage:
             )}
             {routeId !== '' ? (
               <p className="text-xs text-muted-foreground">{t('transport.stops.homeNote')}</p>
+            ) : null}
+            {routeId !== '' && canManage ? (
+              <RouteOrderPanel
+                key={routeId}
+                routeId={routeId}
+                reloadKey={schoolKey}
+                placingSchool={placingSchool}
+                onPlaceSchool={() => {
+                  setPlacingStop(null);
+                  setPlacingSchool(true);
+                }}
+                onPreview={setPreview}
+              />
             ) : null}
             <StopStudentsDialog
               key={studentsOf?.id ?? 'none'}

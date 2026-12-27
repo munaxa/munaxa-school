@@ -39,6 +39,10 @@ export interface MapStop {
   name: string;
   lat: number;
   lng: number;
+  /** A short label drawn in the pin, such as its number on the route. */
+  badge?: string;
+  /** Drawn filled (the school at the end of a route). */
+  filled?: boolean;
 }
 
 export interface MapFocus {
@@ -87,7 +91,11 @@ const stopFeatures = (stops: MapStop[]) => ({
   type: 'FeatureCollection' as const,
   features: stops.map((s) => ({
     type: 'Feature' as const,
-    properties: { name: s.name },
+    properties: {
+      name: s.name,
+      ...(s.badge ? { badge: s.badge } : {}),
+      ...(s.filled ? { filled: true } : {}),
+    },
     geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
   })),
 });
@@ -165,11 +173,25 @@ export function LiveMap({
               type: 'circle',
               source: 'stops',
               paint: {
-                'circle-radius': 6,
-                'circle-color': surface,
+                'circle-radius': ['case', ['has', 'badge'], 11, ['has', 'filled'], 9, 6],
+                'circle-color': ['case', ['has', 'filled'], primary, surface],
                 'circle-stroke-color': primary,
                 'circle-stroke-width': 3,
               },
+            });
+            map.addLayer({
+              id: 'stop-badges',
+              type: 'symbol',
+              source: 'stops',
+              filter: ['has', 'badge'],
+              layout: {
+                'text-field': ['get', 'badge'],
+                'text-font': ['Noto Sans Medium'],
+                'text-size': 12,
+                'text-allow-overlap': true,
+                'text-ignore-placement': true,
+              },
+              paint: { 'text-color': primary },
             });
           }
           if (!map.getSource('path')) {

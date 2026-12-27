@@ -102,3 +102,55 @@ export function driverName(driver: Omit<LiveDriver, 'id'> | null, locale: string
 
 /** How fast the page asks again: the driver app sends a position about every 10 seconds. */
 export const LIVE_REFRESH_MS = 10_000;
+
+/** One stop or home on a route's order. Homes carry the child's name (office roles only). */
+export interface RouteOrderEntry {
+  key: string;
+  kind: 'stop' | 'home';
+  name: string;
+  nameAr: string;
+  lat: number | null;
+  lng: number | null;
+}
+
+/** `GET /bus/routes/:id/order`: the order drivers follow now, and what changed since it was saved. */
+export interface RouteOrder {
+  school: { lat: number; lng: number } | null;
+  /** Whether "Draw best route" is switched on for this school. */
+  planner: boolean;
+  maxPoints: number;
+  entries: RouteOrderEntry[];
+  saved: {
+    savedAt: string;
+    distanceMetres: number | null;
+    durationSeconds: number | null;
+    changes: { added: RouteOrderEntry[]; removed: number; moved: RouteOrderEntry[] } | null;
+  } | null;
+}
+
+/** `POST /bus/routes/:id/order/draw`: the best order by driving time (not saved yet). */
+export interface DrawnRoute {
+  entries: RouteOrderEntry[];
+  distanceMetres: number;
+  durationSeconds: number;
+  path: [number, number][] | null;
+  unreachable: RouteOrderEntry[];
+}
+
+const orderUrl = (routeId: string) => `/bus/routes/${encodeURIComponent(routeId)}/order`;
+
+export const routeOrderApi = {
+  get: (routeId: string) => authFetch(orderUrl(routeId)).then((r) => json<RouteOrder>(r)),
+  draw: (routeId: string) =>
+    authFetch(`${orderUrl(routeId)}/draw`, { method: 'POST' }).then((r) => json<DrawnRoute>(r)),
+  save: (routeId: string, keys: string[]) =>
+    authFetch(orderUrl(routeId), { method: 'PUT', body: JSON.stringify({ keys }) }).then((r) =>
+      json<RouteOrder>(r),
+    ),
+  clear: (routeId: string) =>
+    authFetch(orderUrl(routeId), { method: 'DELETE' }).then((r) => json<RouteOrder>(r)),
+  setSchool: (lat: number, lng: number) =>
+    authFetch('/bus/school-location', { method: 'PUT', body: JSON.stringify({ lat, lng }) }).then(
+      (r) => json<{ school: { lat: number; lng: number } }>(r),
+    ),
+};
