@@ -130,6 +130,13 @@ export const busApi = {
       json<BusStop>(r),
     ),
 
+  deleteStop: (id: string) =>
+    authFetch(`/bus/routes/stops/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(
+      async (r) => {
+        if (!r.ok) await json(r);
+      },
+    ),
+
   listBuses: () => authFetch('/bus/vehicles').then((r) => json<Bus[]>(r)),
   createBus: (data: {
     plateNumber: string;

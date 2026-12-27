@@ -19,6 +19,7 @@ class Stage {
     this.riders = const [],
     this.stopKey,
     this.stopName,
+    this.stop,
     this.stopIndex = 0,
     this.stopCount = 0,
     this.time,
@@ -30,6 +31,9 @@ class Stage {
   final List<Rider> riders;
   final String? stopKey;
   final String? stopName;
+
+  /// The stop itself (a shared stop, or a child's home).
+  final BusStopInfo? stop;
   final int stopIndex;
   final int stopCount;
   final String? time;
@@ -79,6 +83,7 @@ Stage riderStage(List<Rider> riders, int? round, Set<String> passed) {
         riders: [...g, ...riders.where((r) => r.notRiding && stopKeyOf(r) == key)],
         stopKey: key,
         stopName: g.first.stop?.name,
+        stop: g.first.stop,
         stopIndex: indexOf(key),
         stopCount: allStops.length,
         time: g.first.stop?.pickupTime,
@@ -106,12 +111,34 @@ Stage riderStage(List<Rider> riders, int? round, Set<String> passed) {
       riders: g,
       stopKey: key,
       stopName: g.first.stop?.name,
+      stop: g.first.stop,
       stopIndex: indexOf(key),
       stopCount: allStops.length,
     );
   }
   if (on.isNotEmpty) return Stage(kind: StageKind.stillOn, riders: on.toList());
   return const Stage(kind: StageKind.done);
+}
+
+/// A stop as the driver reads it: its name, or "Lina's home" for a child picked up at home.
+String stopLabel(AppStrings s, BusStopInfo stop) =>
+    stop.home ? s.f('driver.homeOf', {'name': stop.homeOf(s.lang) ?? ''}) : stop.name;
+
+/// The stops still ahead on this trip, in driving order, for directions: the morning's pickups
+/// not done yet; in the afternoon every child's stop while still at school, then the drop-offs
+/// of the children still on the bus (minus the stops in [passed]).
+List<BusStopInfo> stopsAhead(List<Rider> riders, int? round, Set<String> passed) {
+  final riding = riders.where((r) => !r.notRiding && r.stop != null);
+  final morning = (round ?? 0) == 0;
+  final Iterable<Rider> ahead;
+  if (morning) {
+    ahead = riding.where((r) => r.status == RiderStatus.waiting);
+  } else if (riding.any((r) => r.status == RiderStatus.waiting)) {
+    ahead = riding.where((r) => r.status != RiderStatus.notHere);
+  } else {
+    ahead = riding.where((r) => r.status == RiderStatus.on && !passed.contains(stopKeyOf(r)));
+  }
+  return [for (final g in _byStop(ahead, reversed: !morning)) g.first.stop!];
 }
 
 /// How many children are on the bus, and how many ride this trip.
@@ -198,7 +225,7 @@ class _DriverStopCardState extends ConsumerState<DriverStopCard> {
 
     final eyebrow = switch (stage.kind) {
       StageKind.pickup || StageKind.dropoff => [
-        if (stage.stopName != null)
+        if (stage.stop != null)
           s.f('students.nextStop', {'i': '${stage.stopIndex}', 'n': '${stage.stopCount}'}),
         if (stage.time != null) stage.time!,
       ].join(' · '),
@@ -207,7 +234,8 @@ class _DriverStopCardState extends ConsumerState<DriverStopCard> {
       _ => s.t('students.everyone'),
     };
     final title = switch (stage.kind) {
-      StageKind.pickup || StageKind.dropoff => stage.stopName ?? s.t('students.otherChildren'),
+      StageKind.pickup || StageKind.dropoff =>
+        stage.stop == null ? s.t('students.otherChildren') : stopLabel(s, stage.stop!),
       StageKind.schoolBoarding => s.f('students.rideToday', {'n': '${active.length}'}),
       StageKind.schoolDropoff => s.t('students.atSchool'),
       _ => s.t('students.stillOn'),
@@ -571,7 +599,7 @@ class _RiderRow extends StatelessWidget {
             RiderStatus.waiting => (Icons.radio_button_unchecked_rounded, scheme.outline),
           };
     final line = [
-      if (rider.stop != null) rider.stop!.name,
+      if (rider.stop != null) stopLabel(AppStrings(lang), rider.stop!),
       if (rider.grade(lang) != null) rider.grade(lang)!,
     ].join(' · ');
     return InkWell(

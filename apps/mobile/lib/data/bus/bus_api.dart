@@ -48,22 +48,135 @@ class LiveTrip {
 
 /// A pickup point on a route.
 class BusStopInfo {
-  const BusStopInfo({required this.name, this.lat, this.lng, this.pickupTime, this.sequence = 0});
+  const BusStopInfo({
+    required this.name,
+    this.id,
+    this.lat,
+    this.lng,
+    this.pickupTime,
+    this.sequence = 0,
+    this.home = false,
+    this.homeOfEn,
+    this.homeOfAr,
+  });
 
+  /// A shared stop's id, or `home:<studentId>` for a child picked up at home.
+  final String? id;
   final String name;
   final double? lat;
   final double? lng;
   final String? pickupTime;
   final int sequence;
 
+  /// A child's home (no shared stop): the bus goes to the door (owner, 27 Dec 2026).
+  final bool home;
+
+  /// Whose home it is (the driver's list shows "Lina's home").
+  final String? homeOfEn;
+  final String? homeOfAr;
+
   bool get hasLocation => lat != null && lng != null;
 
-  factory BusStopInfo.fromJson(Map<String, dynamic> json) => BusStopInfo(
-    name: json['name'] as String? ?? '',
-    lat: (json['lat'] as num?)?.toDouble(),
-    lng: (json['lng'] as num?)?.toDouble(),
-    pickupTime: json['pickupTime'] as String?,
-    sequence: (json['sequence'] as num?)?.toInt() ?? 0,
+  /// The child's first name for a home, in [lang].
+  String? homeOf(String lang) =>
+      lang == 'ar' && (homeOfAr ?? '').isNotEmpty ? homeOfAr : homeOfEn;
+
+  BusStopInfo withHomeOf(String? en, String? ar) => BusStopInfo(
+    name: name,
+    id: id,
+    lat: lat,
+    lng: lng,
+    pickupTime: pickupTime,
+    sequence: sequence,
+    home: home,
+    homeOfEn: en,
+    homeOfAr: ar,
+  );
+
+  factory BusStopInfo.fromJson(Map<String, dynamic> json) {
+    final student = json['student'] as Map<String, dynamic>?;
+    return BusStopInfo(
+      id: json['id'] as String?,
+      name: json['name'] as String? ?? '',
+      lat: (json['lat'] as num?)?.toDouble(),
+      lng: (json['lng'] as num?)?.toDouble(),
+      pickupTime: json['pickupTime'] as String?,
+      sequence: (json['sequence'] as num?)?.toInt() ?? 0,
+      home: json['home'] as bool? ?? false,
+      homeOfEn: student?['firstNameEn'] as String?,
+      homeOfAr: student?['firstNameAr'] as String?,
+    );
+  }
+}
+
+/// Where a child lives, as the school saved it (owner, 27 Dec 2026). A parent may move it up to
+/// [maxMoveMetres] from the school's point ([anchorLat]/[anchorLng]); with no school point yet,
+/// a parent's point waits for the office ([confirmed] false).
+class HomeLocation {
+  const HomeLocation({
+    required this.lat,
+    required this.lng,
+    this.anchorLat,
+    this.anchorLng,
+    this.confirmed = true,
+    this.byParent = false,
+    this.maxMoveMetres = 2000,
+  });
+
+  final double lat;
+  final double lng;
+  final double? anchorLat;
+  final double? anchorLng;
+  final bool confirmed;
+  final bool byParent;
+  final double maxMoveMetres;
+
+  bool get hasAnchor => anchorLat != null && anchorLng != null;
+
+  factory HomeLocation.fromJson(Map<String, dynamic> json) {
+    final anchor = json['anchor'] as Map<String, dynamic>?;
+    return HomeLocation(
+      lat: (json['lat'] as num).toDouble(),
+      lng: (json['lng'] as num).toDouble(),
+      anchorLat: (anchor?['lat'] as num?)?.toDouble(),
+      anchorLng: (anchor?['lng'] as num?)?.toDouble(),
+      confirmed: json['confirmed'] as bool? ?? true,
+      byParent: json['source'] == 'PARENT',
+      maxMoveMetres: (json['maxMoveMetres'] as num?)?.toDouble() ?? 2000,
+    );
+  }
+}
+
+/// The new home is further than allowed from the school's point.
+class HomeTooFarException implements Exception {
+  const HomeTooFarException(this.metres);
+  final double metres;
+}
+
+/// One part of the road path: from the previous stop (or the bus) to the stop [to].
+class RouteLeg {
+  const RouteLeg({
+    required this.to,
+    required this.distanceMetres,
+    required this.durationSeconds,
+    required this.path,
+  });
+
+  final String to;
+  final double distanceMetres;
+  final double durationSeconds;
+
+  /// (lat, lng) pairs along the road.
+  final List<(double, double)> path;
+
+  factory RouteLeg.fromJson(Map<String, dynamic> json) => RouteLeg(
+    to: json['to'] as String? ?? '',
+    distanceMetres: (json['distanceMetres'] as num?)?.toDouble() ?? 0,
+    durationSeconds: (json['durationSeconds'] as num?)?.toDouble() ?? 0,
+    path: [
+      for (final p in json['path'] as List<dynamic>? ?? const [])
+        if (p is List && p.length >= 2) ((p[1] as num).toDouble(), (p[0] as num).toDouble()),
+    ],
   );
 }
 
@@ -329,7 +442,11 @@ class Rider {
       lastNameAr: json['lastNameAr'] as String? ?? '',
       gradeEn: json['gradeEn'] as String?,
       gradeAr: json['gradeAr'] as String?,
-      stop: stop == null ? null : BusStopInfo.fromJson(stop),
+      stop: stop == null
+          ? null
+          : BusStopInfo.fromJson(
+              stop,
+            ).withHomeOf(json['firstNameEn'] as String?, json['firstNameAr'] as String?),
       stopId: stop?['id'] as String?,
       status: _riderStatus(json['status'] as String?),
       notRiding: json['notRiding'] as bool? ?? false,
@@ -645,6 +762,57 @@ class BusApi {
 
   Future<void> deleteSkip(String studentId, String id) async {
     await _dio.delete<Object?>('/parent/bus/skips/$id', queryParameters: {'studentId': studentId});
+  }
+
+  /// A parent's child's home, or null when the school has none yet.
+  Future<HomeLocation?> childHome(String studentId) => _guard(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/parent/home-location',
+      queryParameters: {'studentId': studentId},
+    );
+    final home = res.data?['home'];
+    return home == null ? null : HomeLocation.fromJson(home as Map<String, dynamic>);
+  });
+
+  /// Send or move the child's home. Throws [HomeTooFarException] past the 2 km limit.
+  Future<HomeLocation> saveChildHome(String studentId, double lat, double lng) async {
+    try {
+      final res = await _dio.put<Map<String, dynamic>>(
+        '/parent/home-location',
+        data: {'studentId': studentId, 'lat': lat, 'lng': lng},
+      );
+      return HomeLocation.fromJson(res.data!['home'] as Map<String, dynamic>);
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      if (e.response?.statusCode == 400 && body is Map && body['code'] == 'HOME_TOO_FAR') {
+        throw HomeTooFarException((body['metres'] as num?)?.toDouble() ?? 0);
+      }
+      rethrow;
+    }
+  }
+
+  /// The road path from where the bus is through [stopIds] (in order), or null when directions
+  /// are off, asked too often, or no path was found.
+  Future<List<RouteLeg>?> tripRoute(
+    String tripId, {
+    required double lat,
+    required double lng,
+    required List<String> stopIds,
+  }) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/driver/trips/$tripId/route',
+        data: {'lat': lat, 'lng': lng, 'stops': stopIds},
+      );
+      final route = res.data?['route'] as Map<String, dynamic>?;
+      if (route == null) return null;
+      return [
+        for (final l in route['legs'] as List<dynamic>? ?? const [])
+          RouteLeg.fromJson(l as Map<String, dynamic>),
+      ];
+    } on DioException {
+      return null;
+    }
   }
 
   Future<void> endTrip(String tripId) async {

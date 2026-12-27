@@ -5,6 +5,7 @@ import '../../core/theme/tokens.dart';
 import '../../l10n/strings.dart';
 import '../bus/family_bus_tab.dart';
 import 'parent_bus_day.dart';
+import 'parent_home_location.dart';
 import 'parent_portal_providers.dart';
 import 'parent_ui.dart';
 
@@ -29,7 +30,8 @@ class ParentBusTab extends ConsumerWidget {
         if (studentId == null) return;
         ref
           ..invalidate(childBusTodayProvider(studentId))
-          ..invalidate(childBusSkipsProvider(studentId));
+          ..invalidate(childBusSkipsProvider(studentId))
+          ..invalidate(childHomeProvider(studentId));
       },
       slivers: [
         SliverToBoxAdapter(
@@ -53,6 +55,8 @@ class ParentBusTab extends ConsumerWidget {
         // Lina today, and the days she will not ride (owner, 26 Dec 2026).
         if (studentId != null)
           SliverToBoxAdapter(child: ParentBusDaySection(studentId: studentId, now: now)),
+        // Where the child lives; the parent can send or move it (owner, 27 Dec 2026).
+        if (studentId != null) SliverToBoxAdapter(child: ParentHomeSection(studentId: studentId)),
       ],
     );
   }

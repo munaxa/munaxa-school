@@ -116,6 +116,28 @@ export class BusRepository extends TenantRepository {
     });
   }
 
+  /**
+   * Removes a stop. Its children stay on the route with no stop (picked up at home when the
+   * office saved their home). False when the stop is not in this tenant.
+   */
+  deleteStop(id: string): Promise<boolean> {
+    return this.run(async (tx, tenantId) => {
+      const stop = await tx.busStop.findFirst({
+        where: { id },
+        select: { id: true, routeId: true },
+      });
+      if (!stop) return false;
+      await tx.busStop.delete({ where: { id } });
+      await this.writeAudit(tx, tenantId, {
+        action: 'bus.stop.delete',
+        entityType: 'BusStop',
+        entityId: id,
+        metadata: { routeId: stop.routeId },
+      });
+      return true;
+    });
+  }
+
   listStops(routeId: string): Promise<BusStop[]> {
     return this.run((tx) =>
       tx.busStop.findMany({ where: { routeId }, orderBy: { sequence: 'asc' } }),

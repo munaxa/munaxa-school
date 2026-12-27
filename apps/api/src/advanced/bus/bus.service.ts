@@ -156,6 +156,10 @@ export class BusService {
     return stop;
   }
 
+  async deleteStop(id: string): Promise<void> {
+    if (!(await this.repo.deleteStop(id))) throw new NotFoundException('Stop not found');
+  }
+
   listStops(routeId: string): Promise<BusStop[]> {
     return this.repo.listStops(routeId);
   }

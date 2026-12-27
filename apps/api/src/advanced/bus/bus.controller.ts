@@ -75,6 +75,14 @@ export class BusController {
     return this.service.setStopLocation(id, dto);
   }
 
+  @Delete('routes/stops/:id')
+  @HttpCode(204)
+  @RequirePermissions(Permission.BUS_MANAGE)
+  @ApiOperation({ summary: 'Remove a stop (its students stay on the route, picked up at home)' })
+  async deleteStop(@Param('id', ParseUUIDPipe) id: string) {
+    await this.service.deleteStop(id);
+  }
+
   @Get('routes/:routeId/stops')
   @RequirePermissions(Permission.BUS_READ)
   listStops(@Param('routeId') routeId: string) {

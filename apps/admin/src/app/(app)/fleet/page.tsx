@@ -23,6 +23,7 @@ import { RouteStudentsDrawer } from './route-students';
 import { BulkImport } from './bulk-import';
 import { Setup } from './setup';
 import { LiveBuses } from './live';
+import { HomeReview } from './home-review';
 import { useTransport, type RouteVM } from './lib';
 
 export default function FleetPage() {
@@ -102,6 +103,7 @@ function Transport() {
         </TabsList>
 
         <TabsContent value="dashboard" className="school-tabpanel">
+          {canAssign ? <HomeReview canEdit /> : null}
           {data.loading ? (
             <CardSkeleton />
           ) : (

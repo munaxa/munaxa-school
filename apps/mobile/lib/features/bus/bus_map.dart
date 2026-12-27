@@ -37,9 +37,13 @@ class BusMapData {
     this.stops = const [],
     this.busFresh = true,
     this.bottomInset = 0,
+    this.path = const [],
   });
 
   final MapPoint? bus;
+
+  /// The road path ahead (Driver app directions), drawn as a line.
+  final List<MapPoint> path;
 
   /// Height (logical pixels) covered by a card at the bottom: points are kept above it.
   final double bottomInset;
@@ -87,6 +91,8 @@ class _LiveBusMapState extends State<LiveBusMap> {
   Circle? _busHalo;
   Circle? _stop;
   final List<Circle> _stops = [];
+  Line? _path;
+  String _drawnPath = '';
 
   @override
   void didUpdateWidget(covariant LiveBusMap old) {
@@ -109,7 +115,27 @@ class _LiveBusMapState extends State<LiveBusMap> {
         '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
     final d = widget.data;
 
-    // Other stops (driver view): small dots.
+    // The road path ahead, under the dots.
+    final pathKey = d.path.isEmpty
+        ? ''
+        : '${d.path.length}:${d.path.first.lat},${d.path.first.lng}:${d.path.last.lat},${d.path.last.lng}';
+    if (pathKey != _drawnPath) {
+      _drawnPath = pathKey;
+      if (_path != null) await c.removeLine(_path!);
+      _path = null;
+      if (d.path.length > 1) {
+        _path = await c.addLine(
+          LineOptions(
+            geometry: [for (final p in d.path) LatLng(p.lat, p.lng)],
+            lineColor: hex(scheme.primary),
+            lineWidth: 5,
+            lineOpacity: 0.75,
+            lineJoin: 'round',
+          ),
+        );
+      }
+    }
+        // Other stops (driver view): small dots.
     if (_stops.isEmpty && d.stops.isNotEmpty) {
       for (final s in d.stops) {
         _stops.add(
@@ -307,7 +333,12 @@ class _SampleMapPainter extends CustomPainter {
     }
 
     // Project the points into the box.
-    final pts = [if (data.bus != null) data.bus!, if (data.stop != null) data.stop!, ...data.stops];
+    final pts = [
+      if (data.bus != null) data.bus!,
+      if (data.stop != null) data.stop!,
+      ...data.stops,
+      ...data.path,
+    ];
     if (pts.isEmpty) return;
     var south = pts.first.lat, north = south, west = pts.first.lng, east = west;
     for (final p in pts) {
@@ -323,7 +354,20 @@ class _SampleMapPainter extends CustomPainter {
       bottom - (p.lat - south) / spanLat * math.max(bottom - top, 40),
     );
 
-    if (data.stops.length > 1) {
+    if (data.path.length > 1) {
+      final road = Path()..moveTo(at(data.path.first).dx, at(data.path.first).dy);
+      for (final p in data.path.skip(1)) {
+        road.lineTo(at(p).dx, at(p).dy);
+      }
+      canvas.drawPath(
+        road,
+        Paint()
+          ..color = accent.withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..strokeJoin = StrokeJoin.round,
+      );
+    } else if (data.stops.length > 1) {
       final path = Path()..moveTo(at(data.stops.first).dx, at(data.stops.first).dy);
       for (final s in data.stops.skip(1)) {
         path.lineTo(at(s).dx, at(s).dy);

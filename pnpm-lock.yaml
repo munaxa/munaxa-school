@@ -151,6 +151,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@aws-sdk/client-geo-routes':
+        specifier: 3.1101.0
+        version: 3.1101.0
       '@aws-sdk/client-s3':
         specifier: ^3.717.0
         version: 3.1101.0
@@ -633,6 +636,10 @@ packages:
 
   '@aws-sdk/client-lambda@3.984.0':
     resolution: {integrity: sha512-kqwNBIGNxGVhINwgN/UQfdsQkaMjbu9PFV2EhATWouV+RT60uMjK9JENgLDwbgJmEVbbnPsh9HaZ5KKwPSdiDg==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-geo-routes@3.1101.0':
+    resolution: {integrity: sha512-SRZ0m76aTGChD55SKDjNHAlZTO3Gc1LmKytHpw5dDO87oC3qzh9tZ5Ks6m4vPjFGF76LWe9qbmlM0GYa8scU/g==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-s3@3.1101.0':
@@ -7587,6 +7594,17 @@ snapshots:
       '@smithy/util-stream': 4.7.16
       '@smithy/util-utf8': 4.4.16
       '@smithy/util-waiter': 4.5.16
+      tslib: 2.8.1
+
+  '@aws-sdk/client-geo-routes@3.1101.0':
+    dependencies:
+      '@aws-sdk/core': 3.977.4
+      '@aws-sdk/credential-provider-node': 3.972.76
+      '@aws-sdk/types': 3.974.2
+      '@smithy/core': 3.31.1
+      '@smithy/fetch-http-handler': 5.6.13
+      '@smithy/node-http-handler': 4.9.13
+      '@smithy/types': 4.16.1
       tslib: 2.8.1
 
   '@aws-sdk/client-s3@3.1101.0':

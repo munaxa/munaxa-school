@@ -23,6 +23,7 @@ import {
   POINT_RETENTION_DAYS,
   type IncomingPoint,
 } from './bus-trip.logic';
+import { planStops } from '../home-location/home-location.logic';
 
 export type StartOutcome =
   | { kind: 'started' | 'resumed'; trip: BusTrip }
@@ -57,6 +58,36 @@ const PERSON_NAME = {
   lastNameAr: true,
 } satisfies Prisma.EmployeeSelect;
 
+/** A stop on the driver's list: a shared stop, or a child's home (door to door). */
+export interface RiderStop {
+  id: string;
+  name: string;
+  sequence: number;
+  pickupTime: string | null;
+  lat: number | null;
+  lng: number | null;
+  home: boolean;
+}
+
+/** The id the apps use for a child's home as a stop. */
+export const homeStopId = (studentId: string) => `home:${studentId}`;
+
+/** A child picked up at home, on the driver's route list. */
+export interface RouteHome {
+  studentId: string;
+  firstNameEn: string;
+  firstNameAr: string;
+  lat: number;
+  lng: number;
+}
+
+/** A route's pickup list (shared stops and homes, morning order) and each one's place in it. */
+interface RoutePlan {
+  stops: (RiderStop & { student: { firstNameEn: string; firstNameAr: string } | null })[];
+  order: Map<string, number>;
+  homeById: Map<string, RouteHome>;
+}
+
 /** One child on a trip's list, as the Driver app shows it. */
 export interface Rider {
   studentId: string;
@@ -66,7 +97,11 @@ export interface Rider {
   lastNameAr: string;
   gradeEn: string | null;
   gradeAr: string | null;
-  stop: { id: string; name: string; sequence: number; pickupTime: string | null } | null;
+  /**
+   * Where the bus picks the child up: their shared stop, or (with no shared stop) their home as
+   * the office saved it (`home` true). `sequence` is the morning order of the whole route.
+   */
+  stop: RiderStop | null;
   status: RiderStatus;
   /** When the latest tap for this child on this trip was made. */
   markedAt: Date | null;
@@ -148,7 +183,7 @@ export class BusTripRepository extends TenantRepository {
   driverBuses(employeeId: string) {
     return this.run(async (tx) => {
       await this.closeExpired(tx);
-      return tx.bus.findMany({
+      const buses = await tx.bus.findMany({
         where: { OR: [{ driverId: employeeId }, { assistantId: employeeId }], deletedAt: null },
         orderBy: { plateNumber: 'asc' },
         select: {
@@ -184,7 +219,106 @@ export class BusTripRepository extends TenantRepository {
           trips: { where: OPEN, select: { ...TRIP_LIVE_SELECT, driverId: true }, take: 1 },
         },
       });
+      // Children with no shared stop are picked up at home: their homes join the route's stops,
+      // in one pickup order (only homes the office saved or confirmed; never a parent's point
+      // still waiting).
+      // Each bus lists only the homes of children on its own round (security review L-1).
+      const plans = new Map<string, RoutePlan>();
+      for (const bus of buses) {
+        if (bus.route) {
+          plans.set(
+            bus.id,
+            await this.routePlan(tx, bus.route.id, {
+              busRound: bus.tripRound,
+              tripRound: bus.trips[0]?.tripRound ?? null,
+            }),
+          );
+        }
+      }
+      return buses.map((bus) => ({
+        ...bus,
+        route: bus.route ? { ...bus.route, stops: plans.get(bus.id)!.stops } : null,
+      }));
     });
+  }
+
+  /**
+   * A route's pickup list: its shared stops and the homes of its children who have no shared
+   * stop, in morning order (`sequence` from 1), plus each stop's order by id. Only homes of
+   * children this bus and trip carry (`servesRound`, as for the riders).
+   */
+  private async routePlan(
+    tx: TxClient,
+    routeId: string,
+    round: { busRound: number | null; tripRound: number | null },
+  ): Promise<RoutePlan> {
+    const [stops, homeless] = await Promise.all([
+      tx.busStop.findMany({
+        where: { routeId },
+        orderBy: { sequence: 'asc' },
+        select: { id: true, name: true, sequence: true, lat: true, lng: true, pickupTime: true },
+      }),
+      tx.studentBusAssignment.findMany({
+        where: {
+          routeId,
+          stopId: null,
+          student: {
+            deletedAt: null,
+            status: 'ACTIVE',
+            homeLocation: { is: { confirmedAt: { not: null } } },
+          },
+        },
+        select: {
+          tripRound: true,
+          student: {
+            select: {
+              id: true,
+              firstNameEn: true,
+              firstNameAr: true,
+              homeLocation: { select: { lat: true, lng: true } },
+            },
+          },
+        },
+      }),
+    ]);
+    const homes: RouteHome[] = homeless
+      .filter(
+        (a) => a.student.homeLocation && servesRound(a.tripRound, round.busRound, round.tripRound),
+      )
+      .map((a) => ({
+        studentId: a.student.id,
+        firstNameEn: a.student.firstNameEn,
+        firstNameAr: a.student.firstNameAr,
+        lat: a.student.homeLocation!.lat,
+        lng: a.student.homeLocation!.lng,
+      }));
+    const plan = planStops(stops, homes);
+    const order = new Map<string, number>();
+    const stopById = new Map(stops.map((st) => [st.id, st]));
+    const homeById = new Map(homes.map((h) => [h.studentId, h]));
+    const list: RoutePlan['stops'] = [];
+    for (const e of plan) {
+      if (e.kind === 'stop') {
+        const st = stopById.get(e.id)!;
+        order.set(st.id, e.order);
+        list.push({ ...st, sequence: e.order, home: false, student: null });
+      } else {
+        const h = homeById.get(e.studentId)!;
+        const id = homeStopId(h.studentId);
+        order.set(id, e.order);
+        list.push({
+          id,
+          name: '',
+          sequence: e.order,
+          pickupTime: null,
+          lat: h.lat,
+          lng: h.lng,
+          home: true,
+          student: { firstNameEn: h.firstNameEn, firstNameAr: h.firstNameAr },
+        });
+      }
+    }
+    return { stops: list, order, homeById };
   }
 
   // --- The student list ----------------------------------------------------------------------
@@ -258,7 +392,9 @@ export class BusTripRepository extends TenantRepository {
       where: { routeId, student: { deletedAt: null, status: 'ACTIVE' } },
       select: {
         tripRound: true,
-        stop: { select: { id: true, name: true, sequence: true, pickupTime: true } },
+        stop: {
+          select: { id: true, name: true, sequence: true, pickupTime: true, lat: true, lng: true },
+        },
         student: {
           select: {
             id: true,
@@ -274,6 +410,24 @@ export class BusTripRepository extends TenantRepository {
     const riding = assignments.filter((a) => servesRound(a.tripRound, busRound, trip.tripRound));
     const ids = riding.map((a) => a.student.id);
     if (ids.length === 0) return [];
+    const plan = await this.routePlan(tx, routeId, { busRound, tripRound: trip.tripRound });
+    const stopOf = (a: (typeof riding)[number]): RiderStop | null => {
+      if (a.stop) {
+        return { ...a.stop, sequence: plan.order.get(a.stop.id) ?? a.stop.sequence, home: false };
+      }
+      const home = plan.homeById.get(a.student.id);
+      if (!home) return null;
+      const id = homeStopId(a.student.id);
+      return {
+        id,
+        name: '',
+        sequence: plan.order.get(id) ?? 9_999,
+        pickupTime: null,
+        lat: home.lat,
+        lng: home.lng,
+        home: true,
+      };
+    };
     const [events, skips, marks] = await Promise.all([
       tx.busAttendanceEvent.findMany({
         where: { tripId: trip.id, studentId: { in: ids } },
@@ -313,7 +467,7 @@ export class BusTripRepository extends TenantRepository {
           lastNameAr: a.student.lastNameAr,
           gradeEn: a.student.section?.grade.nameEn ?? null,
           gradeAr: a.student.section?.grade.nameAr ?? null,
-          stop: a.stop,
+          stop: stopOf(a),
           status: riderStatus(own),
           markedAt: own.length ? own[own.length - 1]!.occurredAt : null,
           notRiding: skipCovers(skipOf.get(a.student.id), trip.tripRound),
@@ -325,6 +479,43 @@ export class BusTripRepository extends TenantRepository {
           (x.stop?.sequence ?? 9_999) - (y.stop?.sequence ?? 9_999) ||
           x.firstNameEn.localeCompare(y.firstNameEn),
       );
+  }
+
+  /**
+   * The places of the stops a trip's driver (or assistant) asks directions to, in the order
+   * asked. Only stops of the trip's own route with a place on the map; others are left out.
+   */
+  tripRouteStops(
+    employeeId: string,
+    tripId: string,
+    keys: string[],
+  ): Promise<
+    | {
+        kind: 'ok';
+        tenantId: string;
+        busId: string;
+        stops: { key: string; lat: number; lng: number }[];
+      }
+    | { kind: 'not_found' }
+    | { kind: 'ended' }
+  > {
+    return this.run(async (tx) => {
+      const access = await this.tripAccess(tx, employeeId, tripId);
+      if (access.kind !== 'ok') return access;
+      const scope = { tenantId: access.trip.tenantId, busId: access.trip.busId };
+      if (!access.routeId) return { kind: 'ok', ...scope, stops: [] };
+      const plan = await this.routePlan(tx, access.routeId, {
+        busRound: access.busRound,
+        tripRound: access.trip.tripRound,
+      });
+      const byKey = new Map(plan.stops.map((st) => [st.id, st]));
+      const stops: { key: string; lat: number; lng: number }[] = [];
+      for (const key of keys) {
+        const st = byKey.get(key);
+        if (st && st.lat !== null && st.lng !== null) stops.push({ key, lat: st.lat, lng: st.lng });
+      }
+      return { kind: 'ok', ...scope, stops };
+    });
   }
 
   /** The children of an open trip for its driver or assistant. */
@@ -783,6 +974,13 @@ export class BusTripRepository extends TenantRepository {
         },
       });
       if (!assignment) return null;
+      // With no shared stop the bus comes to the home (once the office saved or confirmed it).
+      const home = assignment.stop
+        ? null
+        : await tx.studentHomeLocation.findFirst({
+            where: { studentId, confirmedAt: { not: null } },
+            select: { lat: true, lng: true },
+          });
       const buses = await tx.bus.findMany({
         where: { routeId: assignment.route.id, deletedAt: null },
         orderBy: { plateNumber: 'asc' },
@@ -794,7 +992,7 @@ export class BusTripRepository extends TenantRepository {
           trips: { where: OPEN, select: TRIP_LIVE_SELECT, take: 1 },
         },
       });
-      return { assignment, buses };
+      return { assignment, home, buses };
     });
   }
 
