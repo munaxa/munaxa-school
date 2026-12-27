@@ -1,0 +1,139 @@
+name: Mobile Testing iPhone
+
+# Builds the four Munaxa School iPhone apps for Testing (Munaxa Parent, Munaxa Student, Munaxa
+# Teacher and Munaxa Driver) and, from main, publishes them as one pre-release. The files are
+# UNSIGNED: there is no Apple Developer account yet, so a tester signs each one on their own computer
+# with their own Apple ID (Sideloadly, a free Apple ID: 7 days, own devices only), the same way as the
+# Munaxa Work iPhone app. TestFlight replaces this once the account exists (apps/mobile/RELEASE.md).
+# Pull requests that change the apps build them too, as a check, and publish nothing.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile-testing-iphone.yml'
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile-testing-iphone.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-testing-iphone-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the Testing iPhone apps
+    # The Intel macOS 15 pool, as in munaxa-work: arm64 macOS jobs were left unpicked for capacity.
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # The same Flutter as the Android test apps (ci.yml).
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+
+      - name: Xcode 26
+        run: |
+          ls -d /Applications/Xcode*.app
+          xcode="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          if [ -z "$xcode" ]; then echo "::error::No Xcode 26 on this runner." && exit 1; fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - name: Resolve dependencies
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      # Pointed at the Testing School, like the Android test apps. Push notifications stay off on the
+      # iPhone (no Firebase settings are passed): they need an Apple push key, which needs the Apple
+      # Developer account.
+      - name: Build
+        working-directory: apps/mobile
+        env:
+          API_URL: https://school.test.munaxa.com/api/v1
+          IDENTITY_URL: https://id.test.munaxa.com
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          common=(--release --no-codesign --build-number="$RUN_NUMBER" --build-name="1.0.$RUN_NUMBER" --dart-define=API_URL="$API_URL")
+          mkdir -p ../../ipa
+          for app in parent student teacher driver; do
+            extra=()
+            if [ "$app" = teacher ] || [ "$app" = driver ]; then extra=(--dart-define=IDENTITY_URL="$IDENTITY_URL"); fi
+            flutter build ios "${common[@]}" "${extra[@]}" --flavor "$app" -t "lib/main_$app.dart"
+            plist=build/ios/iphoneos/Runner.app/Info.plist
+            test "$(plutil -extract CFBundleIdentifier raw "$plist")" = "com.munaxa.$app"
+            name="$(plutil -extract CFBundleDisplayName raw "$plist")"
+            echo "$app: $name"
+            case "$app" in parent) test "$name" = "Munaxa Parent";; student) test "$name" = "Munaxa Student";;
+              teacher) test "$name" = "Munaxa Teacher";; driver) test "$name" = "Munaxa Driver";; esac
+            plutil -extract NSFaceIDUsageDescription raw "$plist" > /dev/null
+            if [ "$app" = driver ]; then
+              plutil -extract NSLocationWhenInUseUsageDescription raw "$plist" > /dev/null
+              test "$(plutil -extract UIBackgroundModes.0 raw "$plist")" = location
+            fi
+            # An .ipa is a zip with the app inside a Payload folder.
+            rm -rf Payload && mkdir Payload
+            cp -R build/ios/iphoneos/Runner.app Payload/
+            ditto -c -k --sequesterRsrc --keepParent Payload "../../ipa/munaxa-$app-iphone-testing-1.0.$RUN_NUMBER.ipa"
+            rm -rf Payload
+          done
+          ls -l ../../ipa
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: munaxa-iphone-test-apps
+          path: ipa/*.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    name: Publish the pre-release
+    needs: build
+    # Published builds come from main only, even when started by hand.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Only this job can write, and it runs no third-party build code: it downloads the files the
+      # build job made and creates the pre-release.
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: munaxa-iphone-test-apps
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
+          SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "Munaxa School iPhone apps, Testing build 1.0.${RUN} (commit ${SHA})."
+            echo
+            echo "Munaxa Parent, Munaxa Student, Munaxa Teacher and Munaxa Driver. They sign in to"
+            echo "Testing (school.test.munaxa.com) only. Not for production use."
+            echo
+            echo "These files are not signed. Download the one you need on a Windows PC or Mac and"
+            echo "install it on your own iPhone with Sideloadly and your Apple ID, the same way as the"
+            echo "Munaxa Work iPhone app. It works for 7 days, then install it again. A free Apple ID"
+            echo "can have only 3 sideloaded apps on one iPhone at a time. Push notifications are off"
+            echo "on iPhone until TestFlight."
+            echo
+            echo "SHA-256:"
+            sha256sum ./*.ipa | sed 's/^/    /'
+          } > notes.md
+          gh release create "school-mobile-iphone-testing-1.0.${RUN}" ./*.ipa \
+            --repo "${GITHUB_REPOSITORY}" --target "${SHA}" --prerelease \
+            --title "Munaxa School iPhone apps, Testing 1.0.${RUN}" --notes-file notes.md

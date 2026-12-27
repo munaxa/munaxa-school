@@ -9,12 +9,14 @@ machine or CI secret store that builds releases, never in git.
 | Munaxa Parent | `parent` | `lib/main_parent.dart` | `com.munaxa.parent` | `com.munaxa.parent` | `com.munaxa.parent` |
 | Munaxa Student | `student` | `lib/main_student.dart` | `com.munaxa.student` | `com.munaxa.student` | `com.munaxa.student` |
 | Munaxa Teacher | `teacher` | `lib/main_teacher.dart` | `com.munaxa.teacher` | `com.munaxa.teacher` | `com.munaxa.teacher` |
-| Munaxa Driver | `driver` | `lib/main_driver.dart` | `com.munaxa.driver` | not set up yet | `com.munaxa.driver` |
+| Munaxa Driver | `driver` | `lib/main_driver.dart` | `com.munaxa.driver` | `com.munaxa.driver` | `com.munaxa.driver` |
 
 Munaxa Driver shares the bus location only during a trip the driver starts (see
-`docs/security/bus-tracking.md`). Only its Android flavor asks for location
-(`android/app/src/driver/AndroidManifest.xml`). Its iOS scheme (`Debug-driver`, `Release-driver`,
-`Profile-driver`, location usage text and the `location` background mode) is the next iOS step.
+`docs/security/bus-tracking.md`). Only the Driver app asks for location: on Android in
+`android/app/src/driver/AndroidManifest.xml`, on iOS in its own `ios/Runner/Info-driver.plist`
+(the `*-driver` configurations use it), which adds the location text and the `location` background
+mode so sharing goes on with the screen off. It asks only "while using the app"; iOS shows the blue
+location indicator while a trip is shared.
 
 ## Development builds (no keys needed)
 
@@ -29,6 +31,14 @@ CI builds the Teacher debug APK on every pull request that changes `apps/mobile`
 installable Android test files pointed at the Testing School (`munaxa-android-test-apps`, 14 days):
 Munaxa Teacher, Munaxa Driver, Munaxa Parent and Munaxa Student, profile builds signed with the debug
 key, so they install from a file but can never be uploaded to Google Play.
+
+The iPhone test apps come from `.github/workflows/mobile-testing-iphone.yml`: the same four apps,
+pointed at the Testing School, built unsigned (`--no-codesign`) on every pull request that changes
+`apps/mobile`, and published from main as a pre-release `school-mobile-iphone-testing-1.0.<run>`.
+There is no Apple Developer account yet, so a tester installs a file on their own iPhone with
+Sideloadly and their Apple ID (7 days, then again; a free Apple ID allows 3 such apps on one
+iPhone at a time). Push notifications are off on iPhone until TestFlight (they need an Apple push
+key).
 
 `IDENTITY_URL` (https only; the app refuses to start with anything else) gives the staff apps their
 own sign-in screen: the Munaxa email, password and two-step code are sent to Munaxa Identity there,
@@ -53,12 +63,12 @@ signed with a stand-in key.
 
 ## iOS release (owner step, on a Mac)
 
-1. Apple Developer account: register the three bundle ids above.
+1. Apple Developer account: register the four bundle ids above.
 2. In Xcode, open `ios/Runner.xcworkspace`, pick the team under Signing & Capabilities for the
-   `Release-teacher` (and parent/student) configurations.
+   `Release-teacher` (and parent/student/driver) configurations.
 3. `flutter build ipa --flavor teacher -t lib/main_teacher.dart --dart-define=API_URL=…`
 
-The `parent`, `student` and `teacher` schemes and their `Debug-*`, `Release-*`, `Profile-*`
+The `parent`, `student`, `teacher` and `driver` schemes and their `Debug-*`, `Release-*`, `Profile-*`
 configurations already exist; each sets the bundle id, the display name (`MUNAXA_APP_NAME`) and the
 sign-in return scheme (`MUNAXA_SIGN_IN_SCHEME`).
 
