@@ -32,7 +32,7 @@ export function remainingLeaveDays(
   if (balance && (balance.entitledDays > 0 || hasYearlyDays)) {
     return balance.entitledDays - balance.usedDays;
   }
-  if (hasYearlyDays) return type.defaultAnnualDays as number;
+  if (type.defaultAnnualDays !== null) return type.defaultAnnualDays;
   return null;
 }
 
