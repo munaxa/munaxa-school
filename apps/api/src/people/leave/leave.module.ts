@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { SchedulingModule } from '../../scheduling/scheduling.module';
 import { EmployeeLeaveController, LeaveController } from './leave.controller';
 import { LeaveService } from './leave.service';
 import { LeaveRepository } from './leave.repository';
@@ -8,6 +9,7 @@ import { LeaveRepository } from './leave.repository';
  * multi-level approval chain. Distinct from the student LeaveRequest module in the parent portal.
  */
 @Module({
+  imports: [SchedulingModule],
   controllers: [LeaveController, EmployeeLeaveController],
   providers: [LeaveService, LeaveRepository],
   exports: [LeaveService], // reused by the self-service / manager portals (Phase 9)

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import {
   LeaveApprovalDecision,
   StaffLeaveStatus,
@@ -8,6 +8,18 @@ import {
 } from '@prisma/client';
 import { TenantRepository } from '../../common/tenant.repository';
 import { TenantContextStore } from '../../prisma/tenant-context';
+import type { TxClient } from '../../prisma/tenant.helpers';
+import {
+  fitsInBalance,
+  notEnoughDaysMessage,
+  remainingLeaveDays,
+  type LeaveTypeLimitInput,
+} from './leave-balance.logic';
+
+/** The leave-type facts the balance rule needs. */
+export interface LeaveTypeLimit extends LeaveTypeLimitInput {
+  id: string;
+}
 
 const REQUEST_INCLUDE = {
   leaveType: { select: { id: true, name: true, paid: true } },
@@ -38,6 +50,15 @@ export class LeaveRepository extends TenantRepository {
   listTypes(): Promise<StaffLeaveType[]> {
     return this.run((tx) =>
       tx.staffLeaveType.findMany({ where: { deletedAt: null }, orderBy: { name: 'asc' } }),
+    );
+  }
+  /** A leave type's limit facts, including a type that was deleted after requests were made. */
+  findTypeLimit(id: string): Promise<LeaveTypeLimit | null> {
+    return this.run((tx) =>
+      tx.staffLeaveType.findFirst({
+        where: { id },
+        select: { id: true, paid: true, defaultAnnualDays: true },
+      }),
     );
   }
   findType(id: string): Promise<StaffLeaveType | null> {
@@ -76,15 +97,81 @@ export class LeaveRepository extends TenantRepository {
         (await tx.employee.findFirst({ where: { id: employeeId, deletedAt: null } })) !== null,
     );
   }
+  /**
+   * List an employee's balances. First gives the employee this year's days for every active leave
+   * type that has yearly days and no balance yet, so the office does not have to enter them one by
+   * one. A balance that already exists (for example one the office set by hand) is never changed.
+   */
   listBalances(
     employeeId: string,
+    year: number,
   ): Promise<Array<StaffLeaveBalance & { leaveType: StaffLeaveType }>> {
-    return this.run((tx) =>
-      tx.staffLeaveBalance.findMany({
+    return this.run(async (tx, tenantId) => {
+      const types = await tx.staffLeaveType.findMany({
+        where: { deletedAt: null, isActive: true, defaultAnnualDays: { not: null } },
+        select: { id: true, defaultAnnualDays: true },
+      });
+      for (const type of types) {
+        await this.ensureYearlyBalance(tx, tenantId, employeeId, type, year);
+      }
+      return tx.staffLeaveBalance.findMany({
         where: { employeeId },
         include: { leaveType: true },
         orderBy: [{ year: 'desc' }, { leaveType: { name: 'asc' } }],
-      }),
+      });
+    });
+  }
+
+  /**
+   * Create the employee's balance for one type and year from the type's yearly days, only when none
+   * exists yet. Returns without touching an existing row.
+   */
+  private async ensureYearlyBalance(
+    tx: TxClient,
+    tenantId: string,
+    employeeId: string,
+    type: { id: string; defaultAnnualDays: number | null },
+    year: number,
+  ): Promise<void> {
+    if (type.defaultAnnualDays === null) return;
+    const created = await tx.staffLeaveBalance.createMany({
+      data: [
+        {
+          tenantId,
+          employeeId,
+          leaveTypeId: type.id,
+          year,
+          entitledDays: type.defaultAnnualDays,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    if (created.count > 0) {
+      await this.writeAudit(tx, tenantId, {
+        action: 'staff_leave_balance.auto_fill',
+        entityType: 'StaffLeaveBalance',
+        metadata: { employeeId, leaveTypeId: type.id, year, entitledDays: type.defaultAnnualDays },
+      });
+    }
+  }
+
+  /** Days left for one employee, type and year (`null` = no limit), after giving yearly days. */
+  private async remaining(
+    tx: TxClient,
+    tenantId: string,
+    employeeId: string,
+    type: LeaveTypeLimit,
+    year: number,
+  ): Promise<number | null> {
+    await this.ensureYearlyBalance(tx, tenantId, employeeId, type, year);
+    const balance = await tx.staffLeaveBalance.findUnique({
+      where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId: type.id, year } },
+    });
+    return remainingLeaveDays(
+      type,
+      balance
+        ? { entitledDays: Number(balance.entitledDays), usedDays: Number(balance.usedDays) }
+        : null,
     );
   }
   setBalance(
@@ -110,11 +197,42 @@ export class LeaveRepository extends TenantRepository {
   }
 
   // ----- Requests -----------------------------------------------------------
+  /**
+   * Create a request after checking the employee has enough days left in the start date's year.
+   * Days already asked for in other pending requests of the same type and year count as taken, so
+   * several requests cannot together go past the balance. Runs one at a time per employee so two
+   * requests sent together cannot both pass the check.
+   */
   createRequest(
-    data: Omit<Prisma.StaffLeaveRequestUncheckedCreateInput, 'tenantId'>,
+    data: Omit<Prisma.StaffLeaveRequestUncheckedCreateInput, 'tenantId'> & {
+      employeeId: string;
+      startDate: Date;
+    },
+    type: LeaveTypeLimit,
   ): Promise<LeaveRequestView> {
     const requestedById = TenantContextStore.get()?.actorUserId ?? null;
-    return this.run(async (tx, tenantId) => {
+    return this.runSerialized(`staff-leave:${data.employeeId}`, async (tx, tenantId) => {
+      const year = data.startDate.getUTCFullYear();
+      const requested = Number(data.workingDays);
+      const remaining = await this.remaining(tx, tenantId, data.employeeId, type, year);
+      if (remaining !== null) {
+        const pending = await tx.staffLeaveRequest.aggregate({
+          where: {
+            employeeId: data.employeeId,
+            leaveTypeId: type.id,
+            status: StaffLeaveStatus.PENDING,
+            startDate: {
+              gte: new Date(Date.UTC(year, 0, 1)),
+              lt: new Date(Date.UTC(year + 1, 0, 1)),
+            },
+          },
+          _sum: { workingDays: true },
+        });
+        const available = remaining - Number(pending._sum.workingDays ?? 0);
+        if (!fitsInBalance(available, requested)) {
+          throw new BadRequestException(notEnoughDaysMessage(available, requested));
+        }
+      }
       const request = await tx.staffLeaveRequest.create({
         data: { ...data, tenantId, requestedById },
         include: REQUEST_INCLUDE,
@@ -160,7 +278,6 @@ export class LeaveRepository extends TenantRepository {
   decide(params: {
     requestId: string;
     employeeId: string;
-    leaveTypeId: string;
     year: number;
     level: number;
     decision: LeaveApprovalDecision;
@@ -168,9 +285,25 @@ export class LeaveRepository extends TenantRepository {
     newStatus: StaffLeaveStatus;
     newLevel: number;
     balanceDelta: number; // days added to usedDays when finally approved (0 otherwise)
+    leaveType: LeaveTypeLimit;
   }): Promise<LeaveRequestView> {
     const approverId = TenantContextStore.get()?.actorUserId ?? null;
-    return this.run(async (tx, tenantId) => {
+    return this.runSerialized(`staff-leave:${params.employeeId}`, async (tx, tenantId) => {
+      if (params.balanceDelta > 0) {
+        // Check again on final approval: the balance may have changed since the request was made.
+        const remaining = await this.remaining(
+          tx,
+          tenantId,
+          params.employeeId,
+          params.leaveType,
+          params.year,
+        );
+        if (!fitsInBalance(remaining, params.balanceDelta)) {
+          throw new BadRequestException(
+            notEnoughDaysMessage(remaining as number, params.balanceDelta),
+          );
+        }
+      }
       await tx.staffLeaveApproval.create({
         data: {
           tenantId,
@@ -198,7 +331,7 @@ export class LeaveRepository extends TenantRepository {
           tx,
           tenantId,
           params.employeeId,
-          params.leaveTypeId,
+          params.leaveType,
           params.year,
           params.balanceDelta,
         );
@@ -216,7 +349,7 @@ export class LeaveRepository extends TenantRepository {
   /** Cancel a request, restoring the balance if it had been approved. */
   cancel(params: {
     requestId: string;
-    restore: { employeeId: string; leaveTypeId: string; year: number; days: number } | null;
+    restore: { employeeId: string; leaveType: LeaveTypeLimit; year: number; days: number } | null;
   }): Promise<LeaveRequestView> {
     return this.run(async (tx, tenantId) => {
       const request = await tx.staffLeaveRequest.update({
@@ -229,7 +362,7 @@ export class LeaveRepository extends TenantRepository {
           tx,
           tenantId,
           params.restore.employeeId,
-          params.restore.leaveTypeId,
+          params.restore.leaveType,
           params.restore.year,
           -params.restore.days,
         );
@@ -247,13 +380,22 @@ export class LeaveRepository extends TenantRepository {
     tx: Prisma.TransactionClient,
     tenantId: string,
     employeeId: string,
-    leaveTypeId: string,
+    leaveType: LeaveTypeLimit,
     year: number,
     delta: number,
   ): Promise<void> {
+    const leaveTypeId = leaveType.id;
     await tx.staffLeaveBalance.upsert({
       where: { employeeId_leaveTypeId_year: { employeeId, leaveTypeId, year } },
-      create: { tenantId, employeeId, leaveTypeId, year, usedDays: delta },
+      // A missing balance starts from the type's yearly days, not from 0.
+      create: {
+        tenantId,
+        employeeId,
+        leaveTypeId,
+        year,
+        entitledDays: leaveType.defaultAnnualDays ?? 0,
+        usedDays: delta,
+      },
       update: { usedDays: { increment: delta } },
     });
   }

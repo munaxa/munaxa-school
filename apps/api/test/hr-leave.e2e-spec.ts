@@ -221,6 +221,136 @@ describe('HR staff leave (e2e)', () => {
       .expect(400);
   });
 
+  // ----- Balance rules (enough days left, holidays, yearly days) -------------
+  let yearlyTypeId: string;
+  let unpaidTypeId: string;
+
+  async function balanceFor(typeId: string, year: number) {
+    const balances = await http()
+      .get(`/api/v1/employees/${employeeId}/leave-balances`)
+      .set(auth(adminToken))
+      .expect(200);
+    return balances.body.find(
+      (b: { leaveTypeId: string; year: number }) => b.leaveTypeId === typeId && b.year === year,
+    );
+  }
+
+  it("gives staff a type's yearly days without the office entering them", async () => {
+    const yearly = await http()
+      .post('/api/v1/hr/leave-types')
+      .set(auth(adminToken))
+      .send({ name: 'Yearly', paid: true, defaultAnnualDays: 3 })
+      .expect(201);
+    yearlyTypeId = yearly.body.id;
+
+    const thisYear = new Date().getUTCFullYear();
+    const balance = await balanceFor(yearlyTypeId, thisYear);
+    expect(Number(balance.entitledDays)).toBe(3);
+    expect(Number(balance.usedDays)).toBe(0);
+  });
+
+  it('blocks a request when not enough days are left, counting pending requests', async () => {
+    // 2030: Sun 6 Jan -> Wed 9 Jan = 4 working days, more than the 3 yearly days.
+    const tooLong = await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: yearlyTypeId, startDate: '2030-01-06', endDate: '2030-01-09' })
+      .expect(400);
+    expect(tooLong.body.message).toContain('Not enough leave days left');
+
+    // The 2030 balance was given from the yearly days on the way.
+    expect(Number((await balanceFor(yearlyTypeId, 2030)).entitledDays)).toBe(3);
+
+    // 2 days fit; a second pending 2-day request does not (only 1 left after the first).
+    const first = await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: yearlyTypeId, startDate: '2030-01-13', endDate: '2030-01-14' })
+      .expect(201);
+    await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: yearlyTypeId, startDate: '2030-01-20', endDate: '2030-01-21' })
+      .expect(400);
+
+    await http()
+      .post(`/api/v1/hr/leave-requests/${first.body.id}/approve`)
+      .set(auth(adminToken))
+      .expect(201);
+    const after = await balanceFor(yearlyTypeId, 2030);
+    expect(Number(after.entitledDays)).toBe(3);
+    expect(Number(after.usedDays)).toBe(2);
+  });
+
+  it('checks again on final approval if the balance went down meanwhile', async () => {
+    const req = await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: yearlyTypeId, startDate: '2030-02-03', endDate: '2030-02-03' })
+      .expect(201);
+    // The office lowers the 2030 entitlement to what is already used.
+    await http()
+      .post(`/api/v1/employees/${employeeId}/leave-balances`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: yearlyTypeId, year: 2030, entitledDays: 2 })
+      .expect(201);
+    await http()
+      .post(`/api/v1/hr/leave-requests/${req.body.id}/approve`)
+      .set(auth(adminToken))
+      .expect(400);
+    expect(Number((await balanceFor(yearlyTypeId, 2030)).usedDays)).toBe(2);
+  });
+
+  it('keeps a balance the office set by hand', async () => {
+    await http()
+      .post(`/api/v1/employees/${employeeId}/leave-balances`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: yearlyTypeId, year: 2031, entitledDays: 10 })
+      .expect(201);
+    // Sun 5 Jan 2031 -> Thu 9 Jan = 5 working days: fits the 10 set by hand, not the 3 yearly days.
+    await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: yearlyTypeId, startDate: '2031-01-05', endDate: '2031-01-09' })
+      .expect(201);
+    expect(Number((await balanceFor(yearlyTypeId, 2031)).entitledDays)).toBe(10);
+  });
+
+  it('never blocks unpaid leave for lack of balance', async () => {
+    const unpaid = await http()
+      .post('/api/v1/hr/leave-types')
+      .set(auth(adminToken))
+      .send({ name: 'Unpaid', paid: false })
+      .expect(201);
+    unpaidTypeId = unpaid.body.id;
+    const req = await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: unpaidTypeId, startDate: '2030-03-03', endDate: '2030-03-14' })
+      .expect(201);
+    expect(Number(req.body.workingDays)).toBe(10);
+    await http()
+      .post(`/api/v1/hr/leave-requests/${req.body.id}/approve`)
+      .set(auth(adminToken))
+      .expect(201);
+  });
+
+  it('does not take a school holiday inside the leave off the balance', async () => {
+    // School-wide holiday on Tue 2030-04-09.
+    await withPlatform(prisma, (tx) =>
+      tx.scheduleException.create({
+        data: { tenantId: TENANT, date: new Date('2030-04-09'), type: 'HOLIDAY' },
+      }),
+    );
+    // Sun 7 -> Wed 10 Apr 2030 = 4 weekdays, 1 of them the holiday -> 3 days.
+    const req = await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: unpaidTypeId, startDate: '2030-04-07', endDate: '2030-04-10' })
+      .expect(201);
+    expect(Number(req.body.workingDays)).toBe(3);
+  });
+
   it('enforces RBAC', async () => {
     // A Teacher holds no staff-leave permissions.
     await http().get('/api/v1/hr/leave-types').set(auth(teacherToken)).expect(403);
