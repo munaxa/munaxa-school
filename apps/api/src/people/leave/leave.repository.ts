@@ -304,6 +304,26 @@ export class LeaveRepository extends TenantRepository {
           );
         }
       }
+      const finalised =
+        params.newStatus === StaffLeaveStatus.APPROVED ||
+        params.newStatus === StaffLeaveStatus.REJECTED;
+      // Only move the request on if it is still pending at the level this decision was made for,
+      // so two approvers deciding the same level at once cannot both count (or take days twice).
+      const moved = await tx.staffLeaveRequest.updateMany({
+        where: {
+          id: params.requestId,
+          status: StaffLeaveStatus.PENDING,
+          currentLevel: params.level,
+        },
+        data: {
+          status: params.newStatus,
+          currentLevel: params.newLevel,
+          ...(finalised ? { decidedAt: new Date() } : {}),
+        },
+      });
+      if (moved.count !== 1) {
+        throw new BadRequestException('This request was already decided');
+      }
       await tx.staffLeaveApproval.create({
         data: {
           tenantId,
@@ -314,16 +334,8 @@ export class LeaveRepository extends TenantRepository {
           approverId,
         },
       });
-      const finalised =
-        params.newStatus === StaffLeaveStatus.APPROVED ||
-        params.newStatus === StaffLeaveStatus.REJECTED;
-      const request = await tx.staffLeaveRequest.update({
+      const request = await tx.staffLeaveRequest.findUniqueOrThrow({
         where: { id: params.requestId },
-        data: {
-          status: params.newStatus,
-          currentLevel: params.newLevel,
-          ...(finalised ? { decidedAt: new Date() } : {}),
-        },
         include: REQUEST_INCLUDE,
       });
       if (params.balanceDelta !== 0) {
@@ -346,25 +358,41 @@ export class LeaveRepository extends TenantRepository {
     });
   }
 
-  /** Cancel a request, restoring the balance if it had been approved. */
+  /**
+   * Cancel a request, restoring the balance if it had been approved. The status is read again
+   * inside the per-employee lock and the update only applies while it is unchanged, so two cancels
+   * sent together cannot both give days back, and a cancel cannot race a final approval.
+   */
   cancel(params: {
     requestId: string;
-    restore: { employeeId: string; leaveType: LeaveTypeLimit; year: number; days: number } | null;
+    employeeId: string;
+    leaveType: LeaveTypeLimit;
   }): Promise<LeaveRequestView> {
-    return this.run(async (tx, tenantId) => {
-      const request = await tx.staffLeaveRequest.update({
+    return this.runSerialized(`staff-leave:${params.employeeId}`, async (tx, tenantId) => {
+      const current = await tx.staffLeaveRequest.findFirst({
         where: { id: params.requestId },
-        data: { status: StaffLeaveStatus.CANCELLED, decidedAt: new Date() },
-        include: REQUEST_INCLUDE,
+        select: { status: true, startDate: true, workingDays: true },
       });
-      if (params.restore) {
+      if (
+        !current ||
+        current.status === StaffLeaveStatus.CANCELLED ||
+        current.status === StaffLeaveStatus.REJECTED
+      ) {
+        throw new BadRequestException('This request cannot be cancelled');
+      }
+      const moved = await tx.staffLeaveRequest.updateMany({
+        where: { id: params.requestId, status: current.status },
+        data: { status: StaffLeaveStatus.CANCELLED, decidedAt: new Date() },
+      });
+      if (moved.count !== 1) throw new BadRequestException('This request cannot be cancelled');
+      if (current.status === StaffLeaveStatus.APPROVED) {
         await this.applyBalanceDelta(
           tx,
           tenantId,
-          params.restore.employeeId,
-          params.restore.leaveType,
-          params.restore.year,
-          -params.restore.days,
+          params.employeeId,
+          params.leaveType,
+          current.startDate.getUTCFullYear(),
+          -Number(current.workingDays),
         );
       }
       await this.writeAudit(tx, tenantId, {
@@ -372,7 +400,10 @@ export class LeaveRepository extends TenantRepository {
         entityType: 'StaffLeaveRequest',
         entityId: params.requestId,
       });
-      return request;
+      return tx.staffLeaveRequest.findUniqueOrThrow({
+        where: { id: params.requestId },
+        include: REQUEST_INCLUDE,
+      });
     });
   }
 

@@ -351,6 +351,45 @@ describe('HR staff leave (e2e)', () => {
     expect(Number(req.body.workingDays)).toBe(3);
   });
 
+  it('gives days back only once when an approved leave is cancelled twice at the same time', async () => {
+    // Sun 7 + Mon 8 Jun 2026 = 2 days.
+    const req = await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: annualTypeId, startDate: '2026-06-07', endDate: '2026-06-08' })
+      .expect(201);
+    await http()
+      .post(`/api/v1/hr/leave-requests/${req.body.id}/approve`)
+      .set(auth(adminToken))
+      .expect(201);
+    const before = await usedDays();
+
+    const results = await Promise.all(
+      [0, 1].map(() =>
+        http().post(`/api/v1/hr/leave-requests/${req.body.id}/cancel`).set(auth(adminToken)),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
+    expect(before - (await usedDays())).toBe(2);
+  });
+
+  it('takes days only once when the last approval is sent twice at the same time', async () => {
+    // Sun 21 + Mon 22 Jun 2026 = 2 days.
+    const req = await http()
+      .post(`/api/v1/employees/${employeeId}/leave-requests`)
+      .set(auth(adminToken))
+      .send({ leaveTypeId: annualTypeId, startDate: '2026-06-21', endDate: '2026-06-22' })
+      .expect(201);
+    const before = await usedDays();
+
+    const results = await Promise.all([
+      http().post(`/api/v1/hr/leave-requests/${req.body.id}/approve`).set(auth(adminToken)),
+      http().post(`/api/v1/hr/leave-requests/${req.body.id}/approve`).set(auth(principalToken)),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 400]);
+    expect((await usedDays()) - before).toBe(2);
+  });
+
   it('enforces RBAC', async () => {
     // A Teacher holds no staff-leave permissions.
     await http().get('/api/v1/hr/leave-types').set(auth(teacherToken)).expect(403);

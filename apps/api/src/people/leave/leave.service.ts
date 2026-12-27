@@ -177,16 +177,12 @@ export class LeaveService {
     ) {
       throw new BadRequestException('This request cannot be cancelled');
     }
-    const restore =
-      request.status === StaffLeaveStatus.APPROVED
-        ? {
-            employeeId: request.employeeId,
-            leaveType: await this.getTypeLimit(request.leaveTypeId),
-            year: request.startDate.getUTCFullYear(),
-            days: Number(request.workingDays),
-          }
-        : null;
-    return this.repo.cancel({ requestId: id, restore });
+    // The repository re-reads the status under the lock and decides whether days go back.
+    return this.repo.cancel({
+      requestId: id,
+      employeeId: request.employeeId,
+      leaveType: await this.getTypeLimit(request.leaveTypeId),
+    });
   }
 
   private async getRequest(id: string): Promise<LeaveRequestView> {
