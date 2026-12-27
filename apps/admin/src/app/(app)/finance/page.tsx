@@ -344,14 +344,22 @@ function FinanceWorkspace() {
                 className="basis-[16rem]"
                 label="Collection status"
                 value={
-                  <Badge tone={COLLECTION_TONE[dashboard.summary.collectionStatus] ?? 'muted'}>
+                  <Badge
+                    tone={COLLECTION_TONE[dashboard.summary.collectionStatus] ?? 'muted'}
+                    className="rounded-full px-4 py-1.5 align-middle text-lg font-semibold"
+                  >
                     {dashboard.summary.collectionStatus === 'NONE'
                       ? 'Normal'
                       : humanStatus(dashboard.summary.collectionStatus)}
                   </Badge>
                 }
               />
-              <Metric label="Students" value={String(dashboard.summary.childrenCount)} />
+              {/* Same size as Collection status beside it (owner, 27 Dec). */}
+              <SchoolStat
+                className="basis-[16rem]"
+                label="Students"
+                value={String(dashboard.summary.childrenCount)}
+              />
             </div>
 
             {/* The account Billing Schedule — the single, dynamically merged plan across all students. */}
