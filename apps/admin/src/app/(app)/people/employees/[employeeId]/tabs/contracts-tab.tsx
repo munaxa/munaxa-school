@@ -25,6 +25,7 @@ import {
   type ContractStatus,
 } from '@/lib/people';
 import { DateValue } from '@/components/calendar/calendar';
+import { useScrollLock } from '@/components/scroll-lock';
 
 const STATUS_TONE: Record<ContractStatus, 'default' | 'success' | 'warning' | 'muted' | 'danger'> =
   {
@@ -253,8 +254,9 @@ function ContractEditor({
         ? t('hr.renewContract')
         : t('hr.editContract');
 
+  useScrollLock();
   return (
-    <div className="fixed inset-0 z-modal flex items-start justify-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-modal flex items-start justify-center overflow-y-auto overscroll-contain p-4">
       <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
       <div
         className="relative my-8 w-full max-w-xl rounded-xl border border-border bg-card p-5 shadow-card"

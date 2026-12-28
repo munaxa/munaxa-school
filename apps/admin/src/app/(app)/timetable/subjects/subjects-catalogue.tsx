@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Shell, usePrincipal } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { useConfirm } from '@/components/confirm';
-import { RowMenu } from '@/components/table-parts';
+import { RowEnd, RowMenu } from '@/components/table-parts';
 import {
   Badge,
   Button,
@@ -246,73 +246,91 @@ export function SubjectsCatalogue({ embedded = false }: { embedded?: boolean }) 
               <p className="text-center text-sm text-muted-foreground">{t('subjects.emptyHint')}</p>
             </div>
           ) : (
+            // One table look with Students and HR (owner, 28 Dec 2026: redesign the subjects
+            // table): a coloured tile with the subject's letters, its Arabic name under it, the
+            // code as a tag, status in words, Edit on the row and the rest under •••.
             <Table>
               <THead>
                 <TR>
                   <TH>{t('subjects.subject')}</TH>
-                  <TH>{t('common.arabicName')}</TH>
                   <TH>{t('subjects.code')}</TH>
                   <TH>{t('common.status')}</TH>
-                  {canManage ? <TH className="w-12" aria-label={t('common.actions')} /> : null}
+                  {canManage ? <TH className="w-44" aria-label={t('common.actions')} /> : null}
                 </TR>
               </THead>
               <TBody>
-                {subjects.map((s) => (
-                  <TR key={s.id}>
-                    <TD>
-                      <span className="inline-flex items-center gap-2">
-                        <span
-                          className="h-3 w-3 shrink-0 rounded-full"
-                          style={{ background: s.colorHex }}
-                          aria-hidden="true"
-                        />
-                        {s.nameEn}
-                      </span>
-                    </TD>
-                    <TD>{s.nameAr}</TD>
-                    <TD>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {s.code || '—'}
-                      </span>
-                    </TD>
-                    <TD>
-                      <Badge tone={s.isActive ? 'success' : 'muted'}>
-                        {s.isActive ? t('subjects.active') : t('subjects.inactive')}
-                      </Badge>
-                    </TD>
-                    {canManage ? (
-                      <TD className="text-end">
-                        <RowMenu
-                          label={t('common.actions')}
-                          items={[
-                            {
-                              label: t('common.edit'),
-                              onSelect: () =>
-                                setEditing({
-                                  subject: s,
-                                  form: {
-                                    nameEn: s.nameEn,
-                                    nameAr: s.nameAr,
-                                    code: s.code ?? '',
-                                    colorHex: s.colorHex || DEFAULT_COLOR,
-                                  },
-                                }),
-                            },
-                            {
-                              label: s.isActive ? t('subjects.deactivate') : t('subjects.activate'),
-                              onSelect: () => void toggleActive(s),
-                            },
-                            {
-                              label: t('common.delete'),
-                              destructive: true,
-                              onSelect: () => void remove(s),
-                            },
-                          ]}
-                        />
+                {subjects.map((s) => {
+                  const edit = () =>
+                    setEditing({
+                      subject: s,
+                      form: {
+                        nameEn: s.nameEn,
+                        nameAr: s.nameAr,
+                        code: s.code ?? '',
+                        colorHex: s.colorHex || DEFAULT_COLOR,
+                      },
+                    });
+                  return (
+                    <TR key={s.id} className={s.isActive ? undefined : 'opacity-60'}>
+                      <TD>
+                        <span className="flex min-w-0 items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white"
+                            style={{ background: s.colorHex || DEFAULT_COLOR }}
+                          >
+                            {s.nameEn.slice(0, 2).toUpperCase()}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold">{s.nameEn}</span>
+                            <bdi dir="rtl" className="block truncate text-xs text-muted-foreground">
+                              {s.nameAr}
+                            </bdi>
+                          </span>
+                        </span>
                       </TD>
-                    ) : null}
-                  </TR>
-                ))}
+                      <TD>
+                        {s.code ? (
+                          <span className="school-tag" dir="ltr">
+                            {s.code}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TD>
+                      <TD>
+                        <Badge tone={s.isActive ? 'success' : 'muted'}>
+                          {s.isActive ? t('subjects.active') : t('subjects.inactive')}
+                        </Badge>
+                      </TD>
+                      {canManage ? (
+                        <TD>
+                          <RowEnd>
+                            <Button variant="outline" size="sm" onClick={edit}>
+                              {t('common.edit')}
+                            </Button>
+                            <RowMenu
+                              label={t('common.actions')}
+                              items={[
+                                {
+                                  label: s.isActive
+                                    ? t('subjects.deactivate')
+                                    : t('subjects.activate'),
+                                  onSelect: () => void toggleActive(s),
+                                },
+                                {
+                                  label: t('common.delete'),
+                                  destructive: true,
+                                  onSelect: () => void remove(s),
+                                },
+                              ]}
+                            />
+                          </RowEnd>
+                        </TD>
+                      ) : null}
+                    </TR>
+                  );
+                })}
               </TBody>
             </Table>
           )}

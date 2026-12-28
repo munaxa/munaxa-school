@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
 import { Button, Field, Input, useToast } from '@munaxa/ui';
 import { parentsApi, type Parent, type UpdateParentInput } from '@/lib/people';
+import { useScrollLock } from '@/components/scroll-lock';
 
 /**
  * The single parent/guardian edit window, shared by the Parents tab and the student profile so
@@ -53,8 +54,9 @@ export function ParentEditDialog({
     }
   }
 
+  useScrollLock();
   return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-[1220] flex items-start justify-center overflow-y-auto overscroll-contain p-4">
       <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
       <div
         className="relative my-8 w-full max-w-xl rounded-xl border border-border bg-card p-5 shadow-card"

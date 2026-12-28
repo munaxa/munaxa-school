@@ -22,17 +22,9 @@ import {
 } from '@munaxa/ui';
 import { studentsApi, type ImportResult, type Student } from '@/lib/people';
 import { sectionsApi, type Section } from '@/lib/structure';
-import { StudentEditor, STUDENT_STATUSES, GENDERS } from './student-editor';
+import { StudentEditor, STUDENT_STATUSES } from './student-editor';
 import { SchoolStat } from '@/components/classroom';
-import {
-  OpenLink,
-  PersonCell,
-  RowEnd,
-  RowMenu,
-  humanStatus,
-  initialsOf,
-  shortDate,
-} from '@/components/table-parts';
+import { PersonCell, RowEnd, humanStatus, initialsOf, shortDate } from '@/components/table-parts';
 import { SchoolGrid } from '@/components/school-grid';
 
 const STATUS_TONE: Record<string, 'success' | 'muted' | 'warning' | 'danger'> = {
@@ -65,7 +57,6 @@ export default function StudentsPage() {
   const [fStatus, setFStatus] = useState('');
   const [fGrade, setFGrade] = useState('');
   const [fSection, setFSection] = useState('');
-  const [fGender, setFGender] = useState('');
 
   const load = useCallback(async (query?: string) => {
     try {
@@ -181,10 +172,6 @@ export default function StudentsPage() {
       ].sort((a, b) => a.level - b.level),
     [sections],
   );
-  const sectionsForGrade = useMemo(
-    () => (fGrade ? sections.filter((s) => s.grade?.id === fGrade) : sections),
-    [sections, fGrade],
-  );
 
   const filtered = useMemo(
     () =>
@@ -192,10 +179,9 @@ export default function StudentsPage() {
         (s) =>
           (!fStatus || s.status === fStatus) &&
           (!fGrade || sections.find((x) => x.id === s.sectionId)?.grade?.id === fGrade) &&
-          (!fSection || s.sectionId === fSection) &&
-          (!fGender || s.gender === fGender),
+          (!fSection || s.sectionId === fSection),
       ),
-    [students, sections, fStatus, fGrade, fSection, fGender],
+    [students, sections, fStatus, fGrade, fSection],
   );
 
   const stats = useMemo(() => {
@@ -204,12 +190,11 @@ export default function StudentsPage() {
     return c;
   }, [students]);
 
-  const hasFilters = Boolean(fStatus || fGrade || fSection || fGender);
+  const hasFilters = Boolean(fStatus || fGrade || fSection);
   const clearFilters = () => {
     setFStatus('');
     setFGrade('');
     setFSection('');
-    setFGender('');
   };
 
   function exportCsv() {
@@ -284,74 +269,58 @@ export default function StudentsPage() {
           <StatCard label={t('people.statWithdrawn')} value={stats.WITHDRAWN} loading={loading} />
         </section>
 
-        {/* Search + filters */}
-        <Card>
-          <CardContent className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label={t('common.search')} className="lg:col-span-2">
-              <Input
-                value={search}
-                placeholder={t('people.searchPlaceholder')}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </Field>
-            <Field label={t('common.status')}>
-              <Select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
-                <option value="">{t('people.allStatuses')}</option>
-                {STUDENT_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {studentStatus(s)}
+        {/* Search + filters: one line, three fields (owner, 28 Dec 2026: fewer search fields).
+            Grade and classroom are one "Class" list; gender was dropped. */}
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label={t('common.search')} className="min-w-64 flex-1">
+            <Input
+              value={search}
+              placeholder={t('people.searchPlaceholder')}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </Field>
+          <Field label={t('people.classFilter')} className="w-56">
+            <Select
+              value={fSection ? `s:${fSection}` : fGrade ? `g:${fGrade}` : ''}
+              onChange={(e) => {
+                const v = e.target.value;
+                setFGrade(v.startsWith('g:') ? v.slice(2) : '');
+                setFSection(v.startsWith('s:') ? v.slice(2) : '');
+              }}
+            >
+              <option value="">{t('people.allClasses')}</option>
+              {grades.map((g) => (
+                <optgroup key={g.id} label={g.name}>
+                  <option value={`g:${g.id}`}>
+                    {t('people.wholeGrade').replace('{grade}', g.name)}
                   </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('people.gender')}>
-              <Select value={fGender} onChange={(e) => setFGender(e.target.value)}>
-                <option value="">{t('people.allGenders')}</option>
-                {GENDERS.map((g) => (
-                  <option key={g} value={g}>
-                    {t(`people.${g.toLowerCase()}`)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('structure.grade')}>
-              <Select
-                value={fGrade}
-                onChange={(e) => {
-                  setFGrade(e.target.value);
-                  setFSection('');
-                }}
-              >
-                <option value="">{t('people.allGrades')}</option>
-                {grades.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('structure.classroom')}>
-              <Select value={fSection} onChange={(e) => setFSection(e.target.value)}>
-                <option value="">{t('people.allSections')}</option>
-                {sectionsForGrade.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {classroomLabel(s, locale)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <div className="flex items-end">
-              <Button
-                variant="ghost"
-                onClick={clearFilters}
-                disabled={!hasFilters}
-                className="w-full"
-              >
-                {t('common.dismiss')}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+                  {sections
+                    .filter((x) => x.grade?.id === g.id)
+                    .map((x) => (
+                      <option key={x.id} value={`s:${x.id}`}>
+                        {classroomLabel(x, locale)}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t('common.status')} className="w-44">
+            <Select value={fStatus} onChange={(e) => setFStatus(e.target.value)}>
+              <option value="">{t('people.allStatuses')}</option>
+              {STUDENT_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {studentStatus(st)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {hasFilters ? (
+            <Button variant="ghost" onClick={clearFilters}>
+              {t('common.dismiss')}
+            </Button>
+          ) : null}
+        </div>
 
         {/*
           The directory is a DataGrid rather than a Card-wrapped table: the grid supplies its own
@@ -367,24 +336,20 @@ export default function StudentsPage() {
           labels={labels}
           searchable={false}
           rowHeight={56}
-          rowActionsWidth={150}
-          aria-label={t('nav.students')}
+          rowActionsWidth={96}
+          aria-label={t('nav.people')}
           emptyState={
             <EmptyState
               title={students.length === 0 ? t('people.noStudents') : t('people.noStudentsMatch')}
             />
           }
+          // The name opens the profile, so the row keeps only Edit (owner, 28 Dec 2026). Delete
+          // lives in the student's profile, for a record entered by mistake (owner, 21 Dec 2026).
           rowActions={(s) => (
             <RowEnd>
-              <OpenLink label={t('table.open')} onClick={() => openProfile(s)} />
-              <RowMenu
-                label={t('table.more')}
-                items={[
-                  // Delete lives in the student's profile, shown only for a record entered by
-                  // mistake (owner, 21 Dec 2026); a student who leaves is withdrawn instead.
-                  { label: t('people.edit'), onSelect: () => setEditing(s) },
-                ]}
-              />
+              <Button variant="outline" size="sm" onClick={() => setEditing(s)}>
+                {t('people.edit')}
+              </Button>
             </RowEnd>
           )}
         />

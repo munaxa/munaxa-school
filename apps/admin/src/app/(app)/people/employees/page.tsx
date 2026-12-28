@@ -12,16 +12,29 @@ import { StatusBadge } from '@/components/status-badge';
 import {
   departmentsApi,
   employeesApi,
+  hrDashboardApi,
+  leaveApi,
   positionsApi,
   EMPLOYEE_STATUSES,
   type Department,
   type Employee,
+  type HrAlert,
   type Position,
 } from '@/lib/people';
-import { Button, EmptyState, Field, Input, PageHeader, Select, type ColumnDef } from '@munaxa/ui';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  useToast,
+  type ColumnDef,
+} from '@munaxa/ui';
 import { EmployeeEditor } from './employee-editor';
-import { SchoolStat } from '@/components/classroom';
-import { OpenLink, PersonCell, RowEnd, RowMenu, initialsOf } from '@/components/table-parts';
+import { StatBoard, StatCard, StatLead } from '@/components/stat-board';
+import { PersonCell, RowEnd, RowMenu, initialsOf, shortDate } from '@/components/table-parts';
 import { SchoolGrid } from '@/components/school-grid';
 
 /** The row's Latin name — what it sorts by, and what its selection checkbox is called. */
@@ -34,7 +47,12 @@ export default function EmployeesPage() {
   const confirm = useConfirm();
   const labels = useGridLabels();
   const principal = usePrincipal();
+  const toast = useToast();
   const canManage = principal.permissions.includes('employee:manage') || principal.isPlatform;
+  // What the old HR dashboard showed that needs someone to act (owner, 28 Dec 2026): leave
+  // waiting for approval and papers about to expire. Each read needs its own permission.
+  const canDashboard = principal.permissions.includes('hr:dashboard:read') || principal.isPlatform;
+  const canLeave = principal.permissions.includes('staff-leave:read') || principal.isPlatform;
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -45,6 +63,9 @@ export default function EmployeesPage() {
   const [typeFilter, setTypeFilter] = useState<'all' | 'teacher' | 'employee'>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [pendingLeave, setPendingLeave] = useState<number | null>(null);
+  const [alerts, setAlerts] = useState<HrAlert[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -58,16 +79,38 @@ export default function EmployeesPage() {
       setEmployees(emps);
       setDepartments(deps);
       setPositions(pos);
+      if (canLeave) {
+        const waiting = await leaveApi.listRequests({ status: 'PENDING' }).catch(() => null);
+        setPendingLeave(waiting ? waiting.length : null);
+      }
+      if (canDashboard) setAlerts(await hrDashboardApi.alerts(60).catch(() => [] as HrAlert[]));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load staff');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canDashboard, canLeave]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** Edit opens the full record (the list carries a summary), in the side panel. */
+  async function openEditor(id: string) {
+    try {
+      setEditing(await employeesApi.get(id));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to load');
+    }
+  }
+
+  async function download(format: 'csv' | 'xlsx') {
+    try {
+      await hrDashboardApi.exportRoster(format);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed');
+    }
+  }
 
   async function remove(id: string) {
     if (!(await confirm())) return;
@@ -172,16 +215,20 @@ export default function EmployeesPage() {
     <Shell>
       <div className="w-full space-y-6">
         <PageHeader
-          title={t('nav.hr')}
+          title={t('nav.hrStaff')}
           align="center"
           actions={
             <div className="flex gap-2">
-              <Link
-                href="/people/org"
-                className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary/60"
-              >
-                {t('hr.organization')}
-              </Link>
+              {canDashboard ? (
+                <>
+                  <Button variant="outline" onClick={() => void download('csv')}>
+                    CSV
+                  </Button>
+                  <Button variant="outline" onClick={() => void download('xlsx')}>
+                    Excel
+                  </Button>
+                </>
+              ) : null}
               {canManage ? (
                 <Button onClick={() => setCreating(true)}>{t('people.addEmployee')}</Button>
               ) : null}
@@ -194,13 +241,66 @@ export default function EmployeesPage() {
           </p>
         ) : null}
 
-        {/* KPIs */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Kpi label={t('people.kpiStaff')} value={employees.length} />
-          <Kpi label={t('people.kpiTeachers')} value={teachingCount} />
-          <Kpi label={t('people.kpiEmployees')} value={employees.length - teachingCount} />
-          <Kpi label={t('people.kpiActive')} value={activeCount} />
-        </section>
+        <StatBoard
+          lead={
+            pendingLeave !== null ? (
+              <StatLead
+                value={pendingLeave}
+                label={t('hr.pendingApprovals')}
+                hint={t('hrStaff.leaveHint')}
+                action={{ label: t('hrStaff.openLeave'), href: '/people/leave' }}
+              />
+            ) : (
+              <StatLead value={employees.length} label={t('people.kpiStaff')} />
+            )
+          }
+        >
+          {pendingLeave !== null ? (
+            <StatCard label={t('people.kpiStaff')} value={employees.length} />
+          ) : null}
+          <StatCard label={t('people.kpiTeachers')} value={teachingCount} />
+          <StatCard label={t('people.kpiActive')} value={activeCount} />
+          {canDashboard ? (
+            <StatCard
+              label={t('hrStaff.toRenew')}
+              hint={t('hrStaff.toRenewHint')}
+              value={alerts.length}
+            />
+          ) : null}
+        </StatBoard>
+
+        {alerts.length > 0 ? (
+          <section className="school-panel p-5">
+            <h2 className="mb-3 text-lg font-semibold">{t('hrStaff.toRenew')}</h2>
+            <ul className="divide-y divide-border">
+              {alerts.map((a) => (
+                <li
+                  key={`${a.type}-${a.entityId}`}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Badge tone={a.severity === 'overdue' ? 'danger' : 'warning'}>
+                      {t(`hr.alertType.${a.type}`)}
+                    </Badge>
+                    <Link
+                      href={`/people/employees/${a.employeeId}` as Route}
+                      className="font-medium hover:text-primary-strong hover:underline"
+                    >
+                      {a.employeeName}
+                    </Link>
+                    <span className="truncate text-muted-foreground">{a.label}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {shortDate(a.dueDate)} ·{' '}
+                    {a.severity === 'overdue'
+                      ? t('hr.overdue')
+                      : `${a.daysRemaining} ${t('hr.daysLeft')}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         {/* Filters */}
         <div className="flex flex-wrap items-end gap-2">
@@ -246,30 +346,48 @@ export default function EmployeesPage() {
           labels={labels}
           searchable={false}
           rowHeight={60}
-          rowActionsWidth={canManage ? 150 : 108}
           aria-label={t('nav.hr')}
           emptyState={<EmptyState title={t('people.noStaff')} />}
-          rowActions={(e) => (
-            <RowEnd>
-              <OpenLink label={t('table.open')} href={`/people/employees/${e.id}` as Route} />
-              {canManage ? (
-                <RowMenu
-                  label={t('table.more')}
-                  items={[
-                    {
-                      label: t('common.delete'),
-                      onSelect: () => void remove(e.id),
-                      destructive: true,
-                    },
-                  ]}
-                />
-              ) : null}
-            </RowEnd>
-          )}
+          // The name opens the profile, so no Open button (owner, 28 Dec 2026); Edit stays.
+          {...(canManage
+            ? {
+                rowActionsWidth: 140,
+                rowActions: (e: Employee) => (
+                  <RowEnd>
+                    <Button variant="outline" size="sm" onClick={() => void openEditor(e.id)}>
+                      {t('common.edit')}
+                    </Button>
+                    <RowMenu
+                      label={t('table.more')}
+                      items={[
+                        {
+                          label: t('common.delete'),
+                          onSelect: () => void remove(e.id),
+                          destructive: true,
+                        },
+                      ]}
+                    />
+                  </RowEnd>
+                ),
+              }
+            : {})}
         />
         <p className="text-xs text-muted-foreground">{t('people.addTeacherHint')}</p>
       </div>
 
+      {editing ? (
+        <EmployeeEditor
+          employee={editing}
+          departments={departments}
+          positions={positions}
+          managers={employees}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            void load();
+          }}
+        />
+      ) : null}
       {creating ? (
         <EmployeeEditor
           departments={departments}
@@ -284,8 +402,4 @@ export default function EmployeesPage() {
       ) : null}
     </Shell>
   );
-}
-
-function Kpi({ label, value }: { label: string; value: number }) {
-  return <SchoolStat label={label} value={value} />;
 }

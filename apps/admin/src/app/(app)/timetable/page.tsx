@@ -3,7 +3,8 @@
 import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { classroomLabel } from '@school/domain';
+import { Locale, classroomLabel } from '@school/domain';
+import { ClassCards } from '@/components/class-cards';
 import { Shell } from '@/components/shell';
 import { TimeCounter, minutesBetween, shiftTime } from '@/components/time-counter';
 import {
@@ -17,6 +18,7 @@ import {
   PageHeader,
   Select,
   useToast,
+  cn,
   type Tone,
 } from '@munaxa/ui';
 import {
@@ -114,6 +116,8 @@ function TimetableWorkspace() {
   const { t, locale } = useI18n();
   const confirm = useConfirm();
   const router = useRouter();
+  const nameOf = (x?: { nameEn: string; nameAr: string }) =>
+    x ? (locale === 'ar' ? x.nameAr || x.nameEn : x.nameEn) : undefined;
   const searchParams = useSearchParams();
 
   // Cascade selectors
@@ -255,6 +259,41 @@ function TimetableWorkspace() {
   useEffect(() => {
     void reloadPlans();
   }, [reloadPlans]);
+
+  // ── Pick for the user what has only one sensible answer (owner, 28 Dec 2026) ──────────
+  // One school, one campus, the current year, the semester that holds today and the published
+  // plan are chosen on their own, so the six lists in a row become one line with Change.
+  const [changing, setChanging] = useState(false);
+  useEffect(() => {
+    if (!schoolId && schools.length === 1) setSchoolId(schools[0]!.id);
+  }, [schools, schoolId]);
+  useEffect(() => {
+    if (campusId || campuses.length === 0) return;
+    const pick = campuses.length === 1 ? campuses[0] : campuses.find((c) => c.isMain);
+    if (pick) setCampusId(pick.id);
+  }, [campuses, campusId]);
+  useEffect(() => {
+    if (yearId || years.length === 0) return;
+    const pick =
+      years.find((y) => y.isCurrent) ??
+      years.find((y) => y.status === 'ACTIVE') ??
+      (years.length === 1 ? years[0] : undefined);
+    if (pick) setYearId(pick.id);
+  }, [years, yearId]);
+  useEffect(() => {
+    if (semesterId || semesters.length === 0) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const pick =
+      semesters.find((x) => x.startDate.slice(0, 10) <= today && x.endDate.slice(0, 10) >= today) ??
+      (semesters.length === 1 ? semesters[0] : undefined);
+    if (pick) setSemesterId(pick.id);
+  }, [semesters, semesterId]);
+  useEffect(() => {
+    if (planId || plans.length === 0) return;
+    const pick =
+      plans.find((x) => x.status === 'PUBLISHED') ?? (plans.length === 1 ? plans[0] : undefined);
+    if (pick) setPlanId(pick.id);
+  }, [plans, planId]);
 
   const reloadOverview = useCallback(async () => {
     if (!planId) return setOverview(null);
@@ -456,70 +495,121 @@ function TimetableWorkspace() {
     <Shell>
       <div className="w-full space-y-5">
         <PageHeader
-          title="Scheduling Workspace"
+          title={t('nav.timetable')}
           align="center"
           actions={
             plan ? <Badge tone={STATUS_TONE[plan.status]}>{humanStatus(plan.status)}</Badge> : null
           }
         />
 
-        {/* Selectors */}
-        <div className="school-bar grid grid-cols-2 gap-3 md:grid-cols-5">
-          <Field label="School">
-            <Select value={schoolId} onChange={(e) => cascade('school', e.target.value)}>
-              <option value="">—</option>
-              {schools.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nameEn}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Campus">
-            <Select value={campusId} onChange={(e) => cascade('campus', e.target.value)}>
-              <option value="">—</option>
-              {campuses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nameEn}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Academic Year">
-            <Select value={yearId} onChange={(e) => cascade('year', e.target.value)}>
-              <option value="">—</option>
-              {years.map((y) => (
-                <option key={y.id} value={y.id}>
-                  {y.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Semester">
-            <Select value={semesterId} onChange={(e) => cascade('semester', e.target.value)}>
-              <option value="">—</option>
-              {semesters.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Schedule Plan">
-            <Select
-              value={planId}
-              onChange={(e) => setPlanId(e.target.value)}
-              disabled={!semesterId}
-            >
-              <option value="">—</option>
-              {plans.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.status})
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
+        {/* Where this timetable belongs: one line with Change (owner, 28 Dec 2026). The lists
+            open only to change it, or while something is still to choose. */}
+        {schoolId && campusId && yearId && semesterId && planId && !changing ? (
+          <div className="school-bar flex flex-wrap items-center justify-between gap-3">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">
+              {[
+                nameOf(schools.find((x) => x.id === schoolId)),
+                nameOf(campuses.find((x) => x.id === campusId)),
+                years.find((x) => x.id === yearId)?.name,
+                semesters.find((x) => x.id === semesterId)?.name,
+                plans.find((x) => x.id === planId)?.name,
+              ]
+                .filter(Boolean)
+                .map((part, i) => (
+                  <Fragment key={i}>
+                    {i > 0 ? (
+                      <span aria-hidden="true" className="text-muted-foreground">
+                        ·
+                      </span>
+                    ) : null}
+                    <span className={i === 0 ? 'font-semibold' : undefined}>{part}</span>
+                  </Fragment>
+                ))}
+            </p>
+            <Button size="sm" variant="outline" onClick={() => setChanging(true)}>
+              {t('timetablePicker.change')}
+            </Button>
+          </div>
+        ) : (
+          <div className="school-panel space-y-4 p-5">
+            {schools.length > 1 ? (
+              <div className="space-y-2">
+                <h2 className="text-sm font-semibold text-muted-foreground">
+                  {t('timetablePicker.school')}
+                </h2>
+                <div className="flex flex-wrap gap-3">
+                  {schools.map((x) => (
+                    <button
+                      key={x.id}
+                      type="button"
+                      aria-pressed={x.id === schoolId}
+                      onClick={() => cascade('school', x.id)}
+                      className={cn(
+                        'school-class-card min-w-48 text-start',
+                        x.id === schoolId && 'school-class-card-picked',
+                      )}
+                    >
+                      <span className="block">{nameOf(x)}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Field label={t('timetablePicker.campus')}>
+                <Select value={campusId} onChange={(e) => cascade('campus', e.target.value)}>
+                  <option value="">—</option>
+                  {campuses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {nameOf(c)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t('timetablePicker.year')}>
+                <Select value={yearId} onChange={(e) => cascade('year', e.target.value)}>
+                  <option value="">—</option>
+                  {years.map((y) => (
+                    <option key={y.id} value={y.id}>
+                      {y.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t('timetablePicker.semester')}>
+                <Select value={semesterId} onChange={(e) => cascade('semester', e.target.value)}>
+                  <option value="">—</option>
+                  {semesters.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t('timetablePicker.plan')}>
+                <Select
+                  value={planId}
+                  onChange={(e) => setPlanId(e.target.value)}
+                  disabled={!semesterId}
+                >
+                  <option value="">—</option>
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({humanStatus(p.status)})
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            {planId ? (
+              <div className="flex justify-end">
+                <Button size="sm" onClick={() => setChanging(false)}>
+                  {t('timetablePicker.done')}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        )}
 
         {/* Plan actions */}
         {semesterId ? (
@@ -596,26 +686,33 @@ function TimetableWorkspace() {
             {/* Grid */}
             <Card>
               <CardContent className="space-y-3 p-4">
+                {/* A classroom is the grade + section pair — it is the students who stay put and
+                    the teacher who moves, so the weekly grid is built per classroom. Picked by its
+                    card, a row per grade (owner, 28 Dec 2026). */}
+                <div className="space-y-2">
+                  <h2 className="text-sm font-semibold text-muted-foreground">
+                    {sectionId
+                      ? classroomLabel(
+                          sections.find((x) => x.id === sectionId) ?? { name: '' },
+                          locale === 'ar' ? Locale.AR : Locale.EN,
+                        )
+                      : t('timetablePicker.pickClass')}
+                  </h2>
+                  <ClassCards
+                    sections={sections}
+                    value={sectionId}
+                    onChange={setSectionId}
+                    label={t('timetablePicker.classroom')}
+                  />
+                </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  {/* A classroom is the grade + section pair — it is the students who stay put and
-                      the teacher who moves, so the weekly grid is built per classroom. */}
-                  <Field label="Classroom" className="min-w-[16rem] flex-1">
-                    <Select value={sectionId} onChange={(e) => setSectionId(e.target.value)}>
-                      <option value="">Select a classroom…</option>
-                      {sections.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {classroomLabel(s)}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="Schedule">
+                  <Field label={t('timetablePicker.schedule')}>
                     <Select
                       value={scheduleType}
                       onChange={(e) => setScheduleType(e.target.value as ScheduleType)}
                     >
-                      <option value="REGULAR">Regular</option>
-                      <option value="RAMADAN">Ramadan</option>
+                      <option value="REGULAR">{t('timetablePicker.regular')}</option>
+                      <option value="RAMADAN">{t('timetablePicker.ramadan')}</option>
                     </Select>
                   </Field>
                   {isDraft && sectionId ? (

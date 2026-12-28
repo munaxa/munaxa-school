@@ -12,6 +12,7 @@ import {
   type UpsertVaccineInput,
 } from '@/lib/people';
 import { type Section } from '@/lib/structure';
+import { useScrollLock } from '@/components/scroll-lock';
 
 // Full set — used by the students-list status filter.
 export const STUDENT_STATUSES = ['ACTIVE', 'INACTIVE', 'GRADUATED', 'WITHDRAWN'];
@@ -129,8 +130,9 @@ export function StudentEditor({
 
   const set = (patch: Partial<UpdateStudentInput>) => setForm((f) => ({ ...f, ...patch }));
 
+  useScrollLock();
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-[1200] flex items-start justify-center overflow-y-auto overscroll-contain p-4">
       <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
       <div
         className="relative my-8 w-full max-w-2xl rounded-xl border border-border bg-card p-5 shadow-card"

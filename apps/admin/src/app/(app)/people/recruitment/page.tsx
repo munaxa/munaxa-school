@@ -108,10 +108,7 @@ export default function RecruitmentPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageTitle
-          title={t('hr.recruitment')}
-          back={{ href: '/people/employees', label: t('nav.hr') }}
-        />
+        <PageTitle title={t('hr.recruitment')} />
 
         <section className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
           <StatLead
