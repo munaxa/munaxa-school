@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import type { Route } from 'next';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
@@ -25,75 +27,136 @@ import {
 import { PageTitle, SideForm, TablePanel, WithSidePanel } from '@/components/side-form';
 import { RowEnd, RowMenu } from '@/components/table-parts';
 import { useConfirm } from '@/components/confirm';
-import { departmentsApi, positionsApi, type Department, type Position } from '@/lib/people';
+import {
+  departmentsApi,
+  leaveApi,
+  positionsApi,
+  type Department,
+  type LeaveType,
+  type Position,
+} from '@/lib/people';
+import { LeaveTypes } from '../leave/leave-types';
+import { PoliciesAndShifts } from '../attendance-ops/policies-shifts';
 
+/**
+ * HR > HR settings (owner, 28 Dec 2026): the HR setup done once, in one place inside HR —
+ * departments and job titles, leave types, and staff attendance policies and shifts. Each tab
+ * shows only to those who may read it.
+ */
 export default function OrganizationPage() {
+  return (
+    <Shell>
+      <Suspense fallback={null}>
+        <HrSettings />
+      </Suspense>
+    </Shell>
+  );
+}
+
+function HrSettings() {
   const { t } = useI18n();
   const principal = usePrincipal();
-  const canManage = principal.permissions.includes('hr:org:manage') || principal.isPlatform;
+  const router = useRouter();
+  const params = useSearchParams();
+  const has = (p: string) => principal.permissions.includes(p) || principal.isPlatform;
+  const canOrg = has('hr:org:read');
+  const canManage = has('hr:org:manage');
+  const canLeave = has('staff-leave:read');
+  const canManageLeave = has('staff-leave:manage');
+  const canAttendance = has('staff-attendance:read');
+
+  const tabs = [
+    ...(canOrg ? ['departments', 'positions'] : []),
+    ...(canLeave ? ['leave-types'] : []),
+    ...(canAttendance ? ['shifts'] : []),
+  ];
+  const asked = params.get('tab') ?? '';
+  const tab = tabs.includes(asked) ? asked : (tabs[0] ?? 'departments');
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [positions, setPositions] = useState<Position[]>([]);
+  const [types, setTypes] = useState<LeaveType[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState('departments');
 
   const load = useCallback(async () => {
     try {
-      const [deps, pos] = await Promise.all([departmentsApi.list(), positionsApi.list()]);
+      const [deps, pos, tys] = await Promise.all([
+        canOrg ? departmentsApi.list() : Promise.resolve([] as Department[]),
+        canOrg ? positionsApi.list() : Promise.resolve([] as Position[]),
+        canLeave ? leaveApi.listTypes() : Promise.resolve([] as LeaveType[]),
+      ]);
       setDepartments(deps);
       setPositions(pos);
+      setTypes(tys);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load organisation');
+      setError(e instanceof Error ? e.message : 'Failed to load HR settings');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canOrg, canLeave]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  function openTab(next: string) {
+    router.replace(`/people/org?tab=${next}` as Route, { scroll: false });
+  }
+
   if (loading) {
-    return (
-      <Shell>
-        <p className="text-muted-foreground">{t('common.loading')}</p>
-      </Shell>
-    );
+    return <p className="text-muted-foreground">{t('common.loading')}</p>;
   }
 
   return (
-    <Shell>
-      <div className="w-full space-y-6">
-        <PageTitle
-          title={t('hr.organization')}
-          back={{ href: '/people/employees', label: t('nav.hr') }}
-        />
-        {error ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        ) : null}
+    <div className="w-full space-y-6">
+      <PageTitle title={t('nav.hrSettings')} />
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
 
-        <Tabs value={tab} onValueChange={setTab} className="school-tabs">
-          <TabsList>
-            <TabsTrigger value="departments">{t('hr.departments')}</TabsTrigger>
-            <TabsTrigger value="positions">{t('hr.positions')}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="departments" className="school-tabpanel">
-            <DepartmentsCard departments={departments} canManage={canManage} onChanged={load} />
+      <Tabs value={tab} onValueChange={openTab} className="school-tabs">
+        <TabsList>
+          {canOrg ? (
+            <>
+              <TabsTrigger value="departments">{t('hr.departments')}</TabsTrigger>
+              <TabsTrigger value="positions">{t('hrSettings.jobTitles')}</TabsTrigger>
+            </>
+          ) : null}
+          {canLeave ? <TabsTrigger value="leave-types">{t('hr.leaveTypes')}</TabsTrigger> : null}
+          {canAttendance ? (
+            <TabsTrigger value="shifts">{t('attendanceOps.policiesAndShifts')}</TabsTrigger>
+          ) : null}
+        </TabsList>
+        {canOrg ? (
+          <>
+            <TabsContent value="departments" className="school-tabpanel">
+              <DepartmentsCard departments={departments} canManage={canManage} onChanged={load} />
+            </TabsContent>
+            <TabsContent value="positions" className="school-tabpanel">
+              <PositionsCard
+                positions={positions}
+                departments={departments}
+                canManage={canManage}
+                onChanged={load}
+              />
+            </TabsContent>
+          </>
+        ) : null}
+        {canLeave ? (
+          <TabsContent value="leave-types" className="school-tabpanel">
+            <LeaveTypes types={types} canManage={canManageLeave} onChanged={load} />
           </TabsContent>
-          <TabsContent value="positions" className="school-tabpanel">
-            <PositionsCard
-              positions={positions}
-              departments={departments}
-              canManage={canManage}
-              onChanged={load}
-            />
+        ) : null}
+        {canAttendance ? (
+          <TabsContent value="shifts" className="school-tabpanel">
+            <PoliciesAndShifts />
           </TabsContent>
-        </Tabs>
-      </div>
-    </Shell>
+        ) : null}
+      </Tabs>
+    </div>
   );
 }
 

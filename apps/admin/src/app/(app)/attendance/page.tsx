@@ -22,6 +22,8 @@ import { StatBoard, StatCard, StatLead, leadButtonClass } from '@/components/sta
 import { PersonCell, initialsOf } from '@/components/table-parts';
 import { useI18n } from '@/components/i18n-provider';
 import { loadSectionOptions } from '@/lib/pickers';
+import { ClassCards } from '@/components/class-cards';
+import { sectionsApi, type Section } from '@/lib/structure';
 import { attendanceApi, type HeldAbsenceAlert } from '@/lib/attendance';
 import { studentsApi, fullNameEn, fullNameAr, type Student } from '@/lib/people';
 import { DateValue } from '@/components/calendar/calendar';
@@ -59,6 +61,22 @@ export default function AttendancePage() {
   const [confirming, setConfirming] = useState<string[] | null>(null);
   const [held, setHeld] = useState<HeldAbsenceAlert[]>([]);
   const [answering, setAnswering] = useState<string | null>(null);
+  const [sections, setSections] = useState<Section[] | null>(null);
+
+  useEffect(() => {
+    sectionsApi
+      .list()
+      .then(setSections)
+      .catch(() => setSections([]));
+  }, []);
+
+  /** A new class clears the list shown for the last one. */
+  function pickSection(id: string) {
+    setSectionId(id);
+    setRoster([]);
+    setMarks({});
+    setSavedMarks({});
+  }
 
   const loadHeld = useCallback(async () => {
     try {
@@ -208,15 +226,28 @@ export default function AttendancePage() {
           </section>
         ) : null}
 
-        <div className="school-bar flex flex-wrap items-end gap-3">
-          <Field label={t('attendance.section')} className="min-w-64 flex-1">
+        {/* Classes as cards, a row per grade (owner, 28 Dec 2026), instead of a search list.
+            If the classes can't be listed for this role, the old search box stays. */}
+        <section className="school-panel space-y-3 p-5">
+          <h2 className="text-lg font-semibold">{t('attendance.section')}</h2>
+          {sections === null ? null : sections.length > 0 ? (
+            <ClassCards
+              sections={sections}
+              value={sectionId}
+              onChange={pickSection}
+              label={t('attendance.section')}
+            />
+          ) : (
             <EntityPicker
               value={sectionId}
-              onChange={setSectionId}
+              onChange={pickSection}
               load={loadSectionOptions}
               placeholder={t('attendance.searchSections')}
             />
-          </Field>
+          )}
+        </section>
+
+        <div className="school-bar flex flex-wrap items-end gap-3">
           <Field label={t('attendance.date')}>
             <DateValue value={date} onChange={(value) => setDate(value)} />
           </Field>

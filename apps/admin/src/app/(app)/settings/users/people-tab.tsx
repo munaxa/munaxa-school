@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import { Badge, Table, TBody, TD, TH, THead, TR, cn } from '@munaxa/ui';
 import { useI18n } from '@/components/i18n-provider';
 import { StatCard, StatLead, leadButtonClass } from '@/components/stat-board';
-import { OpenLink, PersonCell, humanStatus, initialsOf, shortDate } from '@/components/table-parts';
+import { PersonCell, humanStatus, initialsOf, shortDate } from '@/components/table-parts';
 import { roleName } from '@/lib/role-catalogue';
 import type { SignInDelivery, UserStatus, UserSummary } from '@/lib/users';
 import type { RoleSummary } from '@/lib/roles';
@@ -61,13 +61,12 @@ export function PeopleTab({
           <TH>{t('access.roles')}</TH>
           <TH>{t('common.status')}</TH>
           <TH className="whitespace-nowrap">{t('access.lastSignIn')}</TH>
-          <TH />
         </TR>
       </THead>
       <TBody>
         {shown.length === 0 ? (
           <TR>
-            <TD colSpan={5} className="py-8 text-center text-muted-foreground">
+            <TD colSpan={4} className="py-8 text-center text-muted-foreground">
               {t('users.noUsers')}
             </TD>
           </TR>
@@ -105,9 +104,6 @@ export function PeopleTab({
                 </TD>
                 <TD className="whitespace-nowrap">
                   {u.lastLoginAt ? shortDate(u.lastLoginAt, locale) : t('access.never')}
-                </TD>
-                <TD className="text-end">
-                  <OpenLink label={t('table.open')} href={href} />
                 </TD>
               </TR>
             );

@@ -20,6 +20,7 @@ import { loadParentOptions } from '@/lib/pickers';
 import { studentsApi, type Parent, type Student, type StudentParentLink } from '@/lib/people';
 import { familiesApi } from '@/lib/families';
 import { ParentProfileDialog, ParentEditDialog } from '@/components/domain';
+import { useScrollLock } from '@/components/scroll-lock';
 
 const PARENT_RELATIONS = ['FATHER', 'MOTHER', 'GUARDIAN', 'OTHER'];
 
@@ -258,8 +259,9 @@ function TransferBillingDialog({
     }
   }
 
+  useScrollLock();
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-[1200] flex items-start justify-center overflow-y-auto overscroll-contain p-4">
       <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
       <div
         className="relative my-8 w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-card"

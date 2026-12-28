@@ -29,6 +29,8 @@ import { useI18n } from './i18n-provider';
 import { NavIcon, type NavIconKey } from './nav-icons';
 import { usePrivacy } from './privacy-provider';
 import { PasskeysLink } from './passkeys-link';
+import { SectionNav } from './section-nav';
+import { SECTIONS, pathMatches, tabVisible, type SectionKey } from '@/lib/sections';
 
 interface NavItem {
   href: string;
@@ -39,6 +41,9 @@ interface NavItem {
   perm?: string;
   /** Feature flag gating this item; when set, the item is hidden unless the flag is enabled. */
   flag?: string;
+  /** One entry for a whole section (lib/sections.ts): visible when any of its tabs is, opens
+   *  the first tab the user may see, and stays lit on every page of the section. */
+  section?: SectionKey;
 }
 
 /** Enterprise grouped navigation (Munaxa DS ENTERPRISE_NAVIGATION): items organised by domain
@@ -72,63 +77,9 @@ const NAV_GROUPS: NavGroup[] = [
         icon: 'finance',
         perm: 'finance:approve',
       },
-      {
-        href: '/people/students',
-        labelKey: 'nav.people',
-        icon: 'students',
-        perm: 'student:manage',
-      },
-      {
-        href: '/people/teachers',
-        labelKey: 'nav.teachers',
-        icon: 'teachers',
-        perm: 'teacher:manage',
-      },
+      { href: '/people/students', labelKey: 'nav.people', icon: 'students', section: 'students' },
       { href: '/people/parents', labelKey: 'nav.parents', icon: 'parents', perm: 'parent:manage' },
-      { href: '/people/employees', labelKey: 'nav.hr', icon: 'employees', perm: 'employee:read' },
-      {
-        href: '/people/hr-dashboard',
-        labelKey: 'nav.hrDashboard',
-        icon: 'dashboard',
-        perm: 'hr:dashboard:read',
-      },
-      { href: '/people/org', labelKey: 'nav.organization', icon: 'employees', perm: 'hr:org:read' },
-      { href: '/people/leave', labelKey: 'nav.leave', icon: 'employees', perm: 'staff-leave:read' },
-      {
-        href: '/people/payroll',
-        labelKey: 'nav.payroll',
-        icon: 'employees',
-        perm: 'payroll:prepare',
-      },
-      {
-        href: '/people/attendance-ops',
-        labelKey: 'nav.attendanceOps',
-        icon: 'employees',
-        perm: 'staff-attendance:read',
-      },
-      {
-        href: '/people/performance',
-        labelKey: 'nav.performance',
-        icon: 'employees',
-        perm: 'performance:read',
-        flag: 'performance',
-      },
-      {
-        href: '/people/training',
-        labelKey: 'nav.training',
-        icon: 'employees',
-        perm: 'training:read',
-        flag: 'training',
-      },
-      { href: '/people/assets', labelKey: 'nav.assets', icon: 'inventory', perm: 'asset:read' },
-      {
-        href: '/people/recruitment',
-        labelKey: 'nav.recruitment',
-        icon: 'enrollment',
-        perm: 'recruitment:read',
-        flag: 'recruitment',
-      },
-      { href: '/people/cards', labelKey: 'nav.cards', icon: 'cards', perm: 'card:read' },
+      { href: '/people/employees', labelKey: 'nav.hrSection', icon: 'employees', section: 'hr' },
     ],
   },
   {
@@ -141,13 +92,6 @@ const NAV_GROUPS: NavGroup[] = [
         icon: 'academics',
         perm: 'timetable:read',
       },
-      {
-        href: '/attendance',
-        labelKey: 'nav.attendance',
-        icon: 'attendance',
-        perm: 'attendance:read',
-      },
-      { href: '/presence', labelKey: 'nav.presence', icon: 'presence', perm: 'presence:read' },
       { href: '/classes', labelKey: 'nav.myClasses', icon: 'classes', perm: 'homework:manage' },
       {
         href: '/lesson-plans',
@@ -343,8 +287,12 @@ export function AppShell({
   const canFinance = principal.isPlatform || held.has('finance:read');
   // Fail closed: an item is visible only when the user actually holds its permission. The API
   // enforces the same permissions server-side, so this just keeps the nav honest.
+  const sectionTabs = (key: SectionKey) =>
+    SECTIONS[key].filter((tab) => tabVisible(tab, held, flags));
   const canSee = (i: NavItem) =>
-    (!i.perm || held.has(i.perm)) && (!i.flag || flags?.[i.flag] === true);
+    i.section
+      ? sectionTabs(i.section).length > 0
+      : (!i.perm || held.has(i.perm)) && (!i.flag || flags?.[i.flag] === true);
 
   // Load the modules that work (switched on and in the plan) so the rest drop out of the
   // navigation entirely. Read from /feature-flags/on, which every signed-in user may read, so
@@ -362,7 +310,20 @@ export function AppShell({
     router.replace('/login');
   }
 
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  /*
+   * Exactly one menu entry is lit (owner 28 Dec: Fee approvals lit Admissions too, Subjects lit
+   * Timetable). An entry matches its own page and pages below it; when two entries match, the
+   * longer (more specific) address wins. A section entry matches every page of its section.
+   */
+  const visibleItems = NAV_GROUPS.flatMap((g) => g.items).filter(canSee);
+  const matchLength = (item: NavItem): number => {
+    const hrefs = item.section ? SECTIONS[item.section].map((tab) => tab.href) : [item.href];
+    return Math.max(-1, ...hrefs.filter((h) => pathMatches(pathname, h)).map((h) => h.length));
+  };
+  const best = Math.max(-1, ...visibleItems.map(matchLength));
+  const isActive = (item: NavItem) => best >= 0 && matchLength(item) === best;
+  const hrefOf = (item: NavItem) =>
+    item.section ? (sectionTabs(item.section)[0]?.href ?? item.href) : item.href;
 
   // `mini` renders the icon-only rail (desktop collapsed); the mobile drawer always passes false.
   /*
@@ -373,10 +334,10 @@ export function AppShell({
     ...(group.titleKey ? { title: t(group.titleKey) } : {}),
     id: group.titleKey ?? 'root',
     items: group.items.filter(canSee).map((item) => ({
-      href: item.href,
+      href: hrefOf(item),
       label: t(item.labelKey),
       icon: <NavIcon name={item.icon} />,
-      active: isActive(item.href),
+      active: isActive(item),
     })),
   })).filter((group) => group.items.length > 0);
 
@@ -540,7 +501,10 @@ export function AppShell({
           </TopBar>
         }
       >
-        <div className="school-page p-6">{children}</div>
+        <div className="school-page p-6">
+          <SectionNav pathname={pathname} held={held} flags={flags} />
+          {children}
+        </div>
         <ColumnResize pathname={pathname} />
       </PlatformAppShell>
 

@@ -251,7 +251,11 @@
     "classTimes": "Class times",
     "classDays": "Daily summary",
     "examSchedules": "Exam schedules",
-    "exams": "Exams"
+    "exams": "Exams",
+    "hrSection": "HR",
+    "hrStaff": "Staff",
+    "staffAttendance": "Staff attendance",
+    "hrSettings": "HR settings"
   },
   "dashboard": {
     "inToday": "students in today",
@@ -660,7 +664,10 @@
       "INACTIVE": "Inactive",
       "GRADUATED": "Graduated",
       "WITHDRAWN": "Withdrawn"
-    }
+    },
+    "classFilter": "Class",
+    "allClasses": "All classes",
+    "wholeGrade": "All of {grade}"
   },
   "cards": {
     "title": "Student cards",
@@ -668,7 +675,17 @@
     "cardUid": "Card UID",
     "labelPlaceholder": "Blue lanyard",
     "issueCard": "Issue card",
-    "noCards": "No cards issued."
+    "noCards": "No cards issued.",
+    "issued": "Card issued",
+    "updated": "Card updated",
+    "deleted": "Card deleted",
+    "activeLead": "Active cards",
+    "activeHint": "Cards that open the gate and the bus today.",
+    "lostOrStolen": "Lost or stolen",
+    "allCards": "All cards",
+    "filterStudent": "All students (type a name to filter)",
+    "issuedOn": "Issued",
+    "changeStatus": "Change status"
   },
   "organization": {
     "title": "Organization",
@@ -2680,7 +2697,7 @@
     "main": "Main campus"
   },
   "leavePage": {
-    "subtitle": "Requests waiting for you, and the leave types staff can ask for.",
+    "subtitle": "Requests waiting for your answer, who is away today and who leaves soon.",
     "waitingLead": "Waiting for your answer",
     "waitingHint": "Leave requests to approve or reject",
     "typesHint": "Staff can ask for",
@@ -2696,7 +2713,15 @@
     "change": "Change",
     "changeType": "Change leave type",
     "addType": "Add a leave type",
-    "approvalLevels": "Approval levels"
+    "approvalLevels": "Approval levels",
+    "onLeaveToday": "On leave today",
+    "onLeaveTodayHint": "Staff away today on approved leave.",
+    "startingThisWeek": "Starting this week",
+    "startingThisWeekHint": "Approved leave that begins in the next 7 days.",
+    "tabComing": "Coming up",
+    "noComing": "No approved leave coming up.",
+    "onLeaveNow": "On leave now",
+    "daysColumn": "Days"
   },
   "classTimes": {
     "title": "Class times",
@@ -2829,5 +2854,40 @@
     "notSetUp": "Not set up yet: teachers name their own marks",
     "noGrades": "Add grades first in Structure.",
     "note": "Changing a mark out of applies to marks entered from now on. Marks already entered keep the number they were entered out of."
+  },
+  "hrStaff": {
+    "leaveHint": "Staff leave requests waiting for an answer.",
+    "openLeave": "Open leave",
+    "toRenew": "To renew soon",
+    "toRenewHint": "Contracts and papers ending in the next 60 days."
+  },
+  "hrSettings": {
+    "jobTitles": "Job titles"
+  },
+  "assetsPage": {
+    "subtitle": "Laptops, phones, keys and other school things handed to staff.",
+    "available": "Ready to hand out",
+    "availableHint": "Assets in stock that nobody holds.",
+    "show": "Show them",
+    "assigned": "Handed out",
+    "assignedHint": "Held by a member of staff.",
+    "repairHint": "Away for repair.",
+    "lostHint": "Reported lost.",
+    "total": "All assets",
+    "asset": "Asset"
+  },
+  "timetablePicker": {
+    "change": "Change",
+    "done": "Done",
+    "school": "School",
+    "campus": "Campus",
+    "year": "Academic year",
+    "semester": "Semester",
+    "plan": "Timetable plan",
+    "classroom": "Classroom",
+    "pickClass": "Pick a class",
+    "schedule": "Schedule",
+    "regular": "Regular",
+    "ramadan": "Ramadan"
   }
 }

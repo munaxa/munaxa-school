@@ -46,11 +46,7 @@ export default function PayrollPrepPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageTitle
-          title={t('hr.payrollPrep')}
-          subtitle={t('hr.payrollSheetNote')}
-          back={{ href: '/people/employees', label: t('nav.hr') }}
-        />
+        <PageTitle title={t('hr.payrollPrep')} subtitle={t('hr.payrollSheetNote')} />
 
         <section className="school-panel space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">

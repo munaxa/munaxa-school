@@ -111,10 +111,7 @@ export default function TrainingCatalogPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageTitle
-          title={t('hr.training')}
-          back={{ href: '/people/employees', label: t('nav.hr') }}
-        />
+        <PageTitle title={t('hr.training')} />
 
         <section className="grid gap-4 lg:grid-cols-[1fr_1.6fr]">
           <StatLead

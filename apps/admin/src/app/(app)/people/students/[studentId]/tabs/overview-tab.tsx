@@ -26,6 +26,7 @@ import { busApi, type StudentTransport } from '@/lib/bus';
 import { enrollmentExitApi } from '@/lib/enrollment-exit';
 import { enrollmentChangeApi } from '@/lib/enrollment-change';
 import { sectionsApi, type Section } from '@/lib/structure';
+import { useScrollLock } from '@/components/scroll-lock';
 
 /** Money with thousands, e.g. 2,400.000. */
 const money = (v: string | number) =>
@@ -392,8 +393,9 @@ function PlacementDialog({
 
   const redirect = reason === 'PROMOTION' || reason === 'REPEAT';
 
+  useScrollLock();
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-[1200] flex items-start justify-center overflow-y-auto overscroll-contain p-4">
       <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
       <div
         className="relative my-8 w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-card"
@@ -651,8 +653,9 @@ function WithdrawDialog({
     }
   }
 
+  useScrollLock();
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-[1200] flex items-start justify-center overflow-y-auto overscroll-contain p-4">
       <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
       <div
         className="relative my-8 w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-card"
@@ -733,8 +736,9 @@ function ReactivateDialog({
     }
   }
 
+  useScrollLock();
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-[1200] flex items-start justify-center overflow-y-auto overscroll-contain p-4">
       <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
       <div
         className="relative my-8 w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-card"

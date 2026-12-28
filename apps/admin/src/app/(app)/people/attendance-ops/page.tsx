@@ -27,10 +27,8 @@ import {
   attendanceOpsApi,
   type AttendanceAnalytics,
   type AttendanceLock,
-  type AttendancePolicy,
   type CorrectionRequest,
   type LockScope,
-  type Shift,
 } from '@/lib/attendance-ops';
 import { DateRangeValue } from '@/components/calendar/calendar';
 import { humanStatus, shortDate } from '@/lib/table-format';
@@ -53,8 +51,6 @@ export default function AttendanceOpsPage() {
 
   const [locks, setLocks] = useState<AttendanceLock[]>([]);
   const [corrections, setCorrections] = useState<CorrectionRequest[]>([]);
-  const [policies, setPolicies] = useState<AttendancePolicy[]>([]);
-  const [shifts, setShifts] = useState<Shift[]>([]);
   const [analytics, setAnalytics] = useState<AttendanceAnalytics | null>(null);
 
   const [range, setRange] = useState({ from: monthStart(), to: today() });
@@ -67,16 +63,12 @@ export default function AttendanceOpsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [l, c, p, s] = await Promise.all([
+      const [l, c] = await Promise.all([
         attendanceOpsApi.listLocks(),
         attendanceOpsApi.listCorrections('PENDING'),
-        attendanceOpsApi.listPolicies(),
-        attendanceOpsApi.listShifts(),
       ]);
       setLocks(l);
       setCorrections(c);
-      setPolicies(p);
-      setShifts(s);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Failed to load');
     } finally {
@@ -123,7 +115,7 @@ export default function AttendanceOpsPage() {
     <Shell>
       <div className="w-full space-y-6">
         <div>
-          <h1 className="font-display text-2xl font-semibold">{t('attendanceOps.title')}</h1>
+          <h1 className="font-display text-2xl font-semibold">{t('nav.staffAttendance')}</h1>
           <p className="text-sm text-muted-foreground">{t('attendanceOps.subtitle')}</p>
         </div>
 
@@ -137,15 +129,12 @@ export default function AttendanceOpsPage() {
           }
         >
           <StatCard label={t('attendanceOps.activeLocks')} value={activeLocks.length} />
-          <StatCard label={t('attendanceOps.policies')} value={policies.length} />
-          <StatCard label={t('attendanceOps.shifts')} value={shifts.length} />
         </StatBoard>
 
         <Tabs value={tab} onValueChange={setTab} className="school-tabs">
           <TabsList>
             <TabsTrigger value="corrections">{t('attendanceOps.corrections')}</TabsTrigger>
             <TabsTrigger value="locks">{t('attendanceOps.locks')}</TabsTrigger>
-            <TabsTrigger value="setup">{t('attendanceOps.policiesAndShifts')}</TabsTrigger>
             <TabsTrigger value="analytics">{t('attendanceOps.analytics')}</TabsTrigger>
           </TabsList>
 
@@ -322,73 +311,6 @@ export default function AttendanceOpsPage() {
                   </TBody>
                 </Table>
               )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="setup" className="school-tabpanel">
-            <div className="grid gap-5 md:grid-cols-2">
-              <section className="space-y-3">
-                <h2 className="text-lg font-semibold">{t('attendanceOps.policies')}</h2>
-                {policies.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t('attendanceOps.noPolicies')}</p>
-                ) : (
-                  <Table>
-                    <THead>
-                      <TR>
-                        <TH>{t('common.name')}</TH>
-                        <TH className="text-end">{t('attendanceOps.grace')}</TH>
-                        <TH className="text-end">{t('attendanceOps.absentAfter')}</TH>
-                      </TR>
-                    </THead>
-                    <TBody>
-                      {policies.map((p) => (
-                        <TR key={p.id}>
-                          <TD>
-                            {p.name}{' '}
-                            {p.isDefault ? (
-                              <Badge tone="success">{t('attendanceOps.default')}</Badge>
-                            ) : null}
-                          </TD>
-                          <TD className="text-end font-mono text-xs">{p.graceMinutes}m</TD>
-                          <TD className="text-end font-mono text-xs">{p.absentAfterMinutes}m</TD>
-                        </TR>
-                      ))}
-                    </TBody>
-                  </Table>
-                )}
-              </section>
-              <section className="space-y-3">
-                <h2 className="text-lg font-semibold">{t('attendanceOps.shifts')}</h2>
-                {shifts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t('attendanceOps.noShifts')}</p>
-                ) : (
-                  <Table>
-                    <THead>
-                      <TR>
-                        <TH>{t('common.name')}</TH>
-                        <TH>{t('attendanceOps.window')}</TH>
-                        <TH className="text-end">{t('attendanceOps.break')}</TH>
-                      </TR>
-                    </THead>
-                    <TBody>
-                      {shifts.map((s) => (
-                        <TR key={s.id}>
-                          <TD>
-                            {s.name}{' '}
-                            <span className="text-xs text-muted-foreground">
-                              {humanStatus(s.kind)}
-                            </span>
-                          </TD>
-                          <TD className="font-mono text-xs" dir="ltr">
-                            {s.expectedCheckIn}–{s.expectedCheckOut}
-                          </TD>
-                          <TD className="text-end font-mono text-xs">{s.breakMinutes}m</TD>
-                        </TR>
-                      ))}
-                    </TBody>
-                  </Table>
-                )}
-              </section>
             </div>
           </TabsContent>
 
