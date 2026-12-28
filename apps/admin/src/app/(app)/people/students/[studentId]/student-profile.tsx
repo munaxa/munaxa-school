@@ -7,7 +7,6 @@ import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigat
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import {
-  Badge,
   Button,
   DropdownMenu,
   DropdownMenuContent,
@@ -204,22 +203,23 @@ export function StudentProfile() {
       </Link>
 
       {/* Persistent identity header — stays mounted across tab switches. */}
-      <section className="school-panel flex flex-wrap items-center justify-between gap-4 p-5">
+      <section className="school-hero">
         <div className="flex items-center gap-4">
-          <div className="bg-primary/10 text-primary-800 flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center rounded-[1.25rem] font-display text-2xl font-semibold dark:text-foreground">
-            {initials}
-          </div>
+          <div className="school-hero-initials">{initials}</div>
           <div className="space-y-2">
             <div className="flex flex-wrap items-baseline gap-x-3">
               <h1 className="font-display text-2xl font-semibold">{fullNameEn(student)}</h1>
-              <span className="text-lg text-muted-foreground" dir="rtl">
+              <span className="school-hero-sub text-lg" dir="rtl">
                 {fullNameAr(student)}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={student.status === 'ACTIVE' ? 'success' : 'muted'}>
-                {humanStatus(student.status)}
-              </Badge>
+              <span
+                className="school-hero-fact"
+                data-tone={student.status === 'ACTIVE' ? 'success' : 'muted'}
+              >
+                <b>{humanStatus(student.status)}</b>
+              </span>
               <Meta label={t('people.studentNumber')} value={student.studentNumber} />
               <Meta label={t('people.studentNo')} value={student.moeStudentNumber} />
               <Meta
@@ -348,9 +348,9 @@ function TabPanel({
 function Meta({ label, value }: { label: string; value?: string | null | undefined }) {
   if (!value) return null;
   return (
-    <span className="bg-primary/5 border-primary/10 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[13px] text-muted-foreground">
+    <span className="school-hero-fact">
       {label}
-      <span className="font-semibold text-foreground">{value}</span>
+      <b>{value}</b>
     </span>
   );
 }

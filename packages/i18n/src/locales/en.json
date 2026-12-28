@@ -345,6 +345,7 @@
     "greetingAfternoon": "Good afternoon",
     "greetingEvening": "Good evening",
     "todayDesk": {
+      "needsHere": "Needs you here",
       "title_one": "1 thing needs you today",
       "title_other": "{n} things need you today",
       "titleNone": "Nothing needs you right now",
@@ -589,6 +590,7 @@
     "viewProfile": "View profile"
   },
   "people": {
+    "openProfile": "Open profile",
     "parentProfile": "Parent / guardian profile",
     "children": "Children",
     "transport": "Transport",
@@ -925,7 +927,12 @@
     "documentCompression": "Document compression",
     "storageOptimization": "Storage optimization"
   },
+  "settingsCards": {
+    "unsaved": "You have changes that are not saved yet."
+  },
   "settingsAttendance": {
+    "presenceHelp": "Records when students come in and leave through the gate.",
+    "transportHelp": "Bus attendants mark students as they get on and off the bus.",
     "title": "Attendance settings",
     "subtitle": "How attendance is taken. A teacher's mark is never removed; these only add automatic marks.",
     "source": "Where attendance comes from",

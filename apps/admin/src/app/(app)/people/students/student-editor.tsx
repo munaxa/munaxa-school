@@ -12,7 +12,7 @@ import {
   type UpsertVaccineInput,
 } from '@/lib/people';
 import { type Section } from '@/lib/structure';
-import { useScrollLock } from '@/components/scroll-lock';
+import { SideSheet } from '@/components/side-sheet';
 
 // Full set — used by the students-list status filter.
 export const STUDENT_STATUSES = ['ACTIVE', 'INACTIVE', 'GRADUATED', 'WITHDRAWN'];
@@ -130,116 +130,112 @@ export function StudentEditor({
 
   const set = (patch: Partial<UpdateStudentInput>) => setForm((f) => ({ ...f, ...patch }));
 
-  useScrollLock();
   return (
-    <div className="fixed inset-0 z-[1200] flex items-start justify-center overflow-y-auto overscroll-contain p-4">
-      <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
-      <div
-        className="relative my-8 w-full max-w-2xl rounded-xl border border-border bg-card p-5 shadow-card"
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold">{t('people.editStudent')}</h2>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label={t('common.cancel')}>
-            ✕
+    <SideSheet
+      wide
+      title={t('people.editStudent')}
+      subtitle={`${student.firstNameEn} ${student.lastNameEn}`}
+      initials={`${student.firstNameEn.charAt(0)}${student.lastNameEn.charAt(0)}`.toUpperCase()}
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t('common.cancel')}
           </Button>
-        </div>
-
-        <form onSubmit={(e) => void save(e)} className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('common.firstNameEn')}>
-            <Input
-              value={form.firstNameEn ?? ''}
-              onChange={(e) => set({ firstNameEn: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label={t('common.lastNameEn')}>
-            <Input
-              value={form.lastNameEn ?? ''}
-              onChange={(e) => set({ lastNameEn: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label="الاسم (AR)">
-            <Input
-              dir="rtl"
-              value={form.firstNameAr ?? ''}
-              onChange={(e) => set({ firstNameAr: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label="العائلة (AR)">
-            <Input
-              dir="rtl"
-              value={form.lastNameAr ?? ''}
-              onChange={(e) => set({ lastNameAr: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label={`${t('people.nationalId')} *`}>
-            <Input
-              value={form.nationalId ?? ''}
-              onChange={(e) => set({ nationalId: e.target.value })}
-              required
-            />
-          </Field>
-          <Field label={t('people.moeNumber')}>
-            <Input
-              value={form.moeStudentNumber ?? ''}
-              onChange={(e) => set({ moeStudentNumber: e.target.value })}
-            />
-          </Field>
-          <Field label={t('people.gender')}>
-            <Select value={form.gender ?? ''} onChange={(e) => set({ gender: e.target.value })}>
-              <option value="">—</option>
-              {GENDERS.map((g) => (
-                <option key={g} value={g}>
-                  {t(`people.${g.toLowerCase()}`)}
+          <Button type="submit" form="student-editor-form" disabled={saving}>
+            {saving ? t('common.saving') : t('common.saveChanges')}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="student-editor-form"
+        onSubmit={(e) => void save(e)}
+        className="grid gap-3 sm:grid-cols-2"
+      >
+        <Field label={t('common.firstNameEn')}>
+          <Input
+            value={form.firstNameEn ?? ''}
+            onChange={(e) => set({ firstNameEn: e.target.value })}
+            required
+          />
+        </Field>
+        <Field label={t('common.lastNameEn')}>
+          <Input
+            value={form.lastNameEn ?? ''}
+            onChange={(e) => set({ lastNameEn: e.target.value })}
+            required
+          />
+        </Field>
+        <Field label="الاسم (AR)">
+          <Input
+            dir="rtl"
+            value={form.firstNameAr ?? ''}
+            onChange={(e) => set({ firstNameAr: e.target.value })}
+            required
+          />
+        </Field>
+        <Field label="العائلة (AR)">
+          <Input
+            dir="rtl"
+            value={form.lastNameAr ?? ''}
+            onChange={(e) => set({ lastNameAr: e.target.value })}
+            required
+          />
+        </Field>
+        <Field label={`${t('people.nationalId')} *`}>
+          <Input
+            value={form.nationalId ?? ''}
+            onChange={(e) => set({ nationalId: e.target.value })}
+            required
+          />
+        </Field>
+        <Field label={t('people.moeNumber')}>
+          <Input
+            value={form.moeStudentNumber ?? ''}
+            onChange={(e) => set({ moeStudentNumber: e.target.value })}
+          />
+        </Field>
+        <Field label={t('people.gender')}>
+          <Select value={form.gender ?? ''} onChange={(e) => set({ gender: e.target.value })}>
+            <option value="">—</option>
+            {GENDERS.map((g) => (
+              <option key={g} value={g}>
+                {t(`people.${g.toLowerCase()}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('common.status')}>
+          {EDITABLE_STUDENT_STATUSES.includes(form.status ?? 'ACTIVE') ? (
+            <Select
+              value={form.status ?? 'ACTIVE'}
+              onChange={(e) => set({ status: e.target.value })}
+            >
+              {EDITABLE_STUDENT_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
                 </option>
               ))}
             </Select>
-          </Field>
-          <Field label={t('common.status')}>
-            {EDITABLE_STUDENT_STATUSES.includes(form.status ?? 'ACTIVE') ? (
-              <Select
-                value={form.status ?? 'ACTIVE'}
-                onChange={(e) => set({ status: e.target.value })}
-              >
-                {EDITABLE_STUDENT_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
+          ) : (
+            // Terminal (derived) status — shown read-only; changed only via Withdraw / Year-End.
+            <>
+              <Select value={form.status ?? ''} disabled>
+                <option value={form.status ?? ''}>{form.status}</option>
               </Select>
-            ) : (
-              // Terminal (derived) status — shown read-only; changed only via Withdraw / Year-End.
-              <>
-                <Select value={form.status ?? ''} disabled>
-                  <option value={form.status ?? ''}>{form.status}</option>
-                </Select>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t('studentProfile.statusLifecycleHint')}
-                </p>
-              </>
-            )}
-          </Field>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t('studentProfile.statusLifecycleHint')}
+              </p>
+            </>
+          )}
+        </Field>
+      </form>
 
-          <div className="col-span-full flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? t('common.saving') : t('common.saveChanges')}
-            </Button>
-          </div>
-        </form>
-
-        <div className="mt-6 border-t border-border pt-4">
-          <Vaccines studentId={student.id} />
-        </div>
+      <div className="border-t border-border pt-4">
+        <Vaccines studentId={student.id} />
       </div>
-    </div>
+    </SideSheet>
   );
 }
 

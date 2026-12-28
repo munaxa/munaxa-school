@@ -6,7 +6,6 @@ import { useParams } from 'next/navigation';
 import { useI18n } from '@/components/i18n-provider';
 import { usePrincipal } from '@/components/shell';
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -189,16 +188,16 @@ export function EmployeeProfile() {
         initials={initials}
         title={`${e.firstNameEn} ${e.lastNameEn}`}
         subtitle={
-          <span dir="rtl" className="text-muted-foreground">
+          <span dir="rtl">
             {e.firstNameAr} {e.lastNameAr}
           </span>
         }
         status={{ label: employmentStatusLabel(e.status), tone }}
         badges={
           <>
-            <Badge tone="muted">{e.jobTitle}</Badge>
-            {e.department ? <Badge tone="muted">{e.department.name}</Badge> : null}
-            {e.teacher ? <Badge tone="default">{t('people.typeTeacher')}</Badge> : null}
+            <span className="school-hero-fact">{e.jobTitle}</span>
+            {e.department ? <span className="school-hero-fact">{e.department.name}</span> : null}
+            {e.teacher ? <span className="school-hero-fact">{t('people.typeTeacher')}</span> : null}
           </>
         }
         actions={

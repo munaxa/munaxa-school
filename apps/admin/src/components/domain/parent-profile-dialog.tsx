@@ -21,8 +21,7 @@ import {
   THead,
   TR,
 } from '@munaxa/ui';
-import { RecordHeader } from './record-header';
-import { useScrollLock } from '@/components/scroll-lock';
+import { SideSheet } from '@/components/side-sheet';
 
 /**
  * Parent profile — the "related records" drill-down opened by clicking a parent name.
@@ -71,116 +70,96 @@ export function ParentProfileDialog({
     router.push(`/people/students/${id}`);
   }
 
-  useScrollLock();
   return (
-    <div
-      className="fixed inset-0 z-[1210] flex items-start justify-center overflow-y-auto overscroll-contain p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <SideSheet
+      wide
+      initials={initials}
+      title={`${parent.firstNameEn} ${parent.lastNameEn}`}
+      subtitle={
+        <span dir="rtl">
+          {parent.firstNameAr} {parent.lastNameAr}
+        </span>
+      }
+      onClose={onClose}
+      footer={
+        onEdit || extraActions ? (
+          <>
+            {extraActions}
+            {onEdit ? <Button onClick={onEdit}>{t('people.edit')}</Button> : null}
+          </>
+        ) : undefined
+      }
     >
-      <div className="fixed inset-0 bg-foreground/40" aria-hidden="true" />
-      <div
-        className="relative my-8 w-full max-w-2xl space-y-4 rounded-xl border border-border bg-card p-5 shadow-card"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('people.parentProfile')}
-      >
-        <RecordHeader
-          initials={initials}
-          title={`${parent.firstNameEn} ${parent.lastNameEn}`}
-          subtitle={
-            <span dir="rtl" className="text-muted-foreground">
-              {parent.firstNameAr} {parent.lastNameAr}
-            </span>
-          }
-          badges={parent.occupation ? <Badge tone="muted">{parent.occupation}</Badge> : null}
-          actions={
-            <>
-              {onEdit ? (
-                <Button variant="outline" size="sm" onClick={onEdit}>
-                  {t('people.edit')}
-                </Button>
-              ) : null}
-              {extraActions}
-              <Button variant="ghost" size="sm" onClick={onClose} aria-label={t('common.cancel')}>
-                ✕
-              </Button>
-            </>
-          }
-        />
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('people.parentProfile')}</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+          <Detail label={t('people.phone')} value={parent.phone} mono />
+          <Detail label={t('people.nationalId')} value={parent.nationalId} mono />
+          <Detail label={t('people.occupation')} value={parent.occupation} />
+        </CardContent>
+      </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('people.parentProfile')}</CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-            <Detail label={t('people.phone')} value={parent.phone} mono />
-            <Detail label={t('people.nationalId')} value={parent.nationalId} mono />
-            <Detail label={t('people.occupation')} value={parent.occupation} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('people.children')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {students === null ? (
-              <div className="flex items-center gap-2 p-2 text-sm text-muted-foreground">
-                <Spinner /> {t('common.loading')}
-              </div>
-            ) : students.length === 0 ? (
-              <EmptyState title={t('people.noStudents')} />
-            ) : (
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>{t('common.name')}</TH>
-                    <TH>{t('structure.grade')}</TH>
-                    <TH>{t('people.transport')}</TH>
-                    <TH className="text-end">{t('finance.outstanding')}</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {students.map((s) => (
-                    <TR key={s.studentId}>
-                      <TD>
-                        <button
-                          type="button"
-                          className="text-start font-medium text-foreground hover:text-primary-strong hover:underline"
-                          onClick={() => openStudent(s.studentId)}
-                        >
-                          {s.firstNameEn} {s.lastNameEn}
-                        </button>
-                        {contextStudent?.id === s.studentId ? (
-                          <Badge tone="muted" className="ms-2">
-                            {t('people.primary')}
-                          </Badge>
-                        ) : null}
-                      </TD>
-                      <TD>{s.gradeNameEn ?? '—'}</TD>
-                      <TD>
-                        <Badge tone={s.transportRequested ? 'success' : 'muted'}>
-                          {s.transportRequested ? t('common.yes') : t('common.no')}
-                        </Badge>
-                      </TD>
-                      <TD
-                        className={`text-end font-mono ${
-                          Number(s.outstanding) > 0 ? 'text-accent-warm' : ''
-                        }`}
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('people.children')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {students === null ? (
+            <div className="flex items-center gap-2 p-2 text-sm text-muted-foreground">
+              <Spinner /> {t('common.loading')}
+            </div>
+          ) : students.length === 0 ? (
+            <EmptyState title={t('people.noStudents')} />
+          ) : (
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{t('common.name')}</TH>
+                  <TH>{t('structure.grade')}</TH>
+                  <TH>{t('people.transport')}</TH>
+                  <TH className="text-end">{t('finance.outstanding')}</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {students.map((s) => (
+                  <TR key={s.studentId}>
+                    <TD>
+                      <button
+                        type="button"
+                        className="text-start font-medium text-foreground hover:text-primary-strong hover:underline"
+                        onClick={() => openStudent(s.studentId)}
                       >
-                        {money(s.outstanding)}
-                      </TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+                        {s.firstNameEn} {s.lastNameEn}
+                      </button>
+                      {contextStudent?.id === s.studentId ? (
+                        <Badge tone="muted" className="ms-2">
+                          {t('people.primary')}
+                        </Badge>
+                      ) : null}
+                    </TD>
+                    <TD>{s.gradeNameEn ?? '—'}</TD>
+                    <TD>
+                      <Badge tone={s.transportRequested ? 'success' : 'muted'}>
+                        {s.transportRequested ? t('common.yes') : t('common.no')}
+                      </Badge>
+                    </TD>
+                    <TD
+                      className={`text-end font-mono ${
+                        Number(s.outstanding) > 0 ? 'text-accent-warm' : ''
+                      }`}
+                    >
+                      {money(s.outstanding)}
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </SideSheet>
   );
 }
 

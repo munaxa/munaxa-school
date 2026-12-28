@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useI18n } from './i18n-provider';
+import { NeedsHere } from './needs-here';
 import { SECTIONS, SECTION_LABELS, pathMatches, tabVisible, type SectionKey } from '@/lib/sections';
 
 /**
@@ -34,26 +35,32 @@ export function SectionNav({
   }
   if (!key) return null;
   const tabs = SECTIONS[key].filter((tab) => tabVisible(tab, held, flags));
-  // A single tab is just the page itself: no row needed.
-  if (tabs.length < 2) return null;
   const current = tabs.reduce<string | null>(
     (best, tab) =>
       pathMatches(pathname, tab.href) && tab.href.length > (best?.length ?? -1) ? tab.href : best,
     null,
   );
 
+  // The section's own first page (not a record under it) shows what needs the person there.
+  const needs = tabs[0] && pathname === tabs[0].href ? <NeedsHere section={key} /> : null;
+  // A single tab is just the page itself: no row needed.
+  if (tabs.length < 2) return needs;
+
   return (
-    <nav aria-label={t(SECTION_LABELS[key])} className="school-section-nav">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href as never}
-          aria-current={tab.href === current ? 'page' : undefined}
-          className="school-section-tab"
-        >
-          {t(tab.labelKey)}
-        </Link>
-      ))}
-    </nav>
+    <>
+      <nav aria-label={t(SECTION_LABELS[key])} className="school-section-nav">
+        {tabs.map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href as never}
+            aria-current={tab.href === current ? 'page' : undefined}
+            className="school-section-tab"
+          >
+            {t(tab.labelKey)}
+          </Link>
+        ))}
+      </nav>
+      {needs}
+    </>
   );
 }

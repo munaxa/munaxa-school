@@ -345,6 +345,7 @@
     "greetingAfternoon": "مساء الخير",
     "greetingEvening": "مساء الخير",
     "todayDesk": {
+      "needsHere": "بانتظارك هنا",
       "title_one": "أمر واحد ينتظرك اليوم",
       "title_other": "أمور تنتظرك اليوم: {n}",
       "titleNone": "لا شيء ينتظرك الآن",
@@ -589,6 +590,7 @@
     "viewProfile": "عرض الملف"
   },
   "people": {
+    "openProfile": "افتح الملف",
     "parentProfile": "ملف ولي الأمر",
     "children": "الأبناء",
     "transport": "النقل",
@@ -925,7 +927,12 @@
     "documentCompression": "ضغط المستندات",
     "storageOptimization": "تحسين التخزين"
   },
+  "settingsCards": {
+    "unsaved": "لديك تغييرات لم تُحفظ بعد."
+  },
   "settingsAttendance": {
+    "presenceHelp": "يسجّل دخول الطلاب وخروجهم من البوابة.",
+    "transportHelp": "يسجّل مرافق الحافلة صعود الطلاب ونزولهم.",
     "title": "إعدادات الحضور",
     "subtitle": "كيف يُسجَّل الحضور. لا يُلغى تسجيل المعلم أبدًا؛ هذه الإعدادات تضيف تسجيلًا تلقائيًا فقط.",
     "source": "من أين يأتي الحضور",

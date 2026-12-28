@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
-import { useScrollLock } from '@/components/scroll-lock';
+import { SideSheet } from '@/components/side-sheet';
 import { Button, Checkbox, Field, Input, Select, useToast } from '@munaxa/ui';
 import { subjectsApi, type Subject } from '@/lib/scheduling';
 import {
@@ -183,305 +183,269 @@ export function EmployeeEditor({
    * scrolled"). The panel fills the screen height on the end side: its title and the Save / Cancel
    * buttons stay put and only the fields scroll, and the page behind it stays still.
    */
-  useScrollLock();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-modal flex justify-end">
-      <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
-      <form
-        onSubmit={(e) => void submit(e)}
-        className="school-sheet relative flex h-full w-full max-w-3xl flex-col bg-card shadow-card"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="employee-editor-title"
-      >
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <h2 id="employee-editor-title" className="font-display text-xl font-semibold">
-            {isEdit ? t('hr.editEmployee') : t('people.addEmployee')}
-          </h2>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onClose}
-            aria-label={t('common.cancel')}
-          >
-            ✕
-          </Button>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5">
-          <Section title={t('hr.personalInfo')}>
-            <Field label={t('common.firstNameEn')}>
-              <Input
-                value={form.firstNameEn}
-                onChange={(e) => set('firstNameEn', e.target.value)}
-                required
-              />
-            </Field>
-            <Field label={t('common.lastNameEn')}>
-              <Input
-                value={form.lastNameEn}
-                onChange={(e) => set('lastNameEn', e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="الاسم (AR)">
-              <Input
-                dir="rtl"
-                value={form.firstNameAr}
-                onChange={(e) => set('firstNameAr', e.target.value)}
-                required
-              />
-            </Field>
-            <Field label="العائلة (AR)">
-              <Input
-                dir="rtl"
-                value={form.lastNameAr}
-                onChange={(e) => set('lastNameAr', e.target.value)}
-                required
-              />
-            </Field>
-            <Field label={t('people.gender')}>
-              <Select value={form.gender} onChange={(e) => set('gender', e.target.value)}>
-                <option value="">—</option>
-                <option value="MALE">{t('people.male')}</option>
-                <option value="FEMALE">{t('people.female')}</option>
-              </Select>
-            </Field>
-            <Field label={t('hr.dob')}>
-              <DateValue value={form.dateOfBirth} onChange={(value) => set('dateOfBirth', value)} />
-            </Field>
-            <Field label={t('people.nationalId')}>
-              <Input value={form.nationalId} onChange={(e) => set('nationalId', e.target.value)} />
-            </Field>
-            <Field label={t('hr.passport')}>
-              <Input
-                value={form.passportNumber}
-                onChange={(e) => set('passportNumber', e.target.value)}
-              />
-            </Field>
-            <Field label={t('hr.nationality')}>
-              <Input
-                value={form.nationality}
-                onChange={(e) => set('nationality', e.target.value)}
-              />
-            </Field>
-            <Field label={t('hr.maritalStatus')}>
-              <Select
-                value={form.maritalStatus}
-                onChange={(e) => set('maritalStatus', e.target.value)}
-              >
-                <option value="">—</option>
-                {MARITAL_STATUSES.map((m) => (
-                  <option key={m} value={m}>
-                    {t(`hr.marital.${m}`)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('hr.religion')}>
-              <Input value={form.religion} onChange={(e) => set('religion', e.target.value)} />
-            </Field>
-            <Field label={t('hr.personalEmail')}>
-              <Input
-                type="email"
-                dir="ltr"
-                value={form.personalEmail}
-                onChange={(e) => set('personalEmail', e.target.value)}
-              />
-            </Field>
-            <Field label={t('hr.personalPhone')}>
-              <Input
-                dir="ltr"
-                value={form.personalPhone}
-                onChange={(e) => set('personalPhone', e.target.value)}
-              />
-            </Field>
-          </Section>
-
-          <Section title={t('hr.employmentDetails')}>
-            <Field label={t('people.jobTitle')}>
-              <Input
-                value={form.jobTitle}
-                onChange={(e) => set('jobTitle', e.target.value)}
-                required
-              />
-            </Field>
-            {/* Issued by the school, not typed at the form: a new hire gets the next number in
-                the sequence. It stays editable afterwards, so a number carried over from an older
-                system can still be corrected. */}
-            <Field label={t('people.employeeNumber')}>
-              {isEdit ? (
-                <Input
-                  value={form.employeeNumber}
-                  onChange={(e) => set('employeeNumber', e.target.value)}
-                />
-              ) : (
-                <Input value={t('hr.employeeNumberAuto')} readOnly />
-              )}
-            </Field>
-            <Field label={t('hr.employmentType')}>
-              <Select
-                value={form.employmentType}
-                onChange={(e) => set('employmentType', e.target.value)}
-              >
-                <option value="">—</option>
-                {EMPLOYMENT_TYPES.map((ty) => (
-                  <option key={ty} value={ty}>
-                    {t(`hr.type.${ty}`)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {!isEdit ? (
-              <Field label={t('common.status')}>
-                <Select value={form.status} onChange={(e) => set('status', e.target.value)}>
-                  {EMPLOYEE_ENTRY_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {t(`hr.status.${s}`)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : null}
-            <Field label={t('hr.hireDate')}>
-              <DateValue value={form.hireDate} onChange={(value) => set('hireDate', value)} />
-            </Field>
-            <Field label={t('hr.probationEnd')}>
-              <DateValue
-                value={form.probationEndDate}
-                onChange={(value) => set('probationEndDate', value)}
-              />
-            </Field>
-            <Field label={t('hr.workingHours')}>
-              <Input
-                type="number"
-                dir="ltr"
-                min={0}
-                max={168}
-                step={0.5}
-                value={form.workingHoursPerWeek}
-                onChange={(e) => set('workingHoursPerWeek', e.target.value)}
-              />
-            </Field>
-          </Section>
-
-          <Section title={t('hr.orgPlacement')}>
-            <Field label={t('people.department')}>
-              <Select
-                value={form.departmentId}
-                onChange={(e) => set('departmentId', e.target.value)}
-              >
-                <option value="">{t('hr.unassigned')}</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('hr.position')}>
-              <Select value={form.positionId} onChange={(e) => set('positionId', e.target.value)}>
-                <option value="">{t('hr.unassigned')}</option>
-                {positions.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('hr.manager')}>
-              <Select value={form.managerId} onChange={(e) => set('managerId', e.target.value)}>
-                <option value="">{t('hr.unassigned')}</option>
-                {managerOptions.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.firstNameEn} {m.lastNameEn}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </Section>
-
-          {/*
-            Teaching is a facet of employment, so it is decided here, on the person — this box is
-            the only thing that puts someone on the Teachers tab and in the timetable's teacher
-            picker, and the subjects say which lessons they can be given.
-          */}
-          <fieldset className="space-y-3">
-            <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t('hr.teaching')}
-            </legend>
-            <Checkbox
-              checked={form.isTeacher}
-              onChange={(e) => set('isTeacher', e.target.checked)}
-              label={t('hr.isTeacher')}
-            />
-            {/* Walkthrough M-5: the employee record and the sign-in are separate on purpose. */}
-            <p className="text-xs text-muted-foreground">{t('hr.appAccessHint')}</p>
-            {form.isTeacher ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={t('people.specialization')}>
-                  <Input
-                    value={form.specialization}
-                    placeholder={t('hr.specializationPlaceholder')}
-                    onChange={(e) => set('specialization', e.target.value)}
-                  />
-                </Field>
-                <Field label={t('people.subjectsTaught')} className="sm:col-span-2">
-                  {subjects.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">{t('hr.noSubjectsYet')}</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-x-4 gap-y-2">
-                      {subjects.map((subject) => (
-                        <Checkbox
-                          key={subject.id}
-                          checked={form.subjectIds.includes(subject.id)}
-                          onChange={(e) =>
-                            set(
-                              'subjectIds',
-                              e.target.checked
-                                ? [...form.subjectIds, subject.id]
-                                : form.subjectIds.filter((id) => id !== subject.id),
-                            )
-                          }
-                          label={
-                            <span className="inline-flex items-center gap-1.5">
-                              <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ background: subject.colorHex }}
-                                aria-hidden="true"
-                              />
-                              {subject.nameEn}
-                            </span>
-                          }
-                        />
-                      ))}
-                    </div>
-                  )}
-                </Field>
-              </div>
-            ) : null}
-          </fieldset>
-        </div>
-
-        <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+    <SideSheet
+      wide
+      title={isEdit ? t('hr.editEmployee') : t('people.addEmployee')}
+      {...(isEdit && form.firstNameEn
+        ? {
+            subtitle: `${form.firstNameEn} ${form.lastNameEn}`,
+            initials: `${form.firstNameEn.charAt(0)}${form.lastNameEn.charAt(0)}`.toUpperCase(),
+          }
+        : {})}
+      onClose={onClose}
+      onSubmit={(e) => void submit(e)}
+      footer={
+        <>
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common.cancel')}
           </Button>
           <Button type="submit" disabled={busy}>
             {busy ? t('common.saving') : t('common.saveChanges')}
           </Button>
-        </div>
-      </form>
-    </div>
+        </>
+      }
+    >
+      <Section title={t('hr.personalInfo')}>
+        <Field label={t('common.firstNameEn')}>
+          <Input
+            value={form.firstNameEn}
+            onChange={(e) => set('firstNameEn', e.target.value)}
+            required
+          />
+        </Field>
+        <Field label={t('common.lastNameEn')}>
+          <Input
+            value={form.lastNameEn}
+            onChange={(e) => set('lastNameEn', e.target.value)}
+            required
+          />
+        </Field>
+        <Field label="الاسم (AR)">
+          <Input
+            dir="rtl"
+            value={form.firstNameAr}
+            onChange={(e) => set('firstNameAr', e.target.value)}
+            required
+          />
+        </Field>
+        <Field label="العائلة (AR)">
+          <Input
+            dir="rtl"
+            value={form.lastNameAr}
+            onChange={(e) => set('lastNameAr', e.target.value)}
+            required
+          />
+        </Field>
+        <Field label={t('people.gender')}>
+          <Select value={form.gender} onChange={(e) => set('gender', e.target.value)}>
+            <option value="">—</option>
+            <option value="MALE">{t('people.male')}</option>
+            <option value="FEMALE">{t('people.female')}</option>
+          </Select>
+        </Field>
+        <Field label={t('hr.dob')}>
+          <DateValue value={form.dateOfBirth} onChange={(value) => set('dateOfBirth', value)} />
+        </Field>
+        <Field label={t('people.nationalId')}>
+          <Input value={form.nationalId} onChange={(e) => set('nationalId', e.target.value)} />
+        </Field>
+        <Field label={t('hr.passport')}>
+          <Input
+            value={form.passportNumber}
+            onChange={(e) => set('passportNumber', e.target.value)}
+          />
+        </Field>
+        <Field label={t('hr.nationality')}>
+          <Input value={form.nationality} onChange={(e) => set('nationality', e.target.value)} />
+        </Field>
+        <Field label={t('hr.maritalStatus')}>
+          <Select value={form.maritalStatus} onChange={(e) => set('maritalStatus', e.target.value)}>
+            <option value="">—</option>
+            {MARITAL_STATUSES.map((m) => (
+              <option key={m} value={m}>
+                {t(`hr.marital.${m}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('hr.religion')}>
+          <Input value={form.religion} onChange={(e) => set('religion', e.target.value)} />
+        </Field>
+        <Field label={t('hr.personalEmail')}>
+          <Input
+            type="email"
+            dir="ltr"
+            value={form.personalEmail}
+            onChange={(e) => set('personalEmail', e.target.value)}
+          />
+        </Field>
+        <Field label={t('hr.personalPhone')}>
+          <Input
+            dir="ltr"
+            value={form.personalPhone}
+            onChange={(e) => set('personalPhone', e.target.value)}
+          />
+        </Field>
+      </Section>
+
+      <Section title={t('hr.employmentDetails')}>
+        <Field label={t('people.jobTitle')}>
+          <Input value={form.jobTitle} onChange={(e) => set('jobTitle', e.target.value)} required />
+        </Field>
+        {/* Issued by the school, not typed at the form: a new hire gets the next number in
+                the sequence. It stays editable afterwards, so a number carried over from an older
+                system can still be corrected. */}
+        <Field label={t('people.employeeNumber')}>
+          {isEdit ? (
+            <Input
+              value={form.employeeNumber}
+              onChange={(e) => set('employeeNumber', e.target.value)}
+            />
+          ) : (
+            <Input value={t('hr.employeeNumberAuto')} readOnly />
+          )}
+        </Field>
+        <Field label={t('hr.employmentType')}>
+          <Select
+            value={form.employmentType}
+            onChange={(e) => set('employmentType', e.target.value)}
+          >
+            <option value="">—</option>
+            {EMPLOYMENT_TYPES.map((ty) => (
+              <option key={ty} value={ty}>
+                {t(`hr.type.${ty}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {!isEdit ? (
+          <Field label={t('common.status')}>
+            <Select value={form.status} onChange={(e) => set('status', e.target.value)}>
+              {EMPLOYEE_ENTRY_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {t(`hr.status.${s}`)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+        <Field label={t('hr.hireDate')}>
+          <DateValue value={form.hireDate} onChange={(value) => set('hireDate', value)} />
+        </Field>
+        <Field label={t('hr.probationEnd')}>
+          <DateValue
+            value={form.probationEndDate}
+            onChange={(value) => set('probationEndDate', value)}
+          />
+        </Field>
+        <Field label={t('hr.workingHours')}>
+          <Input
+            type="number"
+            dir="ltr"
+            min={0}
+            max={168}
+            step={0.5}
+            value={form.workingHoursPerWeek}
+            onChange={(e) => set('workingHoursPerWeek', e.target.value)}
+          />
+        </Field>
+      </Section>
+
+      <Section title={t('hr.orgPlacement')}>
+        <Field label={t('people.department')}>
+          <Select value={form.departmentId} onChange={(e) => set('departmentId', e.target.value)}>
+            <option value="">{t('hr.unassigned')}</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('hr.position')}>
+          <Select value={form.positionId} onChange={(e) => set('positionId', e.target.value)}>
+            <option value="">{t('hr.unassigned')}</option>
+            {positions.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t('hr.manager')}>
+          <Select value={form.managerId} onChange={(e) => set('managerId', e.target.value)}>
+            <option value="">{t('hr.unassigned')}</option>
+            {managerOptions.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.firstNameEn} {m.lastNameEn}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </Section>
+
+      {/*
+            Teaching is a facet of employment, so it is decided here, on the person — this box is
+            the only thing that puts someone on the Teachers tab and in the timetable's teacher
+            picker, and the subjects say which lessons they can be given.
+          */}
+      <fieldset className="space-y-3">
+        <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {t('hr.teaching')}
+        </legend>
+        <Checkbox
+          checked={form.isTeacher}
+          onChange={(e) => set('isTeacher', e.target.checked)}
+          label={t('hr.isTeacher')}
+        />
+        {/* Walkthrough M-5: the employee record and the sign-in are separate on purpose. */}
+        <p className="text-xs text-muted-foreground">{t('hr.appAccessHint')}</p>
+        {form.isTeacher ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t('people.specialization')}>
+              <Input
+                value={form.specialization}
+                placeholder={t('hr.specializationPlaceholder')}
+                onChange={(e) => set('specialization', e.target.value)}
+              />
+            </Field>
+            <Field label={t('people.subjectsTaught')} className="sm:col-span-2">
+              {subjects.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t('hr.noSubjectsYet')}</p>
+              ) : (
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {subjects.map((subject) => (
+                    <Checkbox
+                      key={subject.id}
+                      checked={form.subjectIds.includes(subject.id)}
+                      onChange={(e) =>
+                        set(
+                          'subjectIds',
+                          e.target.checked
+                            ? [...form.subjectIds, subject.id]
+                            : form.subjectIds.filter((id) => id !== subject.id),
+                        )
+                      }
+                      label={
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ background: subject.colorHex }}
+                            aria-hidden="true"
+                          />
+                          {subject.nameEn}
+                        </span>
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </Field>
+          </div>
+        ) : null}
+      </fieldset>
+    </SideSheet>
   );
 }
 

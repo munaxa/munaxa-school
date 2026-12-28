@@ -225,7 +225,7 @@ function TaskLine({
   );
 }
 
-interface TaskView {
+export interface TaskView {
   title: string;
   hint?: string;
   action: string;
@@ -233,7 +233,7 @@ interface TaskView {
   tone?: 'danger' | 'warning';
 }
 
-function describe(task: TodayTask, t: Translate, locale: string): TaskView {
+export function describe(task: TodayTask, t: Translate, locale: string): TaskView {
   const n = fmt(task.count, locale);
   const plural = (key: string) =>
     task.count === 1
@@ -496,7 +496,7 @@ function fromMin(total: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function fmt(n: number, locale: string): string {
+export function fmt(n: number, locale: string): string {
   return new Intl.NumberFormat(locale === 'ar' ? 'ar-JO' : 'en-GB').format(n);
 }
 
