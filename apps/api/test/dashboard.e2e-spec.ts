@@ -137,4 +137,30 @@ describe('Dashboard overview (e2e)', () => {
   it('blocks a role without report:read', async () => {
     await http().get('/api/v1/dashboard/overview').set(auth(studentToken)).expect(403);
   });
+
+  describe('Today desk', () => {
+    it('gives an admin the day: date, lines to do, students and the school day', async () => {
+      const res = await http().get('/api/v1/dashboard/today').set(auth(adminToken)).expect(200);
+      expect(res.body.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(res.body.timeZone).toEqual(expect.any(String));
+      expect(Array.isArray(res.body.tasks)).toBe(true);
+      expect(res.body.studentsToday).toMatchObject({ students: expect.any(Number) });
+      expect(res.body.busesToday).toMatchObject({ buses: expect.any(Number) });
+    });
+
+    it('keeps school-wide attendance from a teacher, whose attendance is their own classes', async () => {
+      const res = await http().get('/api/v1/dashboard/today').set(auth(teacherToken)).expect(200);
+      expect(res.body.studentsToday).toBeNull();
+      expect(
+        (res.body.tasks as Array<{ kind: string }>).some((t) => t.kind === 'absentStudents'),
+      ).toBe(false);
+      expect((res.body.tasks as Array<{ kind: string }>).some((t) => t.kind === 'lateFees')).toBe(
+        false,
+      );
+    });
+
+    it('refuses a role that may open none of its lines', async () => {
+      await http().get('/api/v1/dashboard/today').set(auth(studentToken)).expect(403);
+    });
+  });
 });

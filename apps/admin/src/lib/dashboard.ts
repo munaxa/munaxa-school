@@ -51,7 +51,47 @@ export interface DashboardOverview {
   }>;
 }
 
+/** A person's name in both languages (Today desk). */
+export interface PersonName {
+  en: string;
+  ar: string;
+}
+
+/** One line on the Today desk; the server sends only lines the caller may open and has to do. */
+export type TodayTask =
+  | { kind: 'absentStudents'; count: number; heldForOffice: number }
+  | { kind: 'staffLeave'; count: number; names: PersonName[]; oldest: string }
+  | { kind: 'feeApprovals'; count: number; oldest: string }
+  | { kind: 'lateFees'; count: number; oldestDue: string }
+  | { kind: 'staffDocuments'; count: number; first: { name: PersonName; date: string }[] }
+  | { kind: 'staffCorrections'; count: number; names: PersonName[] }
+  | { kind: 'busesOverCapacity'; count: number; routes: { name: string; over: number }[] };
+
+export interface TodayDesk {
+  /** Today in the school's own time zone (YYYY-MM-DD). */
+  date: string;
+  timeZone: string;
+  tasks: TodayTask[];
+  studentsToday: { atSchool: number; marked: number; students: number } | null;
+  schoolDay: {
+    name: string;
+    classes: Array<{ classNumber: number; startTime: string; endTime: string }>;
+    breaks: Array<{
+      kind: 'BREAK' | 'LUNCH';
+      afterClass: number;
+      startTime: string;
+      endTime: string;
+    }>;
+  } | null;
+  busesToday: { morningEnded: number; morningRunning: number; buses: number } | null;
+}
+
 export const dashboardApi = {
+  today: () =>
+    authFetch('/dashboard/today').then(async (r) => {
+      if (!r.ok) throw new Error(`Request failed (${r.status})`);
+      return (await r.json()) as TodayDesk;
+    }),
   overview: () =>
     authFetch('/dashboard/overview').then(async (r) => {
       if (!r.ok) throw new Error(`Request failed (${r.status})`);
