@@ -255,7 +255,14 @@
     "hrSection": "HR",
     "hrStaff": "Staff",
     "staffAttendance": "Staff attendance",
-    "hrSettings": "HR settings"
+    "hrSettings": "HR settings",
+    "home": "Home",
+    "teaching": "Teaching",
+    "services": "Services",
+    "messages": "Messages",
+    "settings": "Settings",
+    "applications": "Applications",
+    "financeOverview": "Overview"
   },
   "dashboard": {
     "inToday": "students in today",

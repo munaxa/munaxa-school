@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useI18n } from './i18n-provider';
-import { SECTIONS, pathMatches, tabVisible, type SectionKey } from '@/lib/sections';
+import { SECTIONS, SECTION_LABELS, pathMatches, tabVisible, type SectionKey } from '@/lib/sections';
 
 /**
  * The tabs of a menu section (owner, 28 Dec 2026): HR shows Staff, Teachers, Leave, Staff
@@ -20,9 +20,18 @@ export function SectionNav({
   flags: Record<string, boolean> | null;
 }) {
   const { t } = useI18n();
-  const key = (Object.keys(SECTIONS) as SectionKey[]).find((k) =>
-    SECTIONS[k].some((tab) => pathMatches(pathname, tab.href)),
-  );
+  // The section whose tab matches this address most closely (`/settings/attendance` is a
+  // Settings page, not a Students one, though both sections hold an attendance tab).
+  let key: SectionKey | undefined;
+  let longest = -1;
+  for (const k of Object.keys(SECTIONS) as SectionKey[]) {
+    for (const tab of SECTIONS[k]) {
+      if (pathMatches(pathname, tab.href) && tab.href.length > longest) {
+        key = k;
+        longest = tab.href.length;
+      }
+    }
+  }
   if (!key) return null;
   const tabs = SECTIONS[key].filter((tab) => tabVisible(tab, held, flags));
   // A single tab is just the page itself: no row needed.
@@ -34,10 +43,7 @@ export function SectionNav({
   );
 
   return (
-    <nav
-      aria-label={t(key === 'hr' ? 'nav.hrSection' : 'nav.people')}
-      className="school-section-nav"
-    >
+    <nav aria-label={t(SECTION_LABELS[key])} className="school-section-nav">
       {tabs.map((tab) => (
         <Link
           key={tab.href}

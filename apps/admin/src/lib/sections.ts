@@ -13,7 +13,19 @@ export interface SectionTab {
   flag?: string;
 }
 
-export type SectionKey = 'students' | 'hr';
+export type SectionKey =
+  'students' | 'hr' | 'admissions' | 'teaching' | 'finance' | 'services' | 'settings';
+
+/** The menu entry's name for each section, also the name of its row of tabs. */
+export const SECTION_LABELS: Record<SectionKey, string> = {
+  students: 'nav.people',
+  hr: 'nav.hrSection',
+  admissions: 'nav.admissions',
+  teaching: 'nav.teaching',
+  finance: 'nav.finance',
+  services: 'nav.services',
+  settings: 'nav.settings',
+};
 
 export const SECTIONS: Record<SectionKey, SectionTab[]> = {
   students: [
@@ -56,6 +68,72 @@ export const SECTIONS: Record<SectionKey, SectionTab[]> = {
       labelKey: 'nav.hrSettings',
       perms: ['hr:org:read', 'staff-leave:read', 'staff-attendance:read'],
     },
+  ],
+  // The new School design (owner pick "Today desk", 28 Dec 2026): eleven menu entries, the rest
+  // of the pages as tabs under them. Each tab keeps the permission and module switch it had as a
+  // menu entry.
+  admissions: [
+    { href: '/admissions', labelKey: 'nav.applications', perms: ['enrollment:manage'] },
+    { href: '/admissions/approvals', labelKey: 'nav.feeApprovals', perms: ['finance:approve'] },
+    {
+      href: '/admissions/reports',
+      labelKey: 'nav.admissionsReports',
+      perms: ['enrollment:manage'],
+    },
+  ],
+  teaching: [
+    { href: '/timetable', labelKey: 'nav.timetable', perms: ['timetable:read'] },
+    { href: '/timetable/subjects', labelKey: 'nav.subjects', perms: ['timetable:read'] },
+    { href: '/classes', labelKey: 'nav.myClasses', perms: ['homework:manage'] },
+    { href: '/lesson-plans', labelKey: 'nav.lessonPlans', perms: ['homework:manage'] },
+    { href: '/academics', labelKey: 'nav.academics', perms: ['grade:read'] },
+    { href: '/class-days', labelKey: 'nav.classDays', perms: ['announcement:manage'] },
+    { href: '/exam-schedules', labelKey: 'nav.examSchedules', perms: ['timetable:manage'] },
+  ],
+  finance: [
+    { href: '/finance', labelKey: 'nav.financeOverview', perms: ['finance:read'] },
+    { href: '/finance/collections', labelKey: 'nav.collections', perms: ['finance:read'] },
+    { href: '/finance/fee-config', labelKey: 'nav.feeConfig', perms: ['finance:manage'] },
+    { href: '/finance/reports', labelKey: 'nav.financeReports', perms: ['finance:read'] },
+  ],
+  services: [
+    { href: '/fleet', labelKey: 'nav.fleet', perms: ['bus:read'], flag: 'bus_tracking' },
+    {
+      href: '/library',
+      labelKey: 'nav.library',
+      perms: ['library:read'],
+      flag: 'library_management',
+    },
+    {
+      href: '/inventory',
+      labelKey: 'nav.inventory',
+      perms: ['inventory:read'],
+      flag: 'inventory_management',
+    },
+    { href: '/clinic', labelKey: 'nav.clinic', perms: ['clinic:read'], flag: 'school_clinic' },
+  ],
+  settings: [
+    {
+      href: '/settings/organization',
+      labelKey: 'nav.organization',
+      perms: ['organization:read'],
+    },
+    { href: '/structure', labelKey: 'nav.structure', perms: ['school:manage'] },
+    { href: '/settings/class-times', labelKey: 'nav.classTimes', perms: ['timetable:manage'] },
+    { href: '/settings/exams', labelKey: 'nav.exams', perms: ['grade:manage'] },
+    {
+      href: '/settings/attendance',
+      labelKey: 'nav.attendanceSettings',
+      perms: ['attendance:read'],
+    },
+    { href: '/modules', labelKey: 'nav.modules', perms: ['featureflag:manage'] },
+    {
+      href: '/settings/integrations/jofotara',
+      labelKey: 'nav.integrations',
+      perms: ['finance:manage'],
+    },
+    { href: '/settings/users', labelKey: 'nav.users', perms: ['user:manage'] },
+    { href: '/settings/sign-in', labelKey: 'nav.signIn', perms: ['user:manage'] },
   ],
 };
 

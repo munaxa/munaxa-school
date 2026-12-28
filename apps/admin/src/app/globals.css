@@ -663,6 +663,42 @@
   background: var(--primary-600);
 }
 
+/* The top menu (owner pick "Today desk", 28 Dec 2026): one dark teal bar with the eleven menu
+   entries; the picked entry is white with teal text. Scrolls sideways when the window is narrow. */
+.school-topnav {
+  min-height: 3.75rem;
+  background: var(--primary-800);
+  color: #fff;
+  scrollbar-width: none;
+}
+.school-topnav::-webkit-scrollbar {
+  display: none;
+}
+.school-topnav-link {
+  flex-shrink: 0;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.625rem;
+  font-size: 0.975rem;
+  font-weight: 500;
+  white-space: nowrap;
+  color: color-mix(in oklch, #fff 82%, var(--primary-800));
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+.school-topnav-link:hover {
+  background: color-mix(in oklch, #fff 12%, transparent);
+  color: #fff;
+}
+.school-topnav-link[aria-current='page'] {
+  background: #fff;
+  color: var(--primary-800);
+  font-weight: 600;
+}
+.dark .school-topnav {
+  background: color-mix(in oklch, var(--primary-800) 70%, var(--background));
+}
+
 /* Side panel for long forms (owner, 28 Dec 2026): full height on the end side, fixed title and
    Save / Cancel, only the fields scroll. */
 .school-sheet {

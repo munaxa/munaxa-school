@@ -10,7 +10,6 @@ import {
   Badge,
   Button,
   NavigationDrawer,
-  Sidebar,
   SidebarNav,
   SidebarTrigger,
   TopBar,
@@ -46,193 +45,39 @@ interface NavItem {
   section?: SectionKey;
 }
 
-/** Enterprise grouped navigation (Munaxa DS ENTERPRISE_NAVIGATION): items organised by domain
- *  under section headers. A section is hidden entirely when none of its items are permitted. */
-interface NavGroup {
-  titleKey?: string;
-  items: NavItem[];
-}
+/**
+ * The School menu (owner pick "Today desk", 28 Dec 2026): eleven entries in a teal bar across the
+ * top, every other page a folder tab under one of them (lib/sections.ts). An entry is hidden when
+ * the user may open none of its pages. My HR and My team live in the name menu at the top end.
+ */
+const NAV_ITEMS: NavItem[] = [
+  { href: '/', labelKey: 'nav.home', icon: 'dashboard' },
+  { href: '/people/students', labelKey: 'nav.people', icon: 'students', section: 'students' },
+  { href: '/people/parents', labelKey: 'nav.parents', icon: 'parents', perm: 'parent:manage' },
+  { href: '/admissions', labelKey: 'nav.admissions', icon: 'enrollment', section: 'admissions' },
+  { href: '/people/employees', labelKey: 'nav.hrSection', icon: 'employees', section: 'hr' },
+  { href: '/timetable', labelKey: 'nav.teaching', icon: 'academics', section: 'teaching' },
+  { href: '/finance', labelKey: 'nav.finance', icon: 'finance', section: 'finance' },
+  {
+    href: '/communication',
+    labelKey: 'nav.messages',
+    icon: 'communication',
+    perm: 'announcement:manage',
+  },
+  { href: '/fleet', labelKey: 'nav.services', icon: 'fleet', section: 'services' },
+  { href: '/reports', labelKey: 'nav.reports', icon: 'reports', perm: 'report:read' },
+  {
+    href: '/settings/organization',
+    labelKey: 'nav.settings',
+    icon: 'settings',
+    section: 'settings',
+  },
+];
 
-const NAV_GROUPS: NavGroup[] = [
-  { items: [{ href: '/', labelKey: 'nav.dashboard', icon: 'dashboard' }] },
-  {
-    titleKey: 'nav.section.me',
-    items: [
-      { href: '/me/hr', labelKey: 'nav.myHr', icon: 'employees', perm: 'ess:read' },
-      { href: '/me/team', labelKey: 'nav.myTeam', icon: 'employees', perm: 'team:read' },
-    ],
-  },
-  {
-    titleKey: 'nav.section.people',
-    items: [
-      {
-        href: '/admissions',
-        labelKey: 'nav.admissions',
-        icon: 'enrollment',
-        perm: 'enrollment:manage',
-      },
-      {
-        href: '/admissions/approvals',
-        labelKey: 'nav.feeApprovals',
-        icon: 'finance',
-        perm: 'finance:approve',
-      },
-      { href: '/people/students', labelKey: 'nav.people', icon: 'students', section: 'students' },
-      { href: '/people/parents', labelKey: 'nav.parents', icon: 'parents', perm: 'parent:manage' },
-      { href: '/people/employees', labelKey: 'nav.hrSection', icon: 'employees', section: 'hr' },
-    ],
-  },
-  {
-    titleKey: 'nav.section.academics',
-    items: [
-      { href: '/timetable', labelKey: 'nav.timetable', icon: 'timetable', perm: 'timetable:read' },
-      {
-        href: '/timetable/subjects',
-        labelKey: 'nav.subjects',
-        icon: 'academics',
-        perm: 'timetable:read',
-      },
-      { href: '/classes', labelKey: 'nav.myClasses', icon: 'classes', perm: 'homework:manage' },
-      {
-        href: '/lesson-plans',
-        labelKey: 'nav.lessonPlans',
-        icon: 'lessonPlans',
-        perm: 'homework:manage',
-      },
-      { href: '/academics', labelKey: 'nav.academics', icon: 'academics', perm: 'grade:read' },
-      {
-        href: '/class-days',
-        labelKey: 'nav.classDays',
-        icon: 'lessonPlans',
-        perm: 'announcement:manage',
-      },
-      {
-        href: '/exam-schedules',
-        labelKey: 'nav.examSchedules',
-        icon: 'timetable',
-        perm: 'timetable:manage',
-      },
-    ],
-  },
-  {
-    titleKey: 'nav.section.finance',
-    items: [
-      { href: '/finance', labelKey: 'nav.finance', icon: 'finance', perm: 'finance:read' },
-      {
-        href: '/finance/collections',
-        labelKey: 'nav.collections',
-        icon: 'collections',
-        perm: 'finance:read',
-      },
-      {
-        href: '/finance/reports',
-        labelKey: 'nav.financeReports',
-        icon: 'collections',
-        perm: 'finance:read',
-      },
-      {
-        href: '/finance/fee-config',
-        labelKey: 'nav.feeConfig',
-        icon: 'feeConfig',
-        perm: 'finance:manage',
-      },
-    ],
-  },
-  {
-    titleKey: 'nav.section.operations',
-    items: [
-      {
-        href: '/communication',
-        labelKey: 'nav.communication',
-        icon: 'communication',
-        perm: 'announcement:manage',
-      },
-      {
-        href: '/fleet',
-        labelKey: 'nav.fleet',
-        icon: 'fleet',
-        perm: 'bus:read',
-        flag: 'bus_tracking',
-      },
-      {
-        href: '/library',
-        labelKey: 'nav.library',
-        icon: 'library',
-        perm: 'library:read',
-        flag: 'library_management',
-      },
-      {
-        href: '/inventory',
-        labelKey: 'nav.inventory',
-        icon: 'inventory',
-        perm: 'inventory:read',
-        flag: 'inventory_management',
-      },
-      {
-        href: '/clinic',
-        labelKey: 'nav.clinic',
-        icon: 'clinic',
-        perm: 'clinic:read',
-        flag: 'school_clinic',
-      },
-    ],
-  },
-  {
-    titleKey: 'nav.section.reports',
-    items: [
-      { href: '/reports', labelKey: 'nav.reports', icon: 'reports', perm: 'report:read' },
-      {
-        href: '/admissions/reports',
-        labelKey: 'nav.admissionsReports',
-        icon: 'reports',
-        perm: 'enrollment:manage',
-      },
-    ],
-  },
-  {
-    titleKey: 'nav.section.settings',
-    items: [
-      {
-        href: '/settings/organization',
-        labelKey: 'nav.organization',
-        icon: 'settings',
-        perm: 'organization:read',
-      },
-      {
-        href: '/structure',
-        labelKey: 'nav.structure',
-        icon: 'structure',
-        perm: 'school:manage',
-      },
-      { href: '/modules', labelKey: 'nav.modules', icon: 'modules', perm: 'featureflag:manage' },
-      {
-        href: '/settings/integrations/jofotara',
-        labelKey: 'nav.integrations',
-        icon: 'integrations',
-        perm: 'finance:manage',
-      },
-      {
-        href: '/settings/class-times',
-        labelKey: 'nav.classTimes',
-        icon: 'settings',
-        perm: 'timetable:manage',
-      },
-      {
-        href: '/settings/exams',
-        labelKey: 'nav.exams',
-        icon: 'settings',
-        perm: 'grade:manage',
-      },
-      {
-        href: '/settings/attendance',
-        labelKey: 'nav.attendanceSettings',
-        icon: 'settings',
-        perm: 'attendance:read',
-      },
-      { href: '/settings/users', labelKey: 'nav.users', icon: 'users', perm: 'user:manage' },
-      { href: '/settings/sign-in', labelKey: 'nav.signIn', icon: 'roles', perm: 'user:manage' },
-    ],
-  },
+/** The person's own pages, in the name menu. */
+const ME_ITEMS: NavItem[] = [
+  { href: '/me/hr', labelKey: 'nav.myHr', icon: 'employees', perm: 'ess:read' },
+  { href: '/me/team', labelKey: 'nav.myTeam', icon: 'employees', perm: 'team:read' },
 ];
 
 /**
@@ -252,22 +97,8 @@ export function AppShell({
   const { t, locale } = useI18n();
   const privacy = usePrivacy();
   const [searchOpen, setSearchOpen] = useState(false);
-  // Collapsed (icon-rail) vs. expanded sidebar; persisted across sessions.
-  const [collapsed, setCollapsed] = useState(false);
   // Enabled feature flags; `null` while loading so flagged items stay hidden until known.
   const [flags, setFlags] = useState<Record<string, boolean> | null>(null);
-  useEffect(() => {
-    setCollapsed(localStorage.getItem('munaxa.nav.collapsed') === '1');
-  }, []);
-  /*
-   * Persistence stays here. The platform's shell holds the collapsed state but deliberately writes
-   * nothing — where a preference lives is an application decision, and a shared package storing it
-   * would have to bake a product's key name into code four products share.
-   */
-  const setCollapsedPersisted = (next: boolean) => {
-    localStorage.setItem('munaxa.nav.collapsed', next ? '1' : '0');
-    setCollapsed(next);
-  };
 
   // Global search keyboard shortcut: ⌘K / Ctrl-K.
   useEffect(() => {
@@ -315,7 +146,7 @@ export function AppShell({
    * Timetable). An entry matches its own page and pages below it; when two entries match, the
    * longer (more specific) address wins. A section entry matches every page of its section.
    */
-  const visibleItems = NAV_GROUPS.flatMap((g) => g.items).filter(canSee);
+  const visibleItems = NAV_ITEMS.filter(canSee);
   const matchLength = (item: NavItem): number => {
     const hrefs = item.section ? SECTIONS[item.section].map((tab) => tab.href) : [item.href];
     return Math.max(-1, ...hrefs.filter((h) => pathMatches(pathname, h)).map((h) => h.length));
@@ -325,21 +156,19 @@ export function AppShell({
   const hrefOf = (item: NavItem) =>
     item.section ? (sectionTabs(item.section)[0]?.href ?? item.href) : item.href;
 
-  // `mini` renders the icon-only rail (desktop collapsed); the mobile drawer always passes false.
   /*
    * Navigation, fully resolved before it reaches the platform. Permissions and feature flags are
-   * business rules — the shared shell receives the answers, not the questions.
+   * business rules — the shared shell receives the answers, not the questions. The same eleven
+   * entries fill the teal bar on wide screens and the drawer on narrow ones.
    */
-  const groups: NavigationGroup[] = NAV_GROUPS.map((group) => ({
-    ...(group.titleKey ? { title: t(group.titleKey) } : {}),
-    id: group.titleKey ?? 'root',
-    items: group.items.filter(canSee).map((item) => ({
-      href: hrefOf(item),
-      label: t(item.labelKey),
-      icon: <NavIcon name={item.icon} />,
-      active: isActive(item),
-    })),
-  })).filter((group) => group.items.length > 0);
+  const navItems = visibleItems.map((item) => ({
+    href: hrefOf(item),
+    label: t(item.labelKey),
+    icon: <NavIcon name={item.icon} />,
+    active: isActive(item),
+  }));
+  const groups: NavigationGroup[] = [{ id: 'root', items: navItems }];
+  const meItems = ME_ITEMS.filter(canSee);
 
   // The platform imports no router. Next's typed routes cannot see hrefs coming from the static
   // nav table, so the cast is required by `next build` exactly as it was before.
@@ -351,13 +180,6 @@ export function AppShell({
   );
 
   const navLabel = t('shell.mainNavigation');
-
-  const brand = (collapsed: boolean) =>
-    collapsed ? (
-      <ProductLogo variant="symbol" height={30} priority />
-    ) : (
-      <ProductLogo variant="horizontal" height={26} priority />
-    );
 
   const sessionFooter = (
     <div
@@ -384,20 +206,10 @@ export function AppShell({
   );
 
   return (
-    <AppShellProvider collapsed={collapsed} onCollapsedChange={setCollapsedPersisted}>
+    <AppShellProvider>
       <PlatformAppShell
         backdrop={backdrop}
         skipLinkLabel={t('shell.skipToContent')}
-        sidebar={
-          <Sidebar
-            brand={brand}
-            footer={sessionFooter}
-            collapseLabel={t('shell.collapseNav')}
-            expandLabel={t('shell.expandNav')}
-          >
-            <SidebarNav groups={groups} label={navLabel} renderLink={renderLink} />
-          </Sidebar>
-        }
         drawer={
           <NavigationDrawer
             label={navLabel}
@@ -414,91 +226,132 @@ export function AppShell({
           </NavigationDrawer>
         }
         topBar={
-          <TopBar
-            actions={
-              <>
-                {/* The year badge reads an endpoint only year managers and admissions may call;
+          <>
+            <nav
+              aria-label={navLabel}
+              className="school-topnav hidden items-center gap-1 overflow-x-auto px-6 md:flex"
+            >
+              <Link href="/" className="dark me-4 flex shrink-0 items-center">
+                <ProductLogo variant="horizontal" height={26} priority />
+              </Link>
+              {navItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href as never}
+                  aria-current={item.active ? 'page' : undefined}
+                  className="school-topnav-link"
+                >
+                  {item.label}
+                </Link>
+              ))}
+            </nav>
+            <TopBar
+              actions={
+                <>
+                  {/* The year badge reads an endpoint only year managers and admissions may call;
                     for anyone else it would always say "No active academic year" (H-7). */}
-                {held.has('academicyear:manage') || held.has('enrollment:manage') ? (
-                  <CurrentYearIndicator />
-                ) : null}
-                {shown.school ? (
-                  <span
-                    className="hidden items-center gap-2 rounded-lg border border-border px-3 py-1.5 2xl:flex"
-                    title={shown.school}
-                  >
-                    <NavIcon name="structure" className="shrink-0 text-muted-foreground" />
-                    <span className="max-w-[200px] truncate text-xs font-medium">
-                      {shown.school}
+                  {held.has('academicyear:manage') || held.has('enrollment:manage') ? (
+                    <CurrentYearIndicator />
+                  ) : null}
+                  {shown.school ? (
+                    <span
+                      className="hidden items-center gap-2 rounded-lg border border-border px-3 py-1.5 2xl:flex"
+                      title={shown.school}
+                    >
+                      <NavIcon name="structure" className="shrink-0 text-muted-foreground" />
+                      <span className="max-w-[200px] truncate text-xs font-medium">
+                        {shown.school}
+                      </span>
                     </span>
-                  </span>
-                ) : null}
-                {canFinance ? (
+                  ) : null}
+                  {canFinance ? (
+                    <button
+                      type="button"
+                      onClick={privacy.toggle}
+                      aria-pressed={privacy.enabled}
+                      title={privacy.enabled ? t('privacy.reveal') : t('privacy.hide')}
+                      className={cn(
+                        'hidden h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors sm:flex',
+                        privacy.enabled
+                          ? 'border-primary/30 bg-primary/10 text-primary-strong'
+                          : 'border-border text-muted-foreground hover:bg-accent',
+                      )}
+                    >
+                      {privacy.enabled ? <EyeOffIcon /> : <EyeIcon />}
+                      <span className="hidden lg:inline">
+                        {privacy.enabled ? t('privacy.on') : t('privacy.off')}
+                      </span>
+                    </button>
+                  ) : null}
+                  <ThemeLocaleToggle />
                   <button
                     type="button"
-                    onClick={privacy.toggle}
-                    aria-pressed={privacy.enabled}
-                    title={privacy.enabled ? t('privacy.reveal') : t('privacy.hide')}
-                    className={cn(
-                      'hidden h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors sm:flex',
-                      privacy.enabled
-                        ? 'border-primary/30 bg-primary/10 text-primary-strong'
-                        : 'border-border text-muted-foreground hover:bg-accent',
-                    )}
+                    aria-label={t('shell.notifications')}
+                    className="hidden h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:flex"
                   >
-                    {privacy.enabled ? <EyeOffIcon /> : <EyeIcon />}
-                    <span className="hidden lg:inline">
-                      {privacy.enabled ? t('privacy.on') : t('privacy.off')}
-                    </span>
+                    <BellIcon />
                   </button>
-                ) : null}
-                <ThemeLocaleToggle />
-                <button
-                  type="button"
-                  aria-label={t('shell.notifications')}
-                  className="hidden h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:flex"
-                >
-                  <BellIcon />
-                </button>
-                <div className="flex items-center gap-2 rounded-lg border border-border py-1 ps-1 pe-2">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary-strong"
-                  >
-                    {(shown.person || shown.role || 'U')[0]?.toUpperCase()}
-                  </span>
-                  <span className="hidden leading-tight xl:block">
-                    <span className="block max-w-[160px] truncate text-xs font-medium">
-                      {shown.person || t('shell.account')}
-                    </span>
-                    <span className="block max-w-[160px] truncate text-[10px] text-muted-foreground">
-                      {shown.role ?? ''}
-                    </span>
-                  </span>
-                </div>
-                <PasskeysLink />
-                <Button variant="outline" size="sm" onClick={() => void onLogout()}>
-                  {t('auth.signOut')}
-                </Button>
-              </>
-            }
-          >
-            <SidebarTrigger label={t('shell.openMenu')} />
-            {/* Search — opens the ⌘K palette; styled as the global search bar. */}
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label={t('search.title')}
-              aria-keyshortcuts="Control+K Meta+K"
-              className="flex h-9 min-w-0 max-w-xl flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground transition-colors hover:bg-accent"
+                  {/* The name menu: the person's own pages (My HR, My team), moved here from the
+                    side menu with the new top menu (owner pick, 28 Dec 2026). */}
+                  <details className="school-me relative">
+                    <summary
+                      className="flex cursor-pointer list-none items-center gap-2 rounded-lg border border-border py-1 ps-1 pe-2 [&::-webkit-details-marker]:hidden"
+                      aria-label={shown.person || t('shell.account')}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary-strong"
+                      >
+                        {(shown.person || shown.role || 'U')[0]?.toUpperCase()}
+                      </span>
+                      <span className="hidden leading-tight xl:block">
+                        <span className="block max-w-[160px] truncate text-xs font-medium">
+                          {shown.person || t('shell.account')}
+                        </span>
+                        <span className="block max-w-[160px] truncate text-[10px] text-muted-foreground">
+                          {shown.role ?? ''}
+                        </span>
+                      </span>
+                    </summary>
+                    {meItems.length > 0 ? (
+                      <div className="absolute end-0 top-full z-dropdown mt-2 min-w-48 rounded-xl border border-border bg-card p-1.5 shadow-lg">
+                        {meItems.map((item) => (
+                          <Link
+                            key={item.href}
+                            href={item.href as never}
+                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-accent"
+                          >
+                            <NavIcon name={item.icon} className="text-muted-foreground" />
+                            {t(item.labelKey)}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : null}
+                  </details>
+                  <PasskeysLink />
+                  <Button variant="outline" size="sm" onClick={() => void onLogout()}>
+                    {t('auth.signOut')}
+                  </Button>
+                </>
+              }
             >
-              <span aria-hidden="true">⌕</span>
-              <span className="flex-1 truncate text-start">{t('search.placeholder')}</span>
-              <kbd className="hidden rounded border border-border px-1 font-mono text-[10px] sm:inline">
-                ⌘K
-              </kbd>
-            </button>
-          </TopBar>
+              <SidebarTrigger label={t('shell.openMenu')} />
+              {/* Search — opens the ⌘K palette; styled as the global search bar. */}
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label={t('search.title')}
+                aria-keyshortcuts="Control+K Meta+K"
+                className="flex h-9 min-w-0 max-w-xl flex-1 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm text-muted-foreground transition-colors hover:bg-accent"
+              >
+                <span aria-hidden="true">⌕</span>
+                <span className="flex-1 truncate text-start">{t('search.placeholder')}</span>
+                <kbd className="hidden rounded border border-border px-1 font-mono text-[10px] sm:inline">
+                  ⌘K
+                </kbd>
+              </button>
+            </TopBar>
+          </>
         }
       >
         <div className="school-page p-6">

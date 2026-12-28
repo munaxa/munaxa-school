@@ -255,7 +255,14 @@
     "hrSection": "الموارد البشرية",
     "hrStaff": "الموظفون",
     "staffAttendance": "حضور الموظفين",
-    "hrSettings": "إعدادات الموارد البشرية"
+    "hrSettings": "إعدادات الموارد البشرية",
+    "home": "الرئيسية",
+    "teaching": "التدريس",
+    "services": "الخدمات",
+    "messages": "الرسائل",
+    "settings": "الإعدادات",
+    "applications": "الطلبات",
+    "financeOverview": "نظرة عامة"
   },
   "dashboard": {
     "inToday": "طالبًا حاضرون اليوم",
