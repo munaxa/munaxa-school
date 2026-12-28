@@ -32,15 +32,15 @@ export function StatCard({
   return (
     <div
       className={cn(
-        'school-stat flex h-full min-h-[5.25rem] min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4',
+        'school-stat flex h-full min-h-[6rem] min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-4',
         className,
       )}
     >
       <span className="flex min-w-[7rem] flex-1 items-center gap-3">
-        <span aria-hidden className="school-stat-bar h-9 w-1 shrink-0 rounded-full" />
+        <span aria-hidden className="school-stat-bar h-11 w-1 shrink-0 rounded-full" />
         <span className="flex min-w-0 flex-col">
-          <span className="text-[15px] leading-snug font-semibold">{label}</span>
-          {hint ? <span className="text-muted-foreground text-[13px]">{hint}</span> : null}
+          <span className="text-lg leading-snug font-semibold">{label}</span>
+          {hint ? <span className="text-muted-foreground text-[15px]">{hint}</span> : null}
         </span>
       </span>
       {loading ? (
@@ -52,10 +52,10 @@ export function StatCard({
             // instead of running out of it.
             'school-stat-value font-display ms-auto max-w-full min-w-0 font-semibold break-words tabular-nums',
             typeof value === 'string' && value.length > 14
-              ? 'text-xl'
+              ? 'text-2xl'
               : typeof value === 'string' && value.length > 8
-                ? 'text-2xl'
-                : 'text-3xl',
+                ? 'text-3xl'
+                : 'text-4xl',
             tone === 'warning' && 'text-warning-strong',
             tone === 'danger' && 'text-destructive-strong',
           )}
@@ -96,8 +96,8 @@ export function StatLead({
         <span className="font-display text-5xl leading-none font-semibold tabular-nums">
           <bdi>{value}</bdi>
         </span>
-        <span className="text-lg font-semibold">{label}</span>
-        {hint ? <span className="text-sm text-white/80">{hint}</span> : null}
+        <span className="text-xl font-semibold">{label}</span>
+        {hint ? <span className="text-base text-white/80">{hint}</span> : null}
       </div>
       {action ? (
         <Link

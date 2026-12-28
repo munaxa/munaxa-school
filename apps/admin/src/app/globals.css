@@ -748,12 +748,12 @@
   gap: 1rem;
 }
 .school-setting-title {
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 .school-setting-help {
-  margin-top: 0.125rem;
-  font-size: 0.875rem;
+  margin-top: 0.25rem;
+  font-size: 1rem;
   line-height: 1.45;
   color: var(--muted-foreground);
 }
@@ -1034,4 +1034,41 @@
 .dark .school-class-card-picked:hover {
   border-color: var(--primary-600);
   background: var(--primary-600);
+}
+
+/* A card lifts with a deeper shadow under the mouse (owner, 28 Dec 2026). */
+.school-stat,
+.school-lead,
+.school-setting,
+.school-needs-item {
+  transition:
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+.school-stat:hover,
+.school-setting:hover,
+.school-needs-item:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 16px 34px -10px rgb(8 48 54 / 0.3),
+    0 3px 8px rgb(8 48 54 / 0.1);
+}
+.school-lead:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px -12px rgb(8 48 54 / 0.55);
+}
+.dark .school-stat:hover,
+.dark .school-setting:hover,
+.dark .school-needs-item:hover {
+  box-shadow:
+    0 16px 34px -10px rgb(0 0 0 / 0.7),
+    0 3px 8px rgb(0 0 0 / 0.4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .school-stat:hover,
+  .school-lead:hover,
+  .school-setting:hover,
+  .school-needs-item:hover {
+    transform: none;
+  }
 }
