@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Button,
   Field,
   Input,
   Select,
@@ -18,6 +17,7 @@ import {
 } from '@munaxa/ui';
 import { Shell, usePrincipal } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
+import { SaveBar } from '@/components/setting-card';
 import { PageTitle } from '@/components/side-form';
 import { campusesApi, schoolsApi, type Campus } from '@/lib/structure';
 import {
@@ -135,18 +135,17 @@ export default function ExamsPage() {
 
   return (
     <Shell>
-      <div className="w-full space-y-6">
-        <PageTitle
-          title={t('examSetup.title')}
-          subtitle={t('examSetup.subtitle')}
-          actions={
-            canManage && grades.length ? (
-              <Button onClick={() => void save()} disabled={busy || invalid || !dirty}>
-                {t('common.save')}
-              </Button>
-            ) : null
-          }
-        />
+      <div className="w-full space-y-6 pb-20">
+        <PageTitle title={t('examSetup.title')} subtitle={t('examSetup.subtitle')} />
+        {canManage && grades.length ? (
+          <SaveBar
+            dirty={dirty}
+            busy={busy}
+            disabled={invalid}
+            onSave={() => void save()}
+            onCancel={() => setGrades(JSON.parse(saved) as typeof grades)}
+          />
+        ) : null}
 
         {campuses.length > 1 ? (
           <div className="school-bar max-w-md">

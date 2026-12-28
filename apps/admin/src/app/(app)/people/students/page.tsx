@@ -26,6 +26,7 @@ import { StudentEditor, STUDENT_STATUSES } from './student-editor';
 import { SchoolStat } from '@/components/classroom';
 import { PersonCell, RowEnd, humanStatus, initialsOf, shortDate } from '@/components/table-parts';
 import { SchoolGrid } from '@/components/school-grid';
+import { SheetFact, SideSheet } from '@/components/side-sheet';
 
 const STATUS_TONE: Record<string, 'success' | 'muted' | 'warning' | 'danger'> = {
   ACTIVE: 'success',
@@ -44,6 +45,8 @@ export default function StudentsPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Student | null>(null);
+  // The name opens a side panel beside the table; the full profile is one button away.
+  const [preview, setPreview] = useState<Student | null>(null);
 
   // Opening a student no longer pops a modal — it routes to the full-page Student Profile.
   const openProfile = useCallback(
@@ -118,7 +121,7 @@ export default function StudentsPage() {
             name={`${s.firstNameEn} ${s.lastNameEn}`}
             sub={`${s.firstNameAr} ${s.lastNameAr}`}
             subDir="rtl"
-            onOpen={() => openProfile(s)}
+            onOpen={() => setPreview(s)}
           />
         ),
       },
@@ -154,7 +157,7 @@ export default function StudentsPage() {
         ),
       },
     ],
-    [t, locale, gradeName, sectionName, openProfile, studentStatus],
+    [t, locale, gradeName, sectionName, studentStatus],
   );
 
   // Grades + sections for the filter dropdowns (derived from the sections master list).
@@ -370,6 +373,58 @@ export default function StudentsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {preview ? (
+        <SideSheet
+          initials={initialsOf(preview.firstNameEn, preview.lastNameEn)}
+          title={`${preview.firstNameEn} ${preview.lastNameEn}`}
+          subtitle={
+            <span dir="rtl">
+              {preview.firstNameAr} {preview.lastNameAr}
+            </span>
+          }
+          onClose={() => setPreview(null)}
+          footer={
+            <>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditing(preview);
+                  setPreview(null);
+                }}
+              >
+                {t('people.edit')}
+              </Button>
+              <Button onClick={() => openProfile(preview)}>{t('people.openProfile')}</Button>
+            </>
+          }
+        >
+          <div>
+            <SheetFact
+              label={t('table.class')}
+              value={
+                preview.sectionId
+                  ? `${gradeName(preview.sectionId)} · ${sectionName(preview.sectionId)}`
+                  : '—'
+              }
+            />
+            <SheetFact label={t('people.studentNo')} value={preview.moeStudentNumber || '—'} />
+            <SheetFact label={t('people.nationalId')} value={preview.nationalId || '—'} />
+            <SheetFact
+              label={t('people.admitted')}
+              value={shortDate(preview.enrollmentDate, locale)}
+            />
+            <SheetFact
+              label={t('common.status')}
+              value={
+                <Badge tone={STATUS_TONE[preview.status] ?? 'muted'}>
+                  {studentStatus(preview.status)}
+                </Badge>
+              }
+            />
+          </div>
+        </SideSheet>
+      ) : null}
 
       {editing ? (
         <StudentEditor
