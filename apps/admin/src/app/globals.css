@@ -1036,43 +1036,71 @@
   background: var(--primary-600);
 }
 
-/* A card pops up under the mouse (owner, 28 Dec 2026): it grows a little, rises and casts a deep
-   shadow, with a springy movement. */
-.school-stat,
-.school-lead,
-.school-setting,
-.school-needs-item {
+/* Every card pops up under the mouse (owner, 28 Dec 2026): it grows a little, rises and casts a
+   deep shadow, with a springy movement. "Card" = the figure, setting, task, class and link cards,
+   and any plain bordered card on a page. Boxes that hold a table or a form stay still, so typing
+   or reading rows never makes them jump. */
+:root {
+  --school-pop-shadow: 0 28px 48px -14px rgb(8 48 54 / 0.4), 0 8px 16px -6px rgb(8 48 54 / 0.18);
+}
+.dark {
+  --school-pop-shadow: 0 28px 48px -14px rgb(0 0 0 / 0.8), 0 8px 16px -6px rgb(0 0 0 / 0.5);
+}
+:is(
+  .school-stat,
+  .school-lead,
+  .school-setting,
+  .school-needs-item,
+  .school-class-card,
+  .school-lift,
+  .school-card:not(:has(table, form, input, select, textarea, [role='grid'])),
+  .school-page
+    :where(.rounded-lg, .rounded-xl, .rounded-2xl).border.bg-card:not(
+      :has(table, form, input, select, textarea, [role='grid'], [role='tablist'])
+    ):not(button, .absolute, .fixed, .sticky, [role='dialog'], [role='listbox'], [role='menu'])
+) {
   position: relative;
   transition:
+    background-color 150ms,
     box-shadow 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
     transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-.school-stat:hover,
-.school-setting:hover,
-.school-needs-item:hover,
-.school-lead:hover {
+:is(
+  .school-stat,
+  .school-lead,
+  .school-setting,
+  .school-needs-item,
+  .school-class-card,
+  .school-lift,
+  .school-card:not(:has(table, form, input, select, textarea, [role='grid'])),
+  .school-page
+    :where(.rounded-lg, .rounded-xl, .rounded-2xl).border.bg-card:not(
+      :has(table, form, input, select, textarea, [role='grid'], [role='tablist'])
+    ):not(button, .absolute, .fixed, .sticky, [role='dialog'], [role='listbox'], [role='menu'])
+):hover {
   z-index: 2;
   transform: translateY(-6px) scale(1.03);
-  box-shadow:
-    0 28px 48px -14px rgb(8 48 54 / 0.4),
-    0 8px 16px -6px rgb(8 48 54 / 0.18);
+  box-shadow: var(--school-pop-shadow);
 }
-.school-lead:hover {
+.school-lead:hover,
+.school-class-card-picked:hover {
   box-shadow: 0 30px 56px -14px rgb(8 48 54 / 0.65);
 }
-.dark .school-stat:hover,
-.dark .school-setting:hover,
-.dark .school-needs-item:hover,
-.dark .school-lead:hover {
-  box-shadow:
-    0 28px 48px -14px rgb(0 0 0 / 0.8),
-    0 8px 16px -6px rgb(0 0 0 / 0.5);
+.dark .school-lead:hover,
+.dark .school-class-card-picked:hover {
+  box-shadow: var(--school-pop-shadow);
 }
 @media (prefers-reduced-motion: reduce) {
-  .school-stat:hover,
-  .school-lead:hover,
-  .school-setting:hover,
-  .school-needs-item:hover {
-    transform: none;
+  :is(
+    .school-stat,
+    .school-lead,
+    .school-setting,
+    .school-needs-item,
+    .school-class-card,
+    .school-lift,
+    .school-card,
+    .school-page :where(.rounded-lg, .rounded-xl, .rounded-2xl).border.bg-card
+  ):hover {
+    transform: none !important;
   }
 }
