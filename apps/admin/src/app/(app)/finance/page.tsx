@@ -38,7 +38,7 @@ import {
 } from '@/lib/families';
 import { SchoolStat } from '@/components/classroom';
 import { StatBoard, StatLead } from '@/components/stat-board';
-import { OpenLink, PersonCell, humanStatus, initialsOf, shortDate } from '@/components/table-parts';
+import { PersonCell, humanStatus, initialsOf, shortDate } from '@/components/table-parts';
 
 const jod = (v: string | number) => `${Number(v).toFixed(3)} JOD`;
 const dateStr = (v?: string | null) => shortDate(v);
@@ -607,9 +607,6 @@ function FinanceDashboardPanel({
                   <TH>Outstanding</TH>
                   <TH>Next due</TH>
                   <TH>Collection</TH>
-                  <TH>
-                    <span className="sr-only">Open</span>
-                  </TH>
                 </TR>
               </THead>
               <TBody>
@@ -620,6 +617,7 @@ function FinanceDashboardPanel({
                         initials={initialsOf(a.name.replace(/ family$/i, ''))}
                         name={a.name}
                         sub="Account"
+                        onOpen={() => onOpen(a.payerId)}
                       />
                     </TD>
                     <TD className="font-semibold tabular-nums">{jod(a.outstanding)}</TD>
@@ -632,9 +630,6 @@ function FinanceDashboardPanel({
                       <Badge tone={COLLECTION_TONE[a.collectionStatus] ?? 'muted'}>
                         {a.collectionStatus === 'NONE' ? 'Normal' : humanStatus(a.collectionStatus)}
                       </Badge>
-                    </TD>
-                    <TD className="text-end">
-                      <OpenLink label="Open" onClick={() => onOpen(a.payerId)} />
                     </TD>
                   </TR>
                 ))}

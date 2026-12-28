@@ -21,6 +21,7 @@ import {
 } from '@munaxa/ui';
 import { PageTitle, SideForm, TablePanel, WithSidePanel } from '@/components/side-form';
 import { RowMenu } from '@/components/table-parts';
+import { StatBoard, StatCard, StatLead, leadButtonClass } from '@/components/stat-board';
 import { useConfirm } from '@/components/confirm';
 import {
   ASSET_CATEGORIES,
@@ -59,8 +60,9 @@ export default function AssetsPage() {
 
   const load = useCallback(async () => {
     try {
+      // All assets once; the status filter works on the page so the cards count everything.
       const [as, emps] = await Promise.all([
-        assetsApi.list(statusFilter ? { status: statusFilter } : undefined),
+        assetsApi.list(),
         employeesApi.list().catch(() => [] as Employee[]),
       ]);
       setAssets(as);
@@ -68,11 +70,14 @@ export default function AssetsPage() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const count = (st: AssetStatus) => assets.filter((a) => a.status === st).length;
+  const shown = statusFilter ? assets.filter((a) => a.status === statusFilter) : assets;
 
   async function create() {
     if (!form.assetTag.trim() || !form.name.trim()) return;
@@ -135,10 +140,45 @@ export default function AssetsPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageTitle
-          title={t('hr.assetRegister')}
-          back={{ href: '/people/employees', label: t('nav.hr') }}
-        />
+        <PageTitle title={t('hr.assetRegister')} subtitle={t('assetsPage.subtitle')} />
+
+        {/* Same look as Students and Finance (owner, 28 Dec 2026): the big card for what is
+            ready to hand out, light cards for the rest. A card filters the table. */}
+        <StatBoard
+          lead={
+            <StatLead
+              value={count('AVAILABLE')}
+              label={t('assetsPage.available')}
+              hint={t('assetsPage.availableHint')}
+            >
+              <button
+                type="button"
+                className={leadButtonClass}
+                onClick={() => setStatusFilter('AVAILABLE')}
+              >
+                {t('assetsPage.show')}
+              </button>
+            </StatLead>
+          }
+        >
+          <StatCard
+            label={t('assetsPage.assigned')}
+            hint={t('assetsPage.assignedHint')}
+            value={count('ASSIGNED')}
+          />
+          <StatCard
+            label={t('hr.assetStatus.IN_REPAIR')}
+            hint={t('assetsPage.repairHint')}
+            value={count('IN_REPAIR')}
+          />
+          <StatCard
+            label={t('hr.assetStatus.LOST')}
+            hint={t('assetsPage.lostHint')}
+            value={count('LOST')}
+            {...(count('LOST') > 0 ? { tone: 'danger' as const } : {})}
+          />
+          <StatCard label={t('assetsPage.total')} value={assets.length} />
+        </StatBoard>
 
         <WithSidePanel
           panel={
@@ -202,7 +242,7 @@ export default function AssetsPage() {
             <Table>
               <THead>
                 <TR>
-                  <TH>{t('common.name')}</TH>
+                  <TH>{t('assetsPage.asset')}</TH>
                   <TH>{t('hr.assetTag')}</TH>
                   <TH>{t('hr.assetCategory')}</TH>
                   <TH>{t('common.status')}</TH>
@@ -211,17 +251,39 @@ export default function AssetsPage() {
                 </TR>
               </THead>
               <TBody>
-                {assets.length === 0 ? (
+                {shown.length === 0 ? (
                   <TR>
                     <TD colSpan={canManage ? 6 : 5}>
                       <EmptyState title={t('hr.noAssetsRegistered')} />
                     </TD>
                   </TR>
                 ) : null}
-                {assets.map((a) => (
+                {shown.map((a) => (
                   <TR key={a.id}>
-                    <TD className="font-semibold">{a.name}</TD>
-                    <TD className="font-mono text-xs">{a.assetTag}</TD>
+                    <TD>
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span aria-hidden="true" className="school-initials">
+                          {(t(`hr.assetCat.${a.category}`)[0] ?? '?').toUpperCase()}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{a.name}</span>
+                          {a.serialNumber ? (
+                            <span
+                              className="block truncate text-xs text-muted-foreground"
+                              dir="ltr"
+                            >
+                              {a.serialNumber}
+                            </span>
+                          ) : null}
+                        </span>
+                      </span>
+                    </TD>
+                    <TD className="whitespace-nowrap">
+                      {/* The asset tag stands out on every row (owner, 28 Dec 2026). */}
+                      <span className="school-tag" dir="ltr">
+                        {a.assetTag}
+                      </span>
+                    </TD>
                     <TD>{t(`hr.assetCat.${a.category}`)}</TD>
                     <TD>
                       <Badge tone={STATUS_TONE[a.status]}>{t(`hr.assetStatus.${a.status}`)}</Badge>

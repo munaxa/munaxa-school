@@ -25,8 +25,11 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 export const cardsApi = {
-  list: (studentId: string) =>
-    authFetch(`/cards?studentId=${studentId}`).then((r) => json<StudentCard[]>(r)),
+  /** Every card the user may see, or one student's cards. */
+  list: (studentId?: string) =>
+    authFetch(studentId ? `/cards?studentId=${encodeURIComponent(studentId)}` : '/cards').then(
+      (r) => json<StudentCard[]>(r),
+    ),
   issue: (data: { studentId: string; cardUid: string; type?: CardType; label?: string }) =>
     authFetch('/cards', { method: 'POST', body: JSON.stringify(data) }).then((r) =>
       json<StudentCard>(r),

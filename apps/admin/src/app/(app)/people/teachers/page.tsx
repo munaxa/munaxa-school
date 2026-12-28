@@ -1,14 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import type { Route } from 'next';
+import { PersonCell, RowEnd, RowMenu, initialsOf } from '@/components/table-parts';
 import { Shell } from '@/components/shell';
 import { useI18n } from '@/components/i18n-provider';
 import { useGridLabels } from '@/components/grid-labels';
 import { useConfirm } from '@/components/confirm';
 import { StatusBadge } from '@/components/status-badge';
 import { teachersApi, teacherSubjects, type Teacher } from '@/lib/people';
-import { Button, Card, CardContent, EmptyState, PageHeader, type ColumnDef } from '@munaxa/ui';
+import { EmptyState, PageHeader, type ColumnDef } from '@munaxa/ui';
 import { SchoolGrid } from '@/components/school-grid';
 
 /**
@@ -59,45 +60,30 @@ export default function TeachersPage() {
         value: (tch) => `${tch.firstNameEn} ${tch.lastNameEn}`,
         sortable: true,
         rowHeader: true,
-        cell: (tch) =>
-          tch.employeeId ? (
-            <Link
-              href={`/people/employees/${tch.employeeId}`}
-              className="font-medium text-foreground hover:text-primary-strong hover:underline"
-            >
-              {tch.firstNameEn} {tch.lastNameEn}
-            </Link>
-          ) : (
-            <>
-              {tch.firstNameEn} {tch.lastNameEn}
-            </>
-          ),
-      },
-      {
-        id: 'nameAr',
-        header: t('common.arabicName'),
-        value: (tch) => `${tch.firstNameAr} ${tch.lastNameAr}`,
-        sortable: true,
+        multiline: true,
+        width: 300,
+        // Same person cell as HR > Staff (owner, 28 Dec 2026: fix the Teachers table width).
         cell: (tch) => (
-          <span dir="rtl">
-            {tch.firstNameAr} {tch.lastNameAr}
-          </span>
-        ),
-      },
-      {
-        id: 'employeeNumber',
-        header: t('people.employeeNumber'),
-        value: (tch) => tch.employeeNumber ?? '',
-        sortable: true,
-        cell: (tch) => (
-          <span className="font-mono text-xs text-muted-foreground">
-            {tch.employeeNumber || '—'}
-          </span>
+          <PersonCell
+            initials={initialsOf(tch.firstNameEn, tch.lastNameEn)}
+            name={`${tch.firstNameEn} ${tch.lastNameEn}`}
+            sub={
+              <>
+                {tch.employeeNumber ? <span dir="ltr">{tch.employeeNumber} · </span> : null}
+                <span dir="rtl">
+                  {tch.firstNameAr} {tch.lastNameAr}
+                </span>
+              </>
+            }
+            {...(tch.employeeId ? { href: `/people/employees/${tch.employeeId}` as Route } : {})}
+          />
         ),
       },
       {
         id: 'subjects',
         header: t('people.subjectsTaught'),
+        multiline: true,
+        width: 340,
         value: (tch) =>
           teacherSubjects(tch)
             .map((s) => s.nameEn)
@@ -126,6 +112,7 @@ export default function TeachersPage() {
       {
         id: 'specialization',
         header: t('people.specialization'),
+        width: 200,
         value: (tch) => tch.specialization ?? '',
         sortable: true,
         cell: (tch) => tch.specialization || '—',
@@ -152,29 +139,12 @@ export default function TeachersPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageHeader
-          title={t('nav.teachers')}
-          description={t('people.teachersSubtitle')}
-          actions={
-            <Link
-              href="/people/employees"
-              className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary/60"
-            >
-              {t('people.addTeacherInHr')}
-            </Link>
-          }
-        />
+        <PageHeader title={t('nav.teachers')} description={t('people.teacherFromHrHint')} />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
-
-        <Card>
-          <CardContent className="p-4 text-sm text-muted-foreground">
-            {t('people.teacherFromHrHint')}
-          </CardContent>
-        </Card>
 
         <SchoolGrid
           rows={teachers}
@@ -184,10 +154,21 @@ export default function TeachersPage() {
           labels={labels}
           aria-label={t('nav.teachers')}
           emptyState={<EmptyState title={t('people.noTeachers')} />}
+          rowHeight={60}
+          rowActionsWidth={72}
           rowActions={(tch) => (
-            <Button variant="ghost" size="sm" onClick={() => void remove(tch.id)}>
-              {t('people.stopTeaching')}
-            </Button>
+            <RowEnd>
+              <RowMenu
+                label={t('table.more')}
+                items={[
+                  {
+                    label: t('people.stopTeaching'),
+                    onSelect: () => void remove(tch.id),
+                    destructive: true,
+                  },
+                ]}
+              />
+            </RowEnd>
           )}
         />
       </div>

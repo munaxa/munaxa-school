@@ -1,0 +1,53 @@
+'use client';
+
+import Link from 'next/link';
+import { useI18n } from './i18n-provider';
+import { SECTIONS, pathMatches, tabVisible, type SectionKey } from '@/lib/sections';
+
+/**
+ * The tabs of a menu section (owner, 28 Dec 2026): HR shows Staff, Teachers, Leave, Staff
+ * attendance, Payroll sheet, Assets (plus the optional modules that are on) and HR settings;
+ * Students shows Students, Attendance, Student cards and Presence & gate. Rendered by the app
+ * shell above any page that belongs to a section, so every page of it shares one row of tabs.
+ */
+export function SectionNav({
+  pathname,
+  held,
+  flags,
+}: {
+  pathname: string;
+  held: ReadonlySet<string>;
+  flags: Record<string, boolean> | null;
+}) {
+  const { t } = useI18n();
+  const key = (Object.keys(SECTIONS) as SectionKey[]).find((k) =>
+    SECTIONS[k].some((tab) => pathMatches(pathname, tab.href)),
+  );
+  if (!key) return null;
+  const tabs = SECTIONS[key].filter((tab) => tabVisible(tab, held, flags));
+  // A single tab is just the page itself: no row needed.
+  if (tabs.length < 2) return null;
+  const current = tabs.reduce<string | null>(
+    (best, tab) =>
+      pathMatches(pathname, tab.href) && tab.href.length > (best?.length ?? -1) ? tab.href : best,
+    null,
+  );
+
+  return (
+    <nav
+      aria-label={t(key === 'hr' ? 'nav.hrSection' : 'nav.people')}
+      className="school-section-nav"
+    >
+      {tabs.map((tab) => (
+        <Link
+          key={tab.href}
+          href={tab.href as never}
+          aria-current={tab.href === current ? 'page' : undefined}
+          className="school-section-tab"
+        >
+          {t(tab.labelKey)}
+        </Link>
+      ))}
+    </nav>
+  );
+}

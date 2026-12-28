@@ -22,6 +22,7 @@ import {
   TR,
 } from '@munaxa/ui';
 import { RecordHeader } from './record-header';
+import { useScrollLock } from '@/components/scroll-lock';
 
 /**
  * Parent profile — the "related records" drill-down opened by clicking a parent name.
@@ -70,9 +71,10 @@ export function ParentProfileDialog({
     router.push(`/people/students/${id}`);
   }
 
+  useScrollLock();
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto p-4"
+      className="fixed inset-0 z-[1210] flex items-start justify-center overflow-y-auto overscroll-contain p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

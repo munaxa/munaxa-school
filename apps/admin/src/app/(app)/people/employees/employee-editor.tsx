@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/components/i18n-provider';
+import { useScrollLock } from '@/components/scroll-lock';
 import { Button, Checkbox, Field, Input, Select, useToast } from '@munaxa/ui';
 import { subjectsApi, type Subject } from '@/lib/scheduling';
 import {
@@ -177,24 +178,46 @@ export function EmployeeEditor({
 
   const managerOptions = managers.filter((m) => m.id !== employee?.id);
 
+  /*
+   * A side panel, not a floating box (owner, 28 Dec 2026: the Edit employee pop-up "sucks when
+   * scrolled"). The panel fills the screen height on the end side: its title and the Save / Cancel
+   * buttons stay put and only the fields scroll, and the page behind it stays still.
+   */
+  useScrollLock();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-modal flex items-start justify-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-modal flex justify-end">
       <div className="absolute inset-0 bg-foreground/40" onClick={onClose} aria-hidden="true" />
-      <div
-        className="relative my-8 w-full max-w-3xl rounded-xl border border-border bg-card p-5 shadow-card"
+      <form
+        onSubmit={(e) => void submit(e)}
+        className="school-sheet relative flex h-full w-full max-w-3xl flex-col bg-card shadow-card"
         role="dialog"
         aria-modal="true"
+        aria-labelledby="employee-editor-title"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-display text-lg font-semibold">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
+          <h2 id="employee-editor-title" className="font-display text-xl font-semibold">
             {isEdit ? t('hr.editEmployee') : t('people.addEmployee')}
           </h2>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label={t('common.cancel')}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            aria-label={t('common.cancel')}
+          >
             ✕
           </Button>
         </div>
 
-        <form onSubmit={(e) => void submit(e)} className="space-y-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5">
           <Section title={t('hr.personalInfo')}>
             <Field label={t('common.firstNameEn')}>
               <Input
@@ -447,17 +470,17 @@ export function EmployeeEditor({
               </div>
             ) : null}
           </fieldset>
+        </div>
 
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? t('common.saving') : t('common.saveChanges')}
-            </Button>
-          </div>
-        </form>
-      </div>
+        <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? t('common.saving') : t('common.saveChanges')}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

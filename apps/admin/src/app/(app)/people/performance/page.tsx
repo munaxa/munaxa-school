@@ -114,10 +114,7 @@ export default function PerformanceCyclesPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageTitle
-          title={t('hr.performanceCycles')}
-          back={{ href: '/people/employees', label: t('nav.hr') }}
-        />
+        <PageTitle title={t('hr.performanceCycles')} />
 
         <WithSidePanel
           panel={

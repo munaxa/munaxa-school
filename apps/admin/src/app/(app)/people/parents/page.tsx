@@ -8,19 +8,9 @@ import { useConfirm } from '@/components/confirm';
 import { AppAccessButton } from '@/components/app-access';
 import { parentsApi, type CreateParentInput, type Parent } from '@/lib/people';
 import { ParentProfileDialog, ParentEditDialog } from '@/components/domain';
-import { OpenLink, PersonCell, RowEnd, initialsOf } from '@/components/table-parts';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  Field,
-  Input,
-  PageHeader,
-  type ColumnDef,
-} from '@munaxa/ui';
+import { PersonCell, RowEnd, initialsOf } from '@/components/table-parts';
+import { useScrollLock } from '@/components/scroll-lock';
+import { Button, Dialog, EmptyState, Field, Input, PageHeader, type ColumnDef } from '@munaxa/ui';
 import { SchoolGrid } from '@/components/school-grid';
 
 const EMPTY: CreateParentInput = {
@@ -44,6 +34,8 @@ export default function ParentsPage() {
   const [loading, setLoading] = useState(true);
   const [viewing, setViewing] = useState<Parent | null>(null);
   const [editing, setEditing] = useState<Parent | null>(null);
+  const [adding, setAdding] = useState(false);
+  useScrollLock(adding);
 
   const load = useCallback(async () => {
     try {
@@ -151,21 +143,15 @@ export default function ParentsPage() {
   return (
     <Shell>
       <div className="w-full space-y-6">
-        <PageHeader title={t('nav.parents')} />
+        <PageHeader
+          title={t('nav.parents')}
+          actions={<Button onClick={() => setAdding(true)}>{t('people.addParent')}</Button>}
+        />
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
-
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('people.addParent')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ParentForm onDone={load} onError={setError} />
-          </CardContent>
-        </Card>
 
         <SchoolGrid
           rows={parents}
@@ -176,14 +162,34 @@ export default function ParentsPage() {
           aria-label={t('nav.parents')}
           emptyState={<EmptyState title={t('people.noParents')} />}
           rowHeight={56}
-          rowActionsWidth={108}
+          // The name opens the profile, so the row keeps only Edit (owner, 28 Dec 2026).
+          rowActionsWidth={96}
           rowActions={(p) => (
             <RowEnd>
-              <OpenLink label={t('table.open')} onClick={() => setViewing(p)} />
+              <Button variant="outline" size="sm" onClick={() => setEditing(p)}>
+                {t('common.edit')}
+              </Button>
             </RowEnd>
           )}
         />
       </div>
+      {/* Add parent: a button that opens a styled dialog, not a form box on the page
+          (owner, 28 Dec 2026). */}
+      <Dialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        title={t('people.addParent')}
+        className="max-h-[90dvh] max-w-2xl overflow-y-auto overscroll-contain"
+      >
+        <ParentForm
+          onDone={async () => {
+            setAdding(false);
+            await load();
+          }}
+          onCancel={() => setAdding(false)}
+          onError={setError}
+        />
+      </Dialog>
       {viewing ? (
         <ParentProfileDialog
           parent={viewing}
@@ -232,9 +238,11 @@ export default function ParentsPage() {
 
 function ParentForm({
   onDone,
+  onCancel,
   onError,
 }: {
   onDone: () => Promise<void>;
+  onCancel: () => void;
   onError: (m: string) => void;
 }) {
   const { t } = useI18n();
@@ -271,7 +279,7 @@ function ParentForm({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="grid gap-2 sm:grid-cols-2">
+    <form onSubmit={(e) => void submit(e)} className="grid gap-3 pb-4 sm:grid-cols-2">
       <Field label={t('common.firstNameEn')} htmlFor="parent-firstNameEn">
         <Input
           id="parent-firstNameEn"
@@ -355,9 +363,14 @@ function ParentForm({
           onChange={(e) => set('occupation', e.target.value)}
         />
       </Field>
-      <Button type="submit" className="sm:col-span-2" disabled={busy}>
-        {busy ? t('common.adding') : t('people.addParentButton')}
-      </Button>
+      <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
+          {t('common.cancel')}
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? t('common.adding') : t('people.addParentButton')}
+        </Button>
+      </div>
     </form>
   );
 }
