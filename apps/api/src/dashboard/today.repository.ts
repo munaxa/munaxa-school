@@ -26,13 +26,13 @@ const NOT_ON_STAFF = [
  * set, so nothing a person may not open ever leaves the server.
  */
 export interface TodayAccess {
-  attendance: boolean; // attendance:read
+  attendance: boolean; // attendance:read, school-wide callers only
   staffLeave: boolean; // staff-leave:approve
   feeApprovals: boolean; // finance:approve
-  finance: boolean; // finance:read
-  staffDocuments: boolean; // employee:read
+  finance: boolean; // finance:read, school-wide callers only
+  staffDocuments: boolean; // hr:document:read
   staffCorrections: boolean; // attendance-correction:approve
-  transport: boolean; // bus:read
+  transport: boolean; // bus:read, with bus tracking in the plan and switched on
 }
 
 export interface PersonName {

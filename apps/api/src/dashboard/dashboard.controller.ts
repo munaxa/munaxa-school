@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, Ip, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Permission } from '@school/domain';
+import { Permission, modulePlanFeature } from '@school/domain';
 import {
   RequireAnyPermission,
   RequirePermissions,
@@ -11,6 +11,10 @@ import { DashboardRepository } from './dashboard.repository';
 import { RevealDto } from './dashboard.dto';
 import { TodayRepository, type TodayAccess } from './today.repository';
 import { TeacherScopeService } from '../teacher-portal/scope/teacher-scope.service';
+import { FeatureGate } from '../feature-flags/feature-gate.service';
+import { FeatureFlagKey } from '../feature-flags/require-feature.decorator';
+import { SubscriptionService } from '../subscription/subscription.service';
+import { TenantContextStore } from '../prisma/tenant-context';
 
 /** Tenant-wide KPI overview for the admin landing dashboard. */
 @ApiTags('dashboard')
@@ -21,7 +25,18 @@ export class DashboardController {
     private readonly repo: DashboardRepository,
     private readonly todayRepo: TodayRepository,
     private readonly teacherScope: TeacherScopeService,
+    private readonly gate: FeatureGate,
+    private readonly subscriptions: SubscriptionService,
   ) {}
+
+  /** Bus tracking works for this school only when it is in the plan and switched on. */
+  private async busTrackingOn(): Promise<boolean> {
+    const tenantId = TenantContextStore.getTenantId();
+    if (!tenantId) return false;
+    const feature = modulePlanFeature(FeatureFlagKey.BUS_TRACKING);
+    if (feature && !(await this.subscriptions.canUseFeature(tenantId, feature))) return false;
+    return this.gate.isEnabled(tenantId, FeatureFlagKey.BUS_TRACKING);
+  }
 
   /** The permissions that open a line on the Today desk; anyone holding none of them gets 403. */
   private static readonly TODAY_PERMISSIONS = [
@@ -29,7 +44,7 @@ export class DashboardController {
     Permission.STAFF_LEAVE_APPROVE,
     Permission.FINANCE_APPROVE,
     Permission.FINANCE_READ,
-    Permission.EMPLOYEE_READ,
+    Permission.HR_DOCUMENT_READ,
     Permission.ATTENDANCE_CORRECTION_APPROVE,
     Permission.BUS_READ,
   ];
@@ -41,18 +56,19 @@ export class DashboardController {
   })
   async today(@CurrentUser() user: AuthenticatedUser) {
     const has = (p: Permission) => user.isPlatform || user.permissions.includes(p);
+    // School-wide figures only for callers whose reach is not limited to their own classes or
+    // children (teachers and families): they see theirs on their own pages. Parents hold
+    // finance:read and attendance:read for their children, never for the whole school.
+    const schoolWide = user.isPlatform || (await this.teacherScope.allowedSectionIds()) === null;
     const access: TodayAccess = {
-      // School-wide attendance only for callers whose attendance is not limited to their own
-      // classes (a teacher's or a family's): they see their classes on their own pages.
-      attendance:
-        has(Permission.ATTENDANCE_READ) &&
-        (user.isPlatform || (await this.teacherScope.allowedSectionIds()) === null),
+      attendance: schoolWide && has(Permission.ATTENDANCE_READ),
       staffLeave: has(Permission.STAFF_LEAVE_APPROVE),
       feeApprovals: has(Permission.FINANCE_APPROVE),
-      finance: has(Permission.FINANCE_READ),
-      staffDocuments: has(Permission.EMPLOYEE_READ),
+      finance: schoolWide && has(Permission.FINANCE_READ),
+      // The same permission the staff documents themselves need.
+      staffDocuments: has(Permission.HR_DOCUMENT_READ),
       staffCorrections: has(Permission.ATTENDANCE_CORRECTION_APPROVE),
-      transport: has(Permission.BUS_READ),
+      transport: has(Permission.BUS_READ) && (await this.busTrackingOn()),
     };
     return this.todayRepo.today(access);
   }

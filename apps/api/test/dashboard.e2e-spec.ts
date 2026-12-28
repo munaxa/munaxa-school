@@ -20,6 +20,7 @@ describe('Dashboard overview (e2e)', () => {
   let adminToken: string;
   let studentToken: string; // no report:read
   let teacherToken: string; // report:read, no audit:read
+  let parentToken: string; // finance:read and attendance:read for their own children only
 
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
   const http = () => request(app.getHttpServer());
@@ -84,11 +85,13 @@ describe('Dashboard overview (e2e)', () => {
       await mk('admin@dash.example', RoleKey.SchoolAdmin);
       await mk('student@dash.example', RoleKey.Student);
       await mk('teacher@dash.example', RoleKey.Teacher);
+      await mk('parent@dash.example', RoleKey.Parent);
     });
 
     adminToken = await login('admin@dash.example');
     studentToken = await login('student@dash.example');
     teacherToken = await login('teacher@dash.example');
+    parentToken = await login('parent@dash.example');
   });
 
   afterAll(async () => {
@@ -145,7 +148,8 @@ describe('Dashboard overview (e2e)', () => {
       expect(res.body.timeZone).toEqual(expect.any(String));
       expect(Array.isArray(res.body.tasks)).toBe(true);
       expect(res.body.studentsToday).toMatchObject({ students: expect.any(Number) });
-      expect(res.body.busesToday).toMatchObject({ buses: expect.any(Number) });
+      // Bus tracking is not switched on for this school, so no bus line or bus figures (review L-2).
+      expect(res.body.busesToday).toBeNull();
     });
 
     it('keeps school-wide attendance from a teacher, whose attendance is their own classes', async () => {
@@ -157,6 +161,15 @@ describe('Dashboard overview (e2e)', () => {
       expect((res.body.tasks as Array<{ kind: string }>).some((t) => t.kind === 'lateFees')).toBe(
         false,
       );
+    });
+
+    it('gives a parent nothing school-wide: no late fees, no attendance (review M-1)', async () => {
+      // Parents hold finance:read and attendance:read (for their children), so they get in.
+      const res = await http().get('/api/v1/dashboard/today').set(auth(parentToken)).expect(200);
+      expect(res.body.studentsToday).toBeNull();
+      const kinds = (res.body.tasks as Array<{ kind: string }>).map((t) => t.kind);
+      expect(kinds).not.toContain('lateFees');
+      expect(kinds).not.toContain('absentStudents');
     });
 
     it('refuses a role that may open none of its lines', async () => {
