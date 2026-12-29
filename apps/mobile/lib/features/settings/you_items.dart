@@ -24,9 +24,9 @@ Uri deleteAccountPage(String language) =>
     Uri.parse('https://www.munaxa.com/delete-account${language == 'ar' ? '#arabic' : ''}');
 
 /// What the School apps collect and why (Google Play User Data policy, App Store 5.1.1(i)).
-/// Munaxa's general privacy page for now: the School apps' own page (/privacy/school-app,
-/// munaxa PR 298) waits for a lawyer's check. Switch to it once it is live.
-Uri privacyPolicyPage(String language) => Uri.parse('https://www.munaxa.com/privacy');
+/// The School apps' own page; an Arabic reader lands on its Arabic section.
+Uri privacyPolicyPage(String language) =>
+    Uri.parse('https://www.munaxa.com/privacy/school-app${language == 'ar' ? '#arabic' : ''}');
 
 /// Munaxa's passkeys page, in the browser, in School's colours (Identity ADR-0018). Null when this
 /// app does not sign in with Munaxa.
