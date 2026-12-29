@@ -24,7 +24,6 @@ describe('Parent Portal (e2e)', () => {
   let parentToken: string; // linked to child1 + child2
   let otherParentToken: string; // linked to child3
 
-  let teacherId: string;
   let child1: string;
   let child2: string;
   let child3: string;
@@ -68,17 +67,6 @@ describe('Parent Portal (e2e)', () => {
       void admin;
       const parentUser = await mkUser('parent@pp.example', RoleKey.Parent);
       const otherParentUser = await mkUser('other@pp.example', RoleKey.Parent);
-
-      const teacher = await tx.teacher.create({
-        data: {
-          tenantId: TENANT,
-          firstNameEn: 'Tina',
-          lastNameEn: 'Teacher',
-          firstNameAr: 'تينا',
-          lastNameAr: 'معلمة',
-        },
-      });
-      teacherId = teacher.id;
 
       const parentProfile = await tx.parent.create({
         data: {
