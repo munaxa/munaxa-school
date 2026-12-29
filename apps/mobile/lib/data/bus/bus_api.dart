@@ -78,8 +78,7 @@ class BusStopInfo {
   bool get hasLocation => lat != null && lng != null;
 
   /// The child's first name for a home, in [lang].
-  String? homeOf(String lang) =>
-      lang == 'ar' && (homeOfAr ?? '').isNotEmpty ? homeOfAr : homeOfEn;
+  String? homeOf(String lang) => lang == 'ar' && (homeOfAr ?? '').isNotEmpty ? homeOfAr : homeOfEn;
 
   BusStopInfo withHomeOf(String? en, String? ar) => BusStopInfo(
     name: name,
@@ -109,9 +108,10 @@ class BusStopInfo {
   }
 }
 
-/// Where a child lives, as the school saved it (owner, 27 Dec 2026). A parent may move it up to
-/// [maxMoveMetres] from the school's point ([anchorLat]/[anchorLng]); with no school point yet,
-/// a parent's point waits for the office ([confirmed] false).
+/// Where a child lives, as the school saved it (owner, 27 Dec 2026). A parent may ask to move it up
+/// to [maxMoveMetres] from the school's point ([anchorLat]/[anchorLng]). Every change waits for the
+/// school (owner, 29 Dec 2026): [pendingLat]/[pendingLng] is the asked place while the bus keeps
+/// [lat]/[lng]. A first point with nothing approved yet has [confirmed] false.
 class HomeLocation {
   const HomeLocation({
     required this.lat,
@@ -121,6 +121,8 @@ class HomeLocation {
     this.confirmed = true,
     this.byParent = false,
     this.maxMoveMetres = 2000,
+    this.pendingLat,
+    this.pendingLng,
   });
 
   final double lat;
@@ -130,12 +132,20 @@ class HomeLocation {
   final bool confirmed;
   final bool byParent;
   final double maxMoveMetres;
+  final double? pendingLat;
+  final double? pendingLng;
+
+  /// A change the parent sent that the school has not approved yet.
+  bool get hasPending => confirmed && pendingLat != null && pendingLng != null;
 
   bool get hasAnchor => anchorLat != null && anchorLng != null;
 
   factory HomeLocation.fromJson(Map<String, dynamic> json) {
     final anchor = json['anchor'] as Map<String, dynamic>?;
+    final pending = json['pending'] as Map<String, dynamic>?;
     return HomeLocation(
+      pendingLat: (pending?['lat'] as num?)?.toDouble(),
+      pendingLng: (pending?['lng'] as num?)?.toDouble(),
       lat: (json['lat'] as num).toDouble(),
       lng: (json['lng'] as num).toDouble(),
       anchorLat: (anchor?['lat'] as num?)?.toDouble(),

@@ -205,19 +205,105 @@ describe('Student home locations (e2e)', () => {
     await http().get('/api/v1/bus/home-locations/review').set(auth('sup')).expect(403);
   });
 
-  it('lets a parent move the home within 2 km, and the office sees it', async () => {
+  it('keeps a parent move waiting: the driver keeps the approved home until the office approves', async () => {
     const res = await http()
       .put('/api/v1/parent/home-location')
       .set(auth('p1'))
       .send({ studentId: hala, ...north(1500) })
       .expect(200);
-    expect(res.body.home).toMatchObject({ confirmed: true, source: 'PARENT' });
-    expect(res.body.home.anchor).toEqual(HOME);
+    expect(res.body.home).toMatchObject({ ...HOME, confirmed: true, source: 'OFFICE' });
+    // Floats come back from the database to about 15 digits.
+    expect(res.body.home.pending.lat).toBeCloseTo(north(1500).lat, 9);
+    expect(res.body.home.pending.lng).toBeCloseTo(HOME.lng, 9);
+    expect(res.body.home.pending.metres).toBeGreaterThan(1490);
+    expect(res.body.home.pending.metres).toBeLessThan(1510);
+    const home = (await driverStops()).find((st) => st.id === `home:${hala}`);
+    expect(home?.lat).toBeCloseTo(HOME.lat, 6);
     const review = await http()
       .get('/api/v1/bus/home-locations/review')
       .set(auth('admin'))
       .expect(200);
     expect(review.body.map((r: { studentId: string }) => r.studentId)).toEqual([hala]);
+    const requestedAt = review.body[0].home.pending.requestedAt as string;
+
+    // A newer change sent meanwhile is not approved by the office's older look.
+    await http()
+      .put('/api/v1/parent/home-location')
+      .set(auth('p1'))
+      .send({ studentId: hala, ...north(1800) })
+      .expect(200);
+    const stale = await http()
+      .post(`/api/v1/bus/home-locations/students/${hala}/confirm`)
+      .set(auth('admin'))
+      .send({ requestedAt })
+      .expect(409);
+    expect(stale.body.code).toBe('HOME_CHANGED_AGAIN');
+
+    // Deciding without naming the change looked at is refused.
+    const unnamed = await http()
+      .post(`/api/v1/bus/home-locations/students/${hala}/refuse`)
+      .set(auth('admin'))
+      .expect(400);
+    expect(unnamed.body.code).toBe('HOME_REQUEST_UNNAMED');
+
+    // Refused: the driver keeps the approved home, nothing waits.
+    const latest = await http()
+      .get(`/api/v1/bus/home-locations/students/${hala}`)
+      .set(auth('admin'))
+      .expect(200);
+    const refused = await http()
+      .post(`/api/v1/bus/home-locations/students/${hala}/refuse`)
+      .set(auth('admin'))
+      .send({ requestedAt: latest.body.home.pending.requestedAt })
+      .expect(200);
+    expect(refused.body.home).toMatchObject({ ...HOME, pending: null });
+    await http()
+      .post(`/api/v1/bus/home-locations/students/${hala}/refuse`)
+      .set(auth('admin'))
+      .expect(404);
+
+    // Sent again and approved: the driver goes to the new place, and the 2 km count from it.
+    const again = await http()
+      .put('/api/v1/parent/home-location')
+      .set(auth('p1'))
+      .send({ studentId: hala, ...north(1500) })
+      .expect(200);
+    const approved = await http()
+      .post(`/api/v1/bus/home-locations/students/${hala}/confirm`)
+      .set(auth('admin'))
+      .send({ requestedAt: again.body.home.pending.requestedAt })
+      .expect(200);
+    expect(approved.body.home).toMatchObject({ pending: null, source: 'PARENT' });
+    expect(approved.body.home.lat).toBeCloseTo(north(1500).lat, 9);
+    expect(approved.body.home.anchor.lat).toBeCloseTo(north(1500).lat, 9);
+    const moved = (await driverStops()).find((st) => st.id === `home:${hala}`);
+    expect(moved?.lat).toBeCloseTo(north(1500).lat, 6);
+
+    // The office puts it back where it was.
+    await http()
+      .put(`/api/v1/bus/home-locations/students/${hala}`)
+      .set(auth('admin'))
+      .send(HOME)
+      .expect(200);
+  });
+
+  it('lets a parent take a waiting change back by putting the pin on the approved home', async () => {
+    await http()
+      .put('/api/v1/parent/home-location')
+      .set(auth('p1'))
+      .send({ studentId: hala, ...north(900) })
+      .expect(200);
+    const back = await http()
+      .put('/api/v1/parent/home-location')
+      .set(auth('p1'))
+      .send({ studentId: hala, ...HOME })
+      .expect(200);
+    expect(back.body.home.pending).toBeNull();
+    const review = await http()
+      .get('/api/v1/bus/home-locations/review')
+      .set(auth('admin'))
+      .expect(200);
+    expect(review.body).toEqual([]);
   });
 
   it('refuses a parent move further than 2 km from the office point', async () => {
@@ -253,6 +339,7 @@ describe('Student home locations (e2e)', () => {
     await http()
       .post(`/api/v1/bus/home-locations/students/${yazan}/confirm`)
       .set(auth('admin'))
+      .send({ requestedAt: res.body.home.pending.requestedAt })
       .expect(200);
     expect((await driverStops()).some((s) => s.id === `home:${yazan}`)).toBe(true);
   });

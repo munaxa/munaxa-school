@@ -9,9 +9,10 @@ import { homeLocationApi, type HomeToReview } from '@/lib/home-location';
 const DATE_LOCALE: Record<string, string> = { en: 'en-GB', ar: 'ar-JO' };
 
 /**
- * Homes parents sent or moved from the Parent app (owner, 27 Dec 2026). A point with no school
- * point before waits here until the office accepts it; a move within 2 km is already in use and
- * only needs a look. Hidden when there is nothing to look at.
+ * Homes parents asked to set or move from the Parent app. Every change waits here (owner, 29 Dec
+ * 2026): the driver keeps the old place until the office approves. Each row says how far the asked
+ * place is from the home in use; the student's Transport tab shows both on the map. Hidden when
+ * there is nothing to look at.
  */
 export function HomeReview({ canEdit }: { canEdit: boolean }) {
   const { t, locale } = useI18n();
@@ -42,15 +43,22 @@ export function HomeReview({ canEdit }: { canEdit: boolean }) {
 
   if (rows.length === 0) return null;
 
-  async function accept(studentId: string) {
+  async function decide(row: HomeToReview, approve: boolean) {
+    const at = row.home.pending?.requestedAt ?? row.home.parentChangedAt;
     try {
-      await homeLocationApi.confirm(studentId);
-      setRows((prev) => prev.filter((r) => r.studentId !== studentId));
-      toast.success(t('transport.home.accepted'));
+      if (approve) await homeLocationApi.confirm(row.studentId, at);
+      else await homeLocationApi.refuse(row.studentId, at);
+      setRows((prev) => prev.filter((r) => r.studentId !== row.studentId));
+      toast.success(t(approve ? 'transport.home.accepted' : 'transport.home.refused'));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     }
   }
+
+  const km = (m: number) =>
+    new Intl.NumberFormat(DATE_LOCALE[locale] ?? 'en-GB', { maximumFractionDigits: 1 }).format(
+      m / 1000,
+    );
 
   return (
     <Card className="mb-4">
@@ -82,19 +90,34 @@ export function HomeReview({ canEdit }: { canEdit: boolean }) {
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <Badge tone="warning">
-                    {r.home.confirmed
-                      ? t('transport.homeReview.moved')
-                      : t('transport.homeReview.waiting')}
+                    {!r.home.confirmed
+                      ? t('transport.homeReview.first')
+                      : r.home.pending?.metres != null
+                        ? t('transport.homeReview.moveBy').replace(
+                            '{km}',
+                            km(r.home.pending.metres),
+                          )
+                        : t('transport.homeReview.moved')}
                   </Badge>
                   <Link href={`/people/students/${r.studentId}?tab=transport`}>
                     <Button size="sm" variant="ghost">
                       {t('transport.live.show')}
                     </Button>
                   </Link>
-                  {canEdit ? (
-                    <Button size="sm" variant="outline" onClick={() => void accept(r.studentId)}>
-                      {r.home.confirmed ? t('transport.home.markSeen') : t('transport.home.accept')}
+                  {canEdit && r.home.confirmed && !r.home.pending ? (
+                    // A move from before every change waited: already in use, only seen.
+                    <Button size="sm" variant="outline" onClick={() => void decide(r, true)}>
+                      {t('transport.home.markSeen')}
                     </Button>
+                  ) : canEdit ? (
+                    <>
+                      <Button size="sm" onClick={() => void decide(r, true)}>
+                        {t('transport.homeReview.approve')}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => void decide(r, false)}>
+                        {t('transport.homeReview.refuse')}
+                      </Button>
+                    </>
                   ) : null}
                 </span>
               </li>

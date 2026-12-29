@@ -131,7 +131,7 @@ export class RouteOrderRepository extends TenantRepository {
                 lastNameEn: true,
                 firstNameAr: true,
                 lastNameAr: true,
-                homeLocation: { select: { lat: true, lng: true, updatedAt: true } },
+                homeLocation: { select: { lat: true, lng: true, confirmedAt: true } },
               },
             },
           },
@@ -151,7 +151,8 @@ export class RouteOrderRepository extends TenantRepository {
                   lastNameAr: s.lastNameAr,
                   lat: s.homeLocation.lat,
                   lng: s.homeLocation.lng,
-                  updatedAt: s.homeLocation.updatedAt,
+                  // When the school last approved this place (a parent's waiting change isn't a move).
+                  updatedAt: s.homeLocation.confirmedAt ?? new Date(0),
                 },
               ]
             : [],

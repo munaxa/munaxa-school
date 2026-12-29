@@ -17,7 +17,7 @@ import { RequireAnyPermission } from '../../auth/decorators/require-permissions.
 import { FeatureFlagGuard } from '../../feature-flags/feature-flag.guard';
 import { FeatureFlagKey, RequireFeature } from '../../feature-flags/require-feature.decorator';
 import { RequirePlanFeature } from '../../subscription/require-plan-feature.decorator';
-import { HomePointDto, ParentHomePointDto } from './home-location.dto';
+import { HomeDecisionDto, HomePointDto, ParentHomePointDto } from './home-location.dto';
 import { HomeLocationService } from './home-location.service';
 
 /**
@@ -59,9 +59,17 @@ export class HomeLocationController {
   @Post('students/:studentId/confirm')
   @HttpCode(200)
   @RequireAnyPermission(Permission.BUS_ASSIGN, Permission.BUS_MANAGE)
-  @ApiOperation({ summary: "Accept a parent's home location, or mark a parent's move as seen" })
-  confirm(@Param('studentId', ParseUUIDPipe) studentId: string) {
-    return this.service.officeConfirm(studentId);
+  @ApiOperation({ summary: "Approve a parent's waiting home location (drivers use it from now)" })
+  confirm(@Param('studentId', ParseUUIDPipe) studentId: string, @Body() dto: HomeDecisionDto) {
+    return this.service.officeConfirm(studentId, dto.requestedAt);
+  }
+
+  @Post('students/:studentId/refuse')
+  @HttpCode(200)
+  @RequireAnyPermission(Permission.BUS_ASSIGN, Permission.BUS_MANAGE)
+  @ApiOperation({ summary: "Refuse a parent's waiting home location (drivers keep the approved)" })
+  refuse(@Param('studentId', ParseUUIDPipe) studentId: string, @Body() dto: HomeDecisionDto) {
+    return this.service.officeRefuse(studentId, dto.requestedAt);
   }
 
   @Delete('students/:studentId')
@@ -73,7 +81,10 @@ export class HomeLocationController {
   }
 }
 
-/** A parent sends or moves their own child's home, within 2 km of the office's point. */
+/**
+ * A parent sends or moves their own child's home, within 2 km of the office's point. Every change
+ * waits for the school (owner, 29 Dec 2026).
+ */
 @ApiTags('parent-portal')
 @ApiBearerAuth()
 @Controller({ path: 'parent/home-location', version: '1' })
@@ -92,7 +103,7 @@ export class ParentHomeLocationController {
   }
 
   @Put()
-  @ApiOperation({ summary: "Send or move my child's home (up to 2 km from the school's point)" })
+  @ApiOperation({ summary: "Ask to set or move my child's home (waits for the school, 2 km)" })
   save(@Body() dto: ParentHomePointDto) {
     return this.service.parentSave(dto.studentId, dto.lat, dto.lng);
   }

@@ -6355,8 +6355,12 @@ model StudentHomeLocation {
   confirmedAt     DateTime?          @db.Timestamptz(6)
   source          HomeLocationSource
   updatedByUserId String?            @db.Uuid
-  /// When a parent last moved it; cleared when the office has looked (Seen or Save).
+  /// When a parent last sent a change; cleared when the office approves or refuses it (or saves).
   parentChangedAt DateTime?          @db.Timestamptz(6)
+  /// A parent's new place waiting for the school (owner, 29 Dec 2026: every parent change waits).
+  /// Drivers keep lat/lng, the last place the school approved, until the office approves it.
+  pendingLat      Float?
+  pendingLng      Float?
   createdAt       DateTime           @default(now()) @db.Timestamptz(6)
   updatedAt       DateTime           @updatedAt @db.Timestamptz(6)
 
