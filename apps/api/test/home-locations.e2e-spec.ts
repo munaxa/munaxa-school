@@ -237,10 +237,22 @@ describe('Student home locations (e2e)', () => {
       .expect(409);
     expect(stale.body.code).toBe('HOME_CHANGED_AGAIN');
 
+    // Deciding without naming the change looked at is refused.
+    const unnamed = await http()
+      .post(`/api/v1/bus/home-locations/students/${hala}/refuse`)
+      .set(auth('admin'))
+      .expect(400);
+    expect(unnamed.body.code).toBe('HOME_REQUEST_UNNAMED');
+
     // Refused: the driver keeps the approved home, nothing waits.
+    const latest = await http()
+      .get(`/api/v1/bus/home-locations/students/${hala}`)
+      .set(auth('admin'))
+      .expect(200);
     const refused = await http()
       .post(`/api/v1/bus/home-locations/students/${hala}/refuse`)
       .set(auth('admin'))
+      .send({ requestedAt: latest.body.home.pending.requestedAt })
       .expect(200);
     expect(refused.body.home).toMatchObject({ ...HOME, pending: null });
     await http()
@@ -249,7 +261,7 @@ describe('Student home locations (e2e)', () => {
       .expect(404);
 
     // Sent again and approved: the driver goes to the new place, and the 2 km count from it.
-    await http()
+    const again = await http()
       .put('/api/v1/parent/home-location')
       .set(auth('p1'))
       .send({ studentId: hala, ...north(1500) })
@@ -257,6 +269,7 @@ describe('Student home locations (e2e)', () => {
     const approved = await http()
       .post(`/api/v1/bus/home-locations/students/${hala}/confirm`)
       .set(auth('admin'))
+      .send({ requestedAt: again.body.home.pending.requestedAt })
       .expect(200);
     expect(approved.body.home).toMatchObject({ ...north(1500), pending: null, source: 'PARENT' });
     expect(approved.body.home.anchor).toEqual(north(1500));
@@ -323,6 +336,7 @@ describe('Student home locations (e2e)', () => {
     await http()
       .post(`/api/v1/bus/home-locations/students/${yazan}/confirm`)
       .set(auth('admin'))
+      .send({ requestedAt: res.body.home.pending.requestedAt })
       .expect(200);
     expect((await driverStops()).some((s) => s.id === `home:${yazan}`)).toBe(true);
   });

@@ -52,7 +52,8 @@ Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) an
   old and new place and the distance between them. Approving makes the new place the anchor;
   refusing keeps the old one (a refused first point is removed). Approve and refuse name the
   change the office looked at (`requestedAt`), so a newer one sent meanwhile is never approved
-  unseen (`HOME_CHANGED_AGAIN`). A parent's first point, with no anchor yet, waits the same way
+  unseen (`HOME_CHANGED_AGAIN`; checked in the same transaction as the write, and a waiting
+  change can't be decided without naming it, `HOME_REQUEST_UNNAMED`). A parent's first point, with no anchor yet, waits the same way
   (`confirmedAt` null). **Drivers and bus assistants never set or move a home.**
 - **Who sees a home.** The office roles (`bus:assign` or `bus:manage`; `bus:read` alone is not
   enough, so a bus assistant or a principal cannot look a child up), the child's own parents

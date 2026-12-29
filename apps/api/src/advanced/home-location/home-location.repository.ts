@@ -21,6 +21,39 @@ const HOME_SELECT = {
 export type HomeRow = Prisma.StudentHomeLocationGetPayload<{ select: typeof HOME_SELECT }>;
 
 /**
+ * Why an office decision was not made: the parent sent another change since the one the office
+ * looked at (`changed`), or a waiting change was decided without naming it (`unnamed`).
+ */
+export type DecisionRefused = 'changed' | 'unnamed';
+
+type DecisionRow = {
+  id: string;
+  parentChangedAt: Date | null;
+  pendingLat: number | null;
+  pendingLng: number | null;
+};
+
+/** The decision names the change the office looked at (security review of school#111, L-1). */
+function decisionRefused(
+  row: DecisionRow,
+  waiting: boolean,
+  requestedAt: string | undefined,
+): DecisionRefused | null {
+  if (requestedAt === undefined) return waiting ? 'unnamed' : null;
+  return (row.parentChangedAt?.toISOString() ?? null) === requestedAt ? null : 'changed';
+}
+
+/** The row exactly as the office's decision read it: a parent's write since then misses it. */
+function unchanged(row: DecisionRow) {
+  return {
+    id: row.id,
+    parentChangedAt: row.parentChangedAt,
+    pendingLat: row.pendingLat,
+    pendingLng: row.pendingLng,
+  };
+}
+
+/**
  * Where children live. Coordinates are never written to the audit log (only who changed it and
  * how), so the log does not become a second copy of families' addresses.
  */
@@ -151,17 +184,20 @@ export class HomeLocationRepository extends TenantRepository {
    * point the 2 km limit counts from. A change from before every change waited (already in use)
    * is only marked as seen.
    */
-  confirm(studentId: string): Promise<HomeRow | null> {
+  confirm(studentId: string, requestedAt?: string): Promise<HomeRow | null | DecisionRefused> {
     return this.run(async (tx, tenantId) => {
       const row = await tx.studentHomeLocation.findFirst({ where: { studentId } });
       if (!row) return null;
       const wasWaiting = row.confirmedAt === null || row.pendingLat !== null;
+      const refused = decisionRefused(row, wasWaiting, requestedAt);
+      if (refused) return refused;
       const place =
         row.pendingLat !== null && row.pendingLng !== null
           ? { lat: row.pendingLat, lng: row.pendingLng }
           : { lat: row.lat, lng: row.lng };
-      const saved = await tx.studentHomeLocation.update({
-        where: { id: row.id },
+      // Only if nothing changed since the read above (a parent's newer change is never cleared).
+      const { count } = await tx.studentHomeLocation.updateMany({
+        where: unchanged(row),
         data: {
           parentChangedAt: null,
           pendingLat: null,
@@ -177,6 +213,10 @@ export class HomeLocationRepository extends TenantRepository {
               }
             : {}),
         },
+      });
+      if (count === 0) return 'changed';
+      const saved = await tx.studentHomeLocation.findFirstOrThrow({
+        where: { id: row.id },
         select: HOME_SELECT,
       });
       await this.writeAudit(tx, tenantId, {
@@ -193,16 +233,28 @@ export class HomeLocationRepository extends TenantRepository {
    * The office refuses a parent's waiting place: drivers keep the approved one. A first point
    * (nothing approved yet) is removed. False when nothing was waiting.
    */
-  refuse(studentId: string): Promise<HomeRow | null | false> {
+  refuse(
+    studentId: string,
+    requestedAt?: string,
+  ): Promise<HomeRow | null | false | DecisionRefused> {
     return this.run(async (tx, tenantId) => {
       const row = await tx.studentHomeLocation.findFirst({ where: { studentId } });
       if (!row || (row.confirmedAt !== null && row.pendingLat === null)) return false;
+      const refused = decisionRefused(row, true, requestedAt);
+      if (refused) return refused;
       const first = row.confirmedAt === null;
-      const saved = first
-        ? (await tx.studentHomeLocation.delete({ where: { id: row.id } }), null)
-        : await tx.studentHomeLocation.update({
-            where: { id: row.id },
+      // Only if nothing changed since the read above (a parent's newer change is never dropped).
+      const { count } = first
+        ? await tx.studentHomeLocation.deleteMany({ where: unchanged(row) })
+        : await tx.studentHomeLocation.updateMany({
+            where: unchanged(row),
             data: { parentChangedAt: null, pendingLat: null, pendingLng: null },
+          });
+      if (count === 0) return 'changed';
+      const saved = first
+        ? null
+        : await tx.studentHomeLocation.findFirstOrThrow({
+            where: { id: row.id },
             select: HOME_SELECT,
           });
       await this.writeAudit(tx, tenantId, {

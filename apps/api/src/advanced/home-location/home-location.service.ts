@@ -5,7 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { ParentScopeService } from '../../parent-portal/common/parent-scope.service';
-import { HomeLocationRepository, type HomeRow } from './home-location.repository';
+import {
+  HomeLocationRepository,
+  type DecisionRefused,
+  type HomeRow,
+} from './home-location.repository';
 import { distanceMetres, MAX_PARENT_MOVE_M, parentMove } from './home-location.logic';
 
 /**
@@ -79,33 +83,31 @@ export class HomeLocationService {
    * stops it approving a newer change the parent sent meanwhile.
    */
   async officeConfirm(studentId: string, requestedAt?: string) {
-    const current = await this.repo.find(studentId);
-    if (!current) throw new NotFoundException('This student has no home location yet');
-    this.assertSameRequest(current, requestedAt);
-    const row = await this.repo.confirm(studentId);
+    const row = await this.repo.confirm(studentId, requestedAt);
     if (!row) throw new NotFoundException('This student has no home location yet');
+    if (typeof row === 'string') this.refused(row);
     return { home: view(row) };
   }
 
   /** The office refuses a parent's waiting place: drivers keep the approved one. */
   async officeRefuse(studentId: string, requestedAt?: string) {
-    const current = await this.repo.find(studentId);
-    if (!current) throw new NotFoundException('This student has no home location yet');
-    this.assertSameRequest(current, requestedAt);
-    const row = await this.repo.refuse(studentId);
+    const row = await this.repo.refuse(studentId, requestedAt);
     if (row === false) throw new NotFoundException('Nothing is waiting for this student');
+    if (typeof row === 'string') this.refused(row);
     return { home: view(row) };
   }
 
-  private assertSameRequest(row: HomeRow, requestedAt?: string) {
-    if (requestedAt === undefined) return;
-    const at = row.parentChangedAt?.toISOString() ?? null;
-    if (at !== requestedAt) {
-      throw new ConflictException({
-        message: 'The parent changed the place again. Look at the new one first.',
-        code: 'HOME_CHANGED_AGAIN',
+  private refused(why: DecisionRefused): never {
+    if (why === 'unnamed') {
+      throw new BadRequestException({
+        message: 'Name the change you looked at (requestedAt).',
+        code: 'HOME_REQUEST_UNNAMED',
       });
     }
+    throw new ConflictException({
+      message: 'The parent changed the place again. Look at the new one first.',
+      code: 'HOME_CHANGED_AGAIN',
+    });
   }
 
   async officeRemove(studentId: string) {
