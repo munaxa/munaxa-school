@@ -1675,13 +1675,24 @@
       "removeBody": "The bus will no longer have a home to go to for {name}.",
       "removed": "Home location removed.",
       "mapLabel": "Map of the child's home",
-      "privacy": "Only the office, the child's parents and the driver of the child's bus can see this. Parents can move it up to 2 km from here; for more, they ask the office."
+      "privacy": "Only the office, the child's parents and the driver of the child's bus can see this. Parents can ask to move it up to 2 km from here; every change waits for you.",
+      "changeWaiting": "The parent asked to move it {km} km. Waiting for you",
+      "changeHelp": "The parent asked to move the home to pin 2, {km} km from the home the driver uses now (pin 1). The driver keeps the old place until you approve.",
+      "approve": "Approve new place",
+      "refuse": "Keep old place",
+      "refused": "Kept the old place.",
+      "oldPlace": "1  Home now",
+      "newPlace": "2  Asked by the parent"
     },
     "homeReview": {
       "title": "Homes from parents ({n})",
-      "help": "Parents sent or moved these homes from the Parent app. Moves within 2 km are already in use; new homes wait for you.",
+      "help": "Parents asked to set or move these homes from the Parent app. The driver keeps the old place until you approve.",
       "moved": "Moved",
-      "waiting": "Waiting for you"
+      "waiting": "Waiting for you",
+      "moveBy": "Move {km} km",
+      "first": "New home",
+      "approve": "Approve",
+      "refuse": "Keep old"
     },
     "placeSearch": {
       "label": "Search the map",

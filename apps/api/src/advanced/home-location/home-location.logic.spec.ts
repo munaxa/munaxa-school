@@ -10,18 +10,26 @@ describe('home location rules', () => {
     expect(distanceMetres(home, north(1000))).toBeLessThan(1005);
   });
 
-  it('applies a parent move within 2 km of the office point', () => {
-    expect(parentMove(home, north(1500))).toEqual({ kind: 'apply' });
-    expect(parentMove(home, north(MAX_PARENT_MOVE_M - 5))).toEqual({ kind: 'apply' });
+  it('keeps every parent move within 2 km waiting for the school', () => {
+    expect(parentMove(home, home, north(1500))).toEqual({ kind: 'pending' });
+    expect(parentMove(home, home, north(MAX_PARENT_MOVE_M - 5))).toEqual({ kind: 'pending' });
   });
 
   it('refuses a parent move further than 2 km', () => {
-    const move = parentMove(home, north(2100));
+    const move = parentMove(home, home, north(2100));
     expect(move.kind).toBe('too_far');
   });
 
+  it('counts the 2 km from the office point, not from a waiting change', () => {
+    expect(parentMove(home, north(1500), north(2100)).kind).toBe('too_far');
+  });
+
+  it('takes a waiting change back when the parent puts the pin on the approved place', () => {
+    expect(parentMove(home, north(1000), north(1002))).toEqual({ kind: 'withdraw' });
+  });
+
   it('keeps a parent point waiting when the office has saved none', () => {
-    expect(parentMove(null, north(50_000))).toEqual({ kind: 'pending' });
+    expect(parentMove(null, null, north(50_000))).toEqual({ kind: 'pending' });
   });
 });
 

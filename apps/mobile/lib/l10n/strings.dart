@@ -1031,7 +1031,10 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'غير محدد بعد. تستخدمه الحافلة عندما لا يوجد موقف مشترك.',
   },
   'home.saved': {'en': 'Saved by the school', 'ar': 'حفظته المدرسة'},
-  'home.yourChange': {'en': 'You changed it', 'ar': 'قمت بتغييره'},
+  'home.yourChange': {
+    'en': 'Your change, approved by the school',
+    'ar': 'تغييرك، وافقت عليه المدرسة',
+  },
   'home.waiting': {
     'en': 'Sent. Waiting for the school to accept it',
     'ar': 'أُرسل. بانتظار موافقة المدرسة',
@@ -1054,8 +1057,16 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'تتحقق المدرسة من هذا المكان قبل أن تستخدمه الحافلة.',
   },
   'home.limitNote': {
-    'en': 'You can move it up to {km} km from the place the school saved.',
-    'ar': 'يمكنك تحريكه حتى {km} كم من المكان الذي حفظته المدرسة.',
+    'en': 'You can move it up to {km} km from the place the school saved. The school checks every change before the bus uses it.',
+    'ar': 'يمكنك تحريكه حتى {km} كم من المكان الذي حفظته المدرسة. تتحقق المدرسة من كل تغيير قبل أن تستخدمه الحافلة.',
+  },
+  'home.changeWaiting': {
+    'en': 'Your change is waiting for the school. The bus uses the old place until then.',
+    'ar': 'تغييرك بانتظار موافقة المدرسة. تستخدم الحافلة المكان القديم حتى ذلك.',
+  },
+  'home.changeBack': {
+    'en': 'Change taken back. The bus keeps the place the school saved.',
+    'ar': 'تم إلغاء التغيير. تبقى الحافلة على المكان الذي حفظته المدرسة.',
   },
   'home.tooFarHere': {
     'en': 'This is more than {km} km away. For a bigger change, ask the school office.',
@@ -1065,7 +1076,7 @@ const Map<String, Map<String, String>> _catalog = {
     'en': 'Too far from the place the school saved. Ask the school office.',
     'ar': 'بعيد جدًا عن المكان الذي حفظته المدرسة. اطلب من مكتب المدرسة.',
   },
-  'home.save': {'en': 'Save home', 'ar': 'حفظ البيت'},
+  'home.save': {'en': 'Send to the school', 'ar': 'إرسال إلى المدرسة'},
   'home.saving': {'en': 'Saving…', 'ar': 'جارٍ الحفظ…'},
   'home.savedNow': {
     'en': 'Home saved. The bus uses it from now on.',

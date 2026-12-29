@@ -53,7 +53,10 @@ function OfficeHomeLocationCard({ studentId, name }: { studentId: string; name: 
       .then((r) => {
         if (!active) return;
         setHome(r.home);
-        if (r.home) setFocus({ lat: r.home.lat, lng: r.home.lng, key: Date.now() });
+        // With a parent's asked place, the map fits both pins instead.
+        if (r.home && !r.home.pending) {
+          setFocus({ lat: r.home.lat, lng: r.home.lng, key: Date.now() });
+        }
       })
       .catch(() => active && setUnavailable(true))
       .finally(() => active && setLoaded(true));
@@ -73,11 +76,35 @@ function OfficeHomeLocationCard({ studentId, name }: { studentId: string; name: 
     [locale],
   );
 
-  // The map shows the point being chosen, or the saved home.
+  // The map shows the point being chosen, or the saved home and the parent's asked place.
   const shown = picked ?? (home ? { lat: home.lat, lng: home.lng } : null);
+  const asked = !picked && home?.confirmed && home.pending ? home.pending : null;
   const points: MapStop[] = shown
-    ? [{ id: 'home', name: t('transport.home.title'), lat: shown.lat, lng: shown.lng }]
+    ? [
+        {
+          id: 'home',
+          name: asked ? t('transport.home.oldPlace') : t('transport.home.title'),
+          lat: shown.lat,
+          lng: shown.lng,
+          ...(asked ? { badge: '1', filled: true } : {}),
+        },
+        ...(asked
+          ? [
+              {
+                id: 'asked',
+                name: t('transport.home.newPlace'),
+                lat: asked.lat,
+                lng: asked.lng,
+                badge: '2',
+              },
+            ]
+          : []),
+      ]
     : [];
+  const km = (m: number) =>
+    new Intl.NumberFormat(DATE_LOCALE[locale] ?? 'en-GB', { maximumFractionDigits: 1 }).format(
+      m / 1000,
+    );
 
   if (unavailable) return null;
 
@@ -97,12 +124,17 @@ function OfficeHomeLocationCard({ studentId, name }: { studentId: string; name: 
     }
   }
 
-  async function accept() {
+  async function decide(approve: boolean) {
+    if (!home) return;
     setBusy(true);
     try {
-      const r = await homeLocationApi.confirm(studentId);
+      const at = home.pending?.requestedAt ?? home.parentChangedAt;
+      const r = approve
+        ? await homeLocationApi.confirm(studentId, at)
+        : await homeLocationApi.refuse(studentId, at);
       setHome(r.home);
-      toast.success(t('transport.home.accepted'));
+      if (r.home) setFocus({ lat: r.home.lat, lng: r.home.lng, key: Date.now() });
+      toast.success(t(approve ? 'transport.home.accepted' : 'transport.home.refused'));
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     } finally {
@@ -129,6 +161,10 @@ function OfficeHomeLocationCard({ studentId, name }: { studentId: string; name: 
 
   const status = !home ? null : !home.confirmed ? (
     <Badge tone="warning">{t('transport.home.waiting')}</Badge>
+  ) : home.pending?.metres != null ? (
+    <Badge tone="warning">
+      {t('transport.home.changeWaiting').replace('{km}', km(home.pending.metres))}
+    </Badge>
   ) : home.parentChangedAt ? (
     <Badge tone="warning">
       {t('transport.home.movedByParent').replace(
@@ -159,6 +195,11 @@ function OfficeHomeLocationCard({ studentId, name }: { studentId: string; name: 
         ) : null}
         {home && !home.confirmed ? (
           <p className="text-sm">{t('transport.home.waitingHelp')}</p>
+        ) : null}
+        {asked?.metres != null ? (
+          <p className="text-sm">
+            {t('transport.home.changeHelp').replace('{km}', km(asked.metres))}
+          </p>
         ) : null}
         {placing ? (
           <div
@@ -212,9 +253,33 @@ function OfficeHomeLocationCard({ studentId, name }: { studentId: string; name: 
               <Button size="sm" onClick={() => setPlacing(true)}>
                 {home ? t('transport.home.move') : t('transport.home.set')}
               </Button>
-              {home && (!home.confirmed || home.parentChangedAt) ? (
-                <Button size="sm" variant="outline" onClick={() => void accept()} disabled={busy}>
-                  {home.confirmed ? t('transport.home.markSeen') : t('transport.home.accept')}
+              {home && (!home.confirmed || home.pending) ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void decide(true)}
+                    disabled={busy}
+                  >
+                    {home.confirmed ? t('transport.home.approve') : t('transport.home.accept')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void decide(false)}
+                    disabled={busy}
+                  >
+                    {home.confirmed ? t('transport.home.refuse') : t('transport.home.remove')}
+                  </Button>
+                </>
+              ) : home?.parentChangedAt ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void decide(true)}
+                  disabled={busy}
+                >
+                  {t('transport.home.markSeen')}
                 </Button>
               ) : null}
               {home ? (

@@ -83,5 +83,24 @@ void main() {
     expect(h.hasAnchor, isTrue);
     expect(h.byParent, isTrue);
     expect(h.maxMoveMetres, 2000);
+    expect(h.hasPending, isFalse);
+  });
+
+  test("reads a parent's change waiting for the school", () {
+    final h = HomeLocation.fromJson({
+      'lat': 31.95,
+      'lng': 35.91,
+      'confirmed': true,
+      'source': 'OFFICE',
+      'pending': {
+        'lat': 31.96,
+        'lng': 35.91,
+        'requestedAt': '2026-12-29T20:00:00Z',
+        'metres': 1112,
+      },
+    });
+    expect(h.hasPending, isTrue);
+    expect(h.lat, 31.95);
+    expect(h.pendingLat, 31.96);
   });
 }
