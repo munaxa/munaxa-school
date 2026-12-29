@@ -1229,6 +1229,7 @@ const Map<String, Map<String, String>> _catalog = {
   },
   'skip.title': {'en': 'Not riding', 'ar': 'لن يركب'},
   'skip.add': {'en': 'Not riding on a day', 'ar': 'لن يركب في يوم ما'},
+  'skip.button': {'en': '{name} will not ride on a day', 'ar': '{name} لن يركب في يوم ما'},
   'skip.sheetTitle': {'en': '{name} will not ride', 'ar': '{name} لن يركب'},
   'skip.day': {'en': 'Day', 'ar': 'اليوم'},
   'skip.morning': {'en': 'Morning', 'ar': 'الصباح'},

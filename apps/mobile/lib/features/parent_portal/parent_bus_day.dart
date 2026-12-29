@@ -77,10 +77,20 @@ class ParentBusDaySection extends ConsumerWidget {
             ),
           ),
         ],
-        StudentSectionTitle(
-          title: s.t('skip.title'),
-          action: s.t('skip.add'),
-          onAction: () => _openSheet(context, ref, s, name, clock),
+        StudentSectionTitle(title: s.t('skip.title')),
+        // A clear button, not a small link (owner, 29 Dec 2026).
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.screen, 0, AppSpace.screen, AppSpace.md),
+          child: FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+              shape: const StadiumBorder(),
+              textStyle: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            onPressed: () => _openSheet(context, ref, s, name, clock),
+            icon: const Icon(Icons.event_busy_rounded),
+            label: Text(s.f('skip.button', {'name': name})),
+          ),
         ),
         switch (skips) {
           AsyncData(:final value) when value.isNotEmpty => StudentPanelRows(
