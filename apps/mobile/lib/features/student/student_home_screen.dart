@@ -157,12 +157,8 @@ class _ClassChip extends ConsumerWidget {
 
 // Today tiles ------------------------------------------------------------------------------
 
-/// System-like colours for the tile labels, light and dark (the Parent app's set).
+/// Tile colours, light and dark. One main colour (owner video, 29 Dec 2026): every tile is teal.
 abstract final class _TileColors {
-  static Color blue(bool dark) =>
-      dark ? const Color(0xFF409CFF) : const Color(0xFF0062CE);
-  static Color purple(bool dark) =>
-      dark ? const Color(0xFFDA8FFF) : const Color(0xFF8944AB);
   static Color red(bool dark) =>
       dark ? const Color(0xFFFF6961) : const Color(0xFFD70015);
   static Color teal(bool dark) =>
@@ -196,8 +192,8 @@ class _TodayTiles extends ConsumerWidget {
 
     final tiles = <Widget>[
       _InfoTile(
-        icon: Icons.menu_book,
-        color: _TileColors.blue(dark),
+        icon: Icons.menu_book_outlined,
+        color: _TileColors.teal(dark),
         label: s.t('student.home.homework'),
         value: f.number(homework.length),
         unit: homework.isEmpty ? null : s.t('student.home.due'),
@@ -207,8 +203,8 @@ class _TodayTiles extends ConsumerWidget {
         onTap: onOpenHomework,
       ),
       _InfoTile(
-        icon: Icons.star_rounded,
-        color: _TileColors.purple(dark),
+        icon: Icons.star_outline_rounded,
+        color: _TileColors.teal(dark),
         label: s.t('student.home.grades'),
         value: grades == null ? '—' : f.number(grades.overallPercent.round()),
         unit: grades == null ? null : '%',
@@ -218,13 +214,13 @@ class _TodayTiles extends ConsumerWidget {
                 values: [
                   for (final x in grades.subjects.take(6)) x.averagePercent,
                 ],
-                color: _TileColors.purple(dark),
+                color: _TileColors.teal(dark),
               ),
         onTap: onOpenGrades,
       ),
       _InfoTile(
-        icon: Icons.emoji_events,
-        color: StudentWarm.text(context),
+        icon: Icons.emoji_events_outlined,
+        color: _TileColors.teal(dark),
         label: s.t('student.home.badges'),
         value: f.number(badges?.length ?? dash.achievementCount),
         footer: badges == null || badges.isEmpty
@@ -240,7 +236,7 @@ class _TodayTiles extends ConsumerWidget {
         onTap: () => open(const BadgesScreen()),
       ),
       _InfoTile(
-        icon: Icons.bolt,
+        icon: Icons.bolt_outlined,
         color: _TileColors.teal(dark),
         label: s.f('student.home.level', {'n': f.number(dash.level)}),
         value: f.number(dash.totalPoints),

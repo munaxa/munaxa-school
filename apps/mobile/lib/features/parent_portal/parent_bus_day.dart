@@ -9,13 +9,14 @@ import '../bus/bus_providers.dart';
 import '../student/student_ui.dart';
 import 'parent_ui.dart';
 
-/// What the bus ticked for this child today (got on, at school, got off, not here).
-final childBusTodayProvider = FutureProvider.autoDispose.family<List<BusDayEvent>, String>((
+/// What the bus ticked for this child today (got on, at school, got off, not here); null when
+/// the child has no bus.
+final childBusTodayProvider = FutureProvider.autoDispose.family<List<BusDayEvent>?, String>((
   ref,
   studentId,
 ) async {
   final view = await ref.watch(busApiProvider).childBus(studentId);
-  return view.assigned ? view.today : const [];
+  return view.assigned ? view.today : null;
 });
 
 /// The days a parent said this child will not ride.

@@ -300,7 +300,7 @@ class DriverStatusChip extends StatelessWidget {
   }
 }
 
-/// One trip in the trip switch: gold when picked.
+/// One trip in the trip switch: white when picked, frosted glass otherwise (owner video, 29 Dec 2026).
 class DriverTripPill extends StatelessWidget {
   const DriverTripPill({
     super.key,
@@ -323,10 +323,10 @@ class DriverTripPill extends StatelessWidget {
       button: true,
       selected: selected,
       child: Material(
-        color: selected ? DriverColors.gold : Colors.transparent,
+        color: selected ? Colors.white : Colors.white.withValues(alpha: 0.14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: selected ? BorderSide.none : BorderSide(color: Colors.white.withValues(alpha: 0.3)),
+          side: selected ? BorderSide.none : BorderSide(color: Colors.white.withValues(alpha: 0.22)),
         ),
         child: InkWell(
           onTap: onTap,
