@@ -130,7 +130,7 @@ void main() {
       passkeysPage('ar').toString(),
       'https://id.test.munaxa.com/api/auth/passkeys?lang=ar&product=school',
     );
-    expect(privacyPolicyPage('ar').toString(), 'https://www.munaxa.com/privacy/school-app#arabic');
+    expect(privacyPolicyPage('ar').toString(), 'https://www.munaxa.com/privacy');
     expect(deleteAccountPage('en').toString(), 'https://www.munaxa.com/delete-account');
   });
 }
