@@ -262,7 +262,6 @@ class _PeriodStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final warm = TeacherColors.warm(context);
     final boxes = <Widget>[
       for (final l in lessons)
         Builder(
@@ -270,9 +269,8 @@ class _PeriodStrip extends StatelessWidget {
             final st = stateOf(l);
             final now = st == _LessonState.now;
             final done = st == _LessonState.done;
-            final fg = now
-                ? TeacherColors.onWarm
-                : Colors.white.withValues(alpha: done ? 0.7 : 0.88);
+            // One main colour (owner video, 29 Dec 2026): the period on now is white, the rest glass.
+            final fg = now ? TeacherColors.onWarm : Colors.white.withValues(alpha: done ? 0.7 : 0.88);
             final crossed = st == _LessonState.cancelled ? TextDecoration.lineThrough : null;
             return Opacity(
               opacity: st == _LessonState.cancelled ? 0.45 : 1,
@@ -280,13 +278,9 @@ class _PeriodStrip extends StatelessWidget {
                 width: 52,
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 decoration: BoxDecoration(
-                  color: now
-                      ? warm
-                      : (done ? Colors.white.withValues(alpha: 0.18) : Colors.transparent),
+                  color: now ? Colors.white : Colors.white.withValues(alpha: done ? 0.08 : 0.14),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: now || done ? Colors.transparent : Colors.white.withValues(alpha: 0.28),
-                  ),
+                  border: Border.all(color: now ? Colors.transparent : Colors.white.withValues(alpha: 0.22)),
                 ),
                 child: Column(
                   children: [
@@ -415,7 +409,7 @@ class _NowCard extends ConsumerWidget {
             ThinBar(
               value: progress,
               height: 6,
-              color: TeacherColors.warm(context),
+              color: Colors.white,
               background: Colors.white.withValues(alpha: 0.2),
             ),
           ],
@@ -543,7 +537,7 @@ class _LessonList extends ConsumerWidget {
                 height: 28,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: now ? TeacherColors.warm(context) : TeacherColors.fill(context),
+                  color: now ? TeacherColors.tint(context) : TeacherColors.fill(context),
                   shape: BoxShape.circle,
                 ),
                 child: Text(
@@ -551,7 +545,7 @@ class _LessonList extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: now ? TeacherColors.onWarm : muted,
+                    color: now ? Colors.white : muted,
                   ),
                 ),
               ),
