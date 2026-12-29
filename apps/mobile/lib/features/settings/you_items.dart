@@ -9,10 +9,9 @@ import '../auth/staff_sign_in_controller.dart';
 import 'family_password_screen.dart';
 import 'locale_controller.dart';
 import 'staff_password_screen.dart';
-import 'two_step_screen.dart';
 
 /// The You tab's shared rows for all four School apps (Parent, Student, Teacher, Driver), as in the
-/// Work app's You tab: Security (password, two-step, passkeys, how to delete my account, privacy
+/// Work app's You tab: Security (password, passkeys, how to delete my account, privacy
 /// policy) and Settings (language, appearance). Each app draws them with its own row widget, so
 /// every app keeps its own look.
 
@@ -76,8 +75,8 @@ Future<void> _open(BuildContext context, Uri uri, String failed) async {
 void _push(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
-/// Security: change password, two-step and passkeys (staff, Munaxa sign-in), how to delete my
-/// account, and the privacy policy.
+/// Security: change password, passkeys (staff, Munaxa sign-in), how to delete my account, and the
+/// privacy policy. No two-step setting in School (owner, 29 Dec 2026: School needs no two-step).
 List<YouItem> youSecurityItems(BuildContext context, WidgetRef ref) {
   final s = ref.watch(stringsProvider);
   final staff = ref.watch(identityFormProvider) != null;
@@ -92,14 +91,6 @@ List<YouItem> youSecurityItems(BuildContext context, WidgetRef ref) {
       onTap: () =>
           _push(context, staff ? const StaffPasswordScreen() : const FamilyPasswordScreen()),
     ),
-    if (staff)
-      YouItem(
-        key: const ValueKey('you-two-step'),
-        icon: Icons.key_rounded,
-        color: const Color(0xFF248A3D),
-        title: s.t('twoStep.title'),
-        onTap: () => _push(context, const TwoStepScreen()),
-      ),
     if (passkeys != null)
       YouItem(
         key: const ValueKey('you-passkeys'),

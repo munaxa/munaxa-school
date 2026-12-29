@@ -9,7 +9,7 @@ import 'teacher_class_detail_screen.dart';
 import 'teacher_providers.dart';
 import 'teacher_ui.dart';
 
-/// You: the teacher's name and subjects, their classes, security (Munaxa password, two-step,
+/// You: the teacher's name and subjects, their classes, security (Munaxa password,
 /// passkeys, how to delete my account, privacy), settings (language, appearance, fingerprint or
 /// face sign-in), Sign out and the version.
 class TeacherAccountTab extends ConsumerWidget {

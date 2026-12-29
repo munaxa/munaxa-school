@@ -96,9 +96,7 @@ void main() {
     expect(find.text('كيف أحذف حسابي'), findsOneWidget);
   });
 
-  testWidgets('Teacher You: Munaxa password, two-step and passkeys in School colours', (
-    tester,
-  ) async {
+  testWidgets('Teacher You: Munaxa password and passkeys, no two-step', (tester) async {
     AppConfig.init(
       const AppConfig(
         flavor: Flavor.teacher,
@@ -121,7 +119,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Change password'), findsOneWidget);
-    expect(find.text('Two-step verification'), findsOneWidget);
+    // School has no two-step setting (owner, 29 Dec 2026).
+    expect(find.text('Two-step verification'), findsNothing);
     expect(find.text('Passkeys'), findsOneWidget);
     expect(find.text('How to delete my account'), findsOneWidget);
     expect(find.text('Privacy policy'), findsOneWidget);
