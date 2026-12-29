@@ -20,11 +20,7 @@ class ParentYouTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
     final children = ref.watch(childrenProvider).valueOrNull ?? const [];
-    final selected = ref.watch(selectedChildIdProvider);
-    final dash = ref.watch(childDashboardProvider).valueOrNull;
     final isAr = ref.watch(localeProvider).languageCode == 'ar';
-    final owed = double.tryParse(dash?.outstandingBalance ?? '') ?? 0;
-    final name = childFirstName(ref);
 
     return ParentTealPage(
       title: s.t('parent.tab.you'),
@@ -32,7 +28,7 @@ class ParentYouTab extends ConsumerWidget {
       bell: false,
       onRefresh: () async {
         ref.invalidate(childrenProvider);
-        ref.invalidate(childDashboardProvider);
+        ref.invalidate(childDashboardForProvider);
       },
       slivers: [
         SliverToBoxAdapter(
@@ -42,34 +38,27 @@ class ParentYouTab extends ConsumerWidget {
               StudentSectionTitle(title: s.t('parent.you.children')),
               if (children.isEmpty)
                 StudentQuiet(text: s.t('empty.noChildren'))
-              else
+              else ...[
                 StudentPanelRows(
                   children: [
                     for (final c in children)
                       ParentRow(
+                        key: ValueKey('you-child-${c.studentId}'),
                         leading: ChildAvatar(name: isAr ? c.firstNameAr : c.firstNameEn, size: 30),
                         title: isAr ? '${c.firstNameAr} ${c.lastNameAr}' : '${c.firstNameEn} ${c.lastNameEn}',
-                        subtitle: c.studentId == selected ? s.t('parent.you.showing') : null,
-                        trailing: c.studentId == selected
-                            ? Icon(Icons.check_rounded, color: studentAccent(context))
-                            : null,
                         chevron: false,
-                        onTap: () => ref.read(selectedChildIdProvider.notifier).state = c.studentId,
                       ),
                   ],
                 ),
-              if (dash != null) ...[
                 StudentSectionTitle(title: s.t('parent.you.money')),
                 StudentPanelRows(
                   children: [
-                    ParentRow(
-                      icon: Icons.account_balance_wallet_outlined,
-                      iconColor: StudentWarm.of(context),
-                      title: s.f('parent.you.feesFor', {'name': name}),
-                      subtitle: owed > 0
-                          ? s.f('parent.home.feesOwed', {'amount': dash.outstandingBalance})
-                          : s.t('parent.you.nothingOwed'),
-                    ),
+                    for (final c in children)
+                      _ChildFeesRow(
+                        key: ValueKey('you-fees-${c.studentId}'),
+                        studentId: c.studentId,
+                        name: isAr ? c.firstNameAr : c.firstNameEn,
+                      ),
                   ],
                 ),
               ],
@@ -107,6 +96,35 @@ class ParentYouTab extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One child's fees under Money: what is owed, or nothing to pay.
+class _ChildFeesRow extends ConsumerWidget {
+  const _ChildFeesRow({super.key, required this.studentId, required this.name});
+
+  final String studentId;
+  final String name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final dash = ref.watch(childDashboardForProvider(studentId));
+    final balance = dash.valueOrNull?.outstandingBalance;
+    final owed = double.tryParse(balance ?? '') ?? 0;
+    return ParentRow(
+      icon: Icons.account_balance_wallet_outlined,
+      iconColor: StudentWarm.of(context),
+      title: s.f('parent.you.feesFor', {'name': name}),
+      subtitle: dash.isLoading
+          ? '…'
+          : dash.hasError || dash.valueOrNull == null
+              ? s.t('parent.you.feesUnknown')
+              : owed > 0
+                  ? s.f('parent.home.feesOwed', {'amount': balance!})
+                  : s.t('parent.you.nothingOwed'),
+      chevron: false,
     );
   }
 }

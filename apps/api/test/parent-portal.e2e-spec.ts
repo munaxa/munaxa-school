@@ -1,6 +1,6 @@
 /**
  * End-to-end tests for the Parent Portal (Phase 11) against a real PostgreSQL:
- * leave/absence requests + staff approval, PTM slot booking with capacity, the document
+ * leave/absence requests + staff approval, no meeting booking, the document
  * vault, the multi-child switcher + dashboard, and — critically — row-scoping a parent to
  * their own linked children (rejecting access to non-linked students), plus RBAC.
  */
@@ -24,7 +24,6 @@ describe('Parent Portal (e2e)', () => {
   let parentToken: string; // linked to child1 + child2
   let otherParentToken: string; // linked to child3
 
-  let teacherId: string;
   let child1: string;
   let child2: string;
   let child3: string;
@@ -68,17 +67,6 @@ describe('Parent Portal (e2e)', () => {
       void admin;
       const parentUser = await mkUser('parent@pp.example', RoleKey.Parent);
       const otherParentUser = await mkUser('other@pp.example', RoleKey.Parent);
-
-      const teacher = await tx.teacher.create({
-        data: {
-          tenantId: TENANT,
-          firstNameEn: 'Tina',
-          lastNameEn: 'Teacher',
-          firstNameAr: 'تينا',
-          lastNameAr: 'معلمة',
-        },
-      });
-      teacherId = teacher.id;
 
       const parentProfile = await tx.parent.create({
         data: {
@@ -237,55 +225,14 @@ describe('Parent Portal (e2e)', () => {
       .expect(400);
   });
 
-  // ---- PTM booking -----------------------------------------------------------
-  let slotId: string;
-  it('lets staff open a PTM slot and a parent book it for their child', async () => {
-    const slot = await http()
-      .post('/api/v1/ptm/slots')
-      .set(auth(adminToken))
-      .send({
-        teacherId,
-        startsAt: '2026-07-10T09:00:00.000Z',
-        endsAt: '2026-07-10T09:15:00.000Z',
-        location: 'Room 1',
-        capacity: 1,
-      })
-      .expect(201);
-    slotId = slot.body.id;
-
-    const booking = await http()
-      .post('/api/v1/ptm/bookings')
-      .set(auth(parentToken))
-      .send({ slotId, studentId: child1 })
-      .expect(201);
-    expect(booking.body.status).toBe('BOOKED');
-  });
-
-  it('returns 409 when booking a full slot and 403 for a non-linked child', async () => {
-    await http()
-      .post('/api/v1/ptm/bookings')
-      .set(auth(otherParentToken))
-      .send({ slotId, studentId: child3 })
-      .expect(409); // capacity exhausted / slot no longer OPEN
-
-    // A parent cannot book for a child that is not theirs.
+  // ---- No meetings (owner, 29 Dec 2026) --------------------------------------
+  it('has no parent-teacher meeting booking any more', async () => {
+    await http().get('/api/v1/ptm/slots').set(auth(parentToken)).expect(404);
     await http()
       .post('/api/v1/ptm/bookings')
       .set(auth(parentToken))
-      .send({ slotId, studentId: child3 })
-      .expect(403);
-  });
-
-  it('blocks parents from creating PTM slots (RBAC)', async () => {
-    await http()
-      .post('/api/v1/ptm/slots')
-      .set(auth(parentToken))
-      .send({
-        teacherId,
-        startsAt: '2026-07-11T09:00:00.000Z',
-        endsAt: '2026-07-11T09:15:00.000Z',
-      })
-      .expect(403);
+      .send({ slotId: 'x', studentId: child1 })
+      .expect(404);
   });
 
   // ---- Document vault --------------------------------------------------------

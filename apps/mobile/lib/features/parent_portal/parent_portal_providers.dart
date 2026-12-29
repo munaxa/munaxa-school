@@ -26,19 +26,14 @@ final childDashboardProvider = FutureProvider<ChildDashboard?>((ref) async {
   return ref.watch(parentPortalApiProvider).dashboard(studentId);
 });
 
+/// Dashboard of one child by id (You tab lists every child's fees).
+final childDashboardForProvider = FutureProvider.family<ChildDashboard?, String>((ref, studentId) async {
+  return ref.watch(parentPortalApiProvider).dashboard(studentId);
+});
+
 /// Leave/absence requests for the parent's children.
 final leaveRequestsProvider = FutureProvider<List<LeaveRequest>>((ref) async {
   return ref.watch(parentPortalApiProvider).leaveRequests();
-});
-
-/// Open PTM slots available to book.
-final openPtmSlotsProvider = FutureProvider<List<PtmSlot>>((ref) async {
-  return ref.watch(parentPortalApiProvider).openSlots();
-});
-
-/// The parent's PTM bookings.
-final ptmBookingsProvider = FutureProvider<List<PtmBooking>>((ref) async {
-  return ref.watch(parentPortalApiProvider).myBookings();
 });
 
 /// Vault documents for the selected child.
@@ -48,7 +43,7 @@ final childDocumentsProvider = FutureProvider<List<VaultDocument>>((ref) async {
   return ref.watch(parentPortalApiProvider).documents(studentId);
 });
 
-/// Which folder of the Requests tab is open (0 Leave, 1 Meetings, 2 Documents), so Home's quick
+/// Which folder of the Requests tab is open (0 Leave, 1 Documents), so Home's quick
 /// actions can open the right one.
 final parentRequestsFolderProvider = StateProvider<int>((ref) => 0);
 

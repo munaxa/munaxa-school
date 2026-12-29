@@ -22,19 +22,32 @@ export function distanceMetres(a: LatLng, b: LatLng): number {
   return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** Closer than this to the approved place, a parent's point takes their waiting change back. */
+export const SAME_PLACE_M = 5;
+
 export type ParentMove =
-  /** Saved and used at once (the office is shown that the parent changed it). */
-  | { kind: 'apply' }
-  /** No office point yet: saved, but waits for the office to confirm before drivers see it. */
+  /** Saved as a change waiting for the school (owner, 29 Dec 2026: every parent change waits). */
   | { kind: 'pending' }
+  /** Back on the place the school approved: the waiting change is taken back. */
+  | { kind: 'withdraw' }
   /** Further than 2 km from the office's point: refused. */
   | { kind: 'too_far'; metres: number };
 
-/** What happens to a parent's new home point, given the office's saved point (the anchor). */
-export function parentMove(anchor: LatLng | null, next: LatLng): ParentMove {
-  if (!anchor) return { kind: 'pending' };
-  const metres = distanceMetres(anchor, next);
-  return metres <= MAX_PARENT_MOVE_M ? { kind: 'apply' } : { kind: 'too_far', metres };
+/**
+ * What happens to a parent's new home point, given the office's point (the anchor, 2 km limit)
+ * and the place drivers use now (`approved`, null while nothing is approved).
+ */
+export function parentMove(
+  anchor: LatLng | null,
+  approved: LatLng | null,
+  next: LatLng,
+): ParentMove {
+  if (anchor) {
+    const metres = distanceMetres(anchor, next);
+    if (metres > MAX_PARENT_MOVE_M) return { kind: 'too_far', metres };
+  }
+  if (approved && distanceMetres(approved, next) < SAME_PLACE_M) return { kind: 'withdraw' };
+  return { kind: 'pending' };
 }
 
 /** A shared stop on a route, in the office's order. */
