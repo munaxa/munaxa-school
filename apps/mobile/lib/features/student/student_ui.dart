@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/tokens.dart';
 import '../communication/messages_screen.dart';
-import '../settings/app_lock_widgets.dart';
 import '../settings/locale_toggle.dart';
+import 'student_you_screen.dart';
 
 /// Shared look of the Student app's tabs: a large title with the messages bell, the language
 /// switch and the account menu on its line, grouped panels, and the warm accent.
@@ -236,7 +236,7 @@ class _StudentTealPageState extends State<StudentTealPage> {
           SizedBox(width: 6),
           LocaleToggleButton(),
           SizedBox(width: 6),
-          AccountMenuButton(),
+          StudentYouButton(),
         ],
       ),
     );
@@ -450,7 +450,7 @@ class StudentPageHeader extends StatelessWidget {
           ),
           const MessagesBellButton(),
           const LocaleToggleButton(),
-          const AccountMenuButton(),
+          const StudentYouButton(),
         ],
       ),
     );

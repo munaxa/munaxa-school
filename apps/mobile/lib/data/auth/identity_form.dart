@@ -130,6 +130,18 @@ class IdentityForm {
   Future<AccountAnswer> newRecoveryCodes(String accessToken) =>
       _account('account/two-step/recovery-codes', accessToken: accessToken, body: {});
 
+  /// Change my Munaxa password (Identity `account/password`): the current one, then the new one.
+  /// Every Identity session of the account ends; School's own session on this phone does not.
+  Future<AccountAnswer> changePassword(
+    String accessToken, {
+    required String currentPassword,
+    required String newPassword,
+  }) => _account(
+    'account/password',
+    accessToken: accessToken,
+    body: {'current_password': currentPassword, 'new_password': newPassword},
+  );
+
   Future<AccountAnswer> _account(
     String route, {
     String? accessToken,
