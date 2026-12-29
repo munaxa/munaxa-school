@@ -26,6 +26,11 @@ final childDashboardProvider = FutureProvider<ChildDashboard?>((ref) async {
   return ref.watch(parentPortalApiProvider).dashboard(studentId);
 });
 
+/// Dashboard of one child by id (You tab lists every child's fees).
+final childDashboardForProvider = FutureProvider.family<ChildDashboard?, String>((ref, studentId) async {
+  return ref.watch(parentPortalApiProvider).dashboard(studentId);
+});
+
 /// Leave/absence requests for the parent's children.
 final leaveRequestsProvider = FutureProvider<List<LeaveRequest>>((ref) async {
   return ref.watch(parentPortalApiProvider).leaveRequests();
