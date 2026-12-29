@@ -9,6 +9,7 @@ import 'package:munaxa_mobile/features/auth/auth_controller.dart';
 import 'package:munaxa_mobile/features/auth/auth_providers.dart';
 import 'package:munaxa_mobile/core/config/flavor.dart';
 import 'package:munaxa_mobile/data/bus/bus_api.dart';
+import 'package:munaxa_mobile/features/bus/bus_map.dart';
 import 'package:munaxa_mobile/features/bus/family_bus_tab.dart';
 import 'package:munaxa_mobile/features/driver/driver_shell.dart';
 import 'package:munaxa_mobile/features/driver/driver_trip_controller.dart';
@@ -198,8 +199,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('On the way'), findsOneWidget);
       expect(find.textContaining('Updated'), findsOneWidget);
-      expect(find.text('Gate 3, Khalda'), findsOneWidget);
+      // The card starts small so the map stays clear: bus and distance only.
       expect(find.textContaining('from your stop'), findsOneWidget);
+      expect(find.text('Gate 3, Khalda'), findsNothing);
+      // The road from the bus to the family's own stop is on the map.
+      final map = tester.widget<SampleBusMap>(find.byType(SampleBusMap));
+      expect(map.data.path, hasLength(9));
+      expect(map.data.path.last.lat, 31.985);
+      expect(find.byTooltip('Show the bus and stop'), findsOneWidget);
+      // A tap opens the details.
+      await tester.tap(find.textContaining('from your stop'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gate 3, Khalda'), findsOneWidget);
       expect(fake.requests.single.queryParameters, {'studentId': 'kid-1'});
       await tester.pumpWidget(const SizedBox());
     });

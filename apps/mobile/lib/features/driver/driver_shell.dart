@@ -210,7 +210,13 @@ class _MapCard extends ConsumerWidget {
             height: path.isEmpty ? 200 : 300,
             child: mapBuilder(
               context,
-              BusMapData(stops: stops, bus: me, busHeading: heading, path: path),
+              BusMapData(
+                stops: stops,
+                bus: me,
+                busHeading: heading,
+                path: path,
+                recentreLabel: s.t('driver.recentre'),
+              ),
             ),
           ),
         ),

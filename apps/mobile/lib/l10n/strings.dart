@@ -1091,6 +1091,9 @@ const Map<String, Map<String, String>> _catalog = {
     'en': 'Bus tracking is not turned on at your school.',
     'ar': 'تتبّع الحافلات غير مفعّل في مدرستك.',
   },
+  'bus.recentre': {'en': 'Show the bus and stop', 'ar': 'إظهار الحافلة والمحطة'},
+  'bus.showDetails': {'en': 'Show details', 'ar': 'إظهار التفاصيل'},
+  'bus.hideDetails': {'en': 'Hide details', 'ar': 'إخفاء التفاصيل'},
   'bus.privacy': {
     'en': 'The bus location is shared only during a trip.',
     'ar': 'يُشارَك موقع الحافلة أثناء الرحلة فقط.',
@@ -1100,6 +1103,7 @@ const Map<String, Map<String, String>> _catalog = {
   'driver.hello': {'en': 'Hello, {name}', 'ar': 'مرحبًا، {name}'},
   'driver.goodMorning': {'en': 'Good morning, {name}', 'ar': 'صباح الخير، {name}'},
   'driver.goodAfternoon': {'en': 'Good afternoon, {name}', 'ar': 'مساء الخير، {name}'},
+  'driver.recentre': {'en': 'Show the bus and stops', 'ar': 'إظهار الحافلة والمحطات'},
   'driver.tab.trip': {'en': 'Trip', 'ar': 'الرحلة'},
   'driver.tab.route': {'en': 'Route', 'ar': 'المسار'},
   'driver.tab.you': {'en': 'You', 'ar': 'أنت'},

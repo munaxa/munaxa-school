@@ -29,12 +29,22 @@ class LivePosition {
 
 /// An open trip: the only time a bus's position is shared.
 class LiveTrip {
-  const LiveTrip({required this.id, required this.startedAt, this.tripRound, this.position});
+  const LiveTrip({
+    required this.id,
+    required this.startedAt,
+    this.tripRound,
+    this.position,
+    this.road = const [],
+  });
 
   final String id;
   final int? tripRound;
   final DateTime startedAt;
   final LivePosition? position;
+
+  /// The road from the bus to this family's own stop, as (lat, lng) pairs (empty: none known).
+  /// The school sends only this part of the driver's path: no other stops, nothing past ours.
+  final List<(double, double)> road;
 
   factory LiveTrip.fromJson(Map<String, dynamic> json) => LiveTrip(
     id: json['tripId'] as String,
@@ -43,6 +53,10 @@ class LiveTrip {
     position: json['position'] == null
         ? null
         : LivePosition.fromJson(json['position'] as Map<String, dynamic>),
+    road: [
+      for (final p in json['road'] as List<dynamic>? ?? const [])
+        if (p is List && p.length >= 2) ((p[1] as num).toDouble(), (p[0] as num).toDouble()),
+    ],
   );
 }
 
@@ -78,8 +92,7 @@ class BusStopInfo {
   bool get hasLocation => lat != null && lng != null;
 
   /// The child's first name for a home, in [lang].
-  String? homeOf(String lang) =>
-      lang == 'ar' && (homeOfAr ?? '').isNotEmpty ? homeOfAr : homeOfEn;
+  String? homeOf(String lang) => lang == 'ar' && (homeOfAr ?? '').isNotEmpty ? homeOfAr : homeOfEn;
 
   BusStopInfo withHomeOf(String? en, String? ar) => BusStopInfo(
     name: name,

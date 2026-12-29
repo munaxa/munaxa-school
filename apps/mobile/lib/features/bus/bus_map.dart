@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
@@ -7,10 +9,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 /// Munaxa's own map (munaxa-platform infra/maps): one OpenStreetMap file in the PMTiles format with
 /// its styles, fonts and icons, on maps.munaxa.com. No outside map service is called. Change the
 /// host with --dart-define=MAP_BASE_URL=https://….
-const mapBaseUrl = String.fromEnvironment(
-  'MAP_BASE_URL',
-  defaultValue: 'https://maps.munaxa.com',
-);
+const mapBaseUrl = String.fromEnvironment('MAP_BASE_URL', defaultValue: 'https://maps.munaxa.com');
 
 /// The style for the app's theme and language (Arabic labels in Arabic, English otherwise).
 String mapStyleUrl({required bool dark, required String languageCode}) {
@@ -38,11 +37,17 @@ class BusMapData {
     this.busFresh = true,
     this.bottomInset = 0,
     this.path = const [],
+    this.recentreLabel,
   });
+
+  /// Tooltip of the round button that brings the bus and stop back into view after the user
+  /// moved or zoomed the map (no button when null).
+  final String? recentreLabel;
 
   final MapPoint? bus;
 
-  /// The road path ahead (Driver app directions), drawn as a line.
+  /// The road path ahead, drawn as a line: the Driver app's directions, or for a family only the
+  /// road from the bus to their own stop.
   final List<MapPoint> path;
 
   /// Height (logical pixels) covered by a card at the bottom: points are kept above it.
@@ -91,6 +96,7 @@ class _LiveBusMapState extends State<LiveBusMap> {
   Circle? _busHalo;
   Circle? _stop;
   final List<Circle> _stops = [];
+  Line? _pathCasing;
   Line? _path;
   String _drawnPath = '';
 
@@ -115,27 +121,46 @@ class _LiveBusMapState extends State<LiveBusMap> {
         '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
     final d = widget.data;
 
-    // The road path ahead, under the dots.
+    // The road path ahead, under the dots: a light casing so it reads on any street colour.
     final pathKey = d.path.isEmpty
         ? ''
         : '${d.path.length}:${d.path.first.lat},${d.path.first.lng}:${d.path.last.lat},${d.path.last.lng}';
+    final firstPath = _drawnPath.isEmpty && pathKey.isNotEmpty;
     if (pathKey != _drawnPath) {
       _drawnPath = pathKey;
-      if (_path != null) await c.removeLine(_path!);
-      _path = null;
-      if (d.path.length > 1) {
+      final geometry = [for (final p in d.path) LatLng(p.lat, p.lng)];
+      if (d.path.length < 2) {
+        if (_path != null) await c.removeLine(_path!);
+        if (_pathCasing != null) await c.removeLine(_pathCasing!);
+        _path = null;
+        _pathCasing = null;
+      } else if (_path != null && _pathCasing != null) {
+        await c.updateLine(_pathCasing!, LineOptions(geometry: geometry));
+        await c.updateLine(_path!, LineOptions(geometry: geometry));
+      } else {
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        _pathCasing = await c.addLine(
+          LineOptions(
+            geometry: geometry,
+            lineColor: dark ? '#0B1416' : '#FFFFFF',
+            lineWidth: 9,
+            lineOpacity: 0.9,
+            lineJoin: 'round',
+          ),
+        );
         _path = await c.addLine(
           LineOptions(
-            geometry: [for (final p in d.path) LatLng(p.lat, p.lng)],
+            geometry: geometry,
             lineColor: hex(scheme.primary),
             lineWidth: 5,
-            lineOpacity: 0.75,
+            lineOpacity: 0.95,
             lineJoin: 'round',
           ),
         );
       }
     }
-        // Other stops (driver view): small dots.
+    if (firstPath) fit = true;
+    // Other stops (driver view): small dots.
     if (_stops.isEmpty && d.stops.isNotEmpty) {
       for (final s in d.stops) {
         _stops.add(
@@ -198,7 +223,7 @@ class _LiveBusMapState extends State<LiveBusMap> {
     final c = _controller;
     if (c == null) return;
     final d = widget.data;
-    final points = [if (d.bus != null) d.bus!, if (d.stop != null) d.stop!, ...d.stops];
+    final points = [if (d.bus != null) d.bus!, if (d.stop != null) d.stop!, ...d.stops, ...d.path];
     if (points.isEmpty) return;
     if (points.length == 1) {
       await c.animateCamera(CameraUpdate.newLatLngZoom(LatLng(points[0].lat, points[0].lng), 15));
@@ -226,7 +251,15 @@ class _LiveBusMapState extends State<LiveBusMap> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final centre = _centre ?? const MapPoint(31.9539, 35.9106); // Amman until a point is known
-    return MapLibreMap(
+    final map = MapLibreMap(
+      // The map takes every touch on it: one finger moves it, two fingers zoom, even inside a
+      // page that scrolls (owner, 29 Dec 2026). The page still scrolls from outside the map.
+      gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{
+        Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+      },
+      scrollGesturesEnabled: true,
+      zoomGesturesEnabled: true,
+      doubleClickZoomEnabled: true,
       styleString: mapStyleUrl(
         dark: dark,
         languageCode: Localizations.localeOf(context).languageCode,
@@ -236,12 +269,58 @@ class _LiveBusMapState extends State<LiveBusMap> {
       rotateGesturesEnabled: false,
       tiltGesturesEnabled: false,
       compassEnabled: false,
-      attributionButtonPosition: AttributionButtonPosition.bottomLeft,
+      // Top corner at the reading start, away from the card below and the button at the end.
+      attributionButtonPosition: Directionality.of(context) == TextDirection.rtl
+          ? AttributionButtonPosition.topRight
+          : AttributionButtonPosition.topLeft,
       onMapCreated: (c) => _controller = c,
       onStyleLoadedCallback: () {
         _styleReady = true;
         _sync();
       },
+    );
+    final label = widget.data.recentreLabel;
+    if (label == null) return map;
+    return Stack(
+      children: [
+        Positioned.fill(child: map),
+        PositionedDirectional(
+          top: 12,
+          end: 12,
+          child: RecentreButton(label: label, onTap: _fit),
+        ),
+      ],
+    );
+  }
+}
+
+/// The small round button that brings the bus and the stop back into view.
+class RecentreButton extends StatelessWidget {
+  const RecentreButton({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: scheme.surface,
+        shape: const CircleBorder(),
+        elevation: 3,
+        shadowColor: const Color(0x40000000),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(Icons.my_location_rounded, size: 22, color: scheme.primary),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -257,6 +336,22 @@ class SampleBusMap extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final label = data.recentreLabel;
+    final painted = _painted(scheme, dark);
+    if (label == null) return painted;
+    return Stack(
+      children: [
+        Positioned.fill(child: painted),
+        PositionedDirectional(
+          top: 12,
+          end: 12,
+          child: RecentreButton(label: label, onTap: () {}),
+        ),
+      ],
+    );
+  }
+
+  Widget _painted(ColorScheme scheme, bool dark) {
     return CustomPaint(
       painter: _SampleMapPainter(
         data: data,
@@ -266,6 +361,7 @@ class SampleBusMap extends StatelessWidget {
         park: dark ? const Color(0xFF1F3329) : const Color(0xFFD9EAD3),
         water: dark ? const Color(0xFF15303A) : const Color(0xFFCFE3EE),
         accent: scheme.primary,
+        casing: dark ? const Color(0xFF0B1416) : Colors.white,
       ),
       child: const SizedBox.expand(),
     );
@@ -281,10 +377,11 @@ class _SampleMapPainter extends CustomPainter {
     required this.park,
     required this.water,
     required this.accent,
+    required this.casing,
   });
 
   final BusMapData data;
-  final Color land, road, roadEdge, park, water, accent;
+  final Color land, road, roadEdge, park, water, accent, casing;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -362,10 +459,20 @@ class _SampleMapPainter extends CustomPainter {
       canvas.drawPath(
         road,
         Paint()
-          ..color = accent.withValues(alpha: 0.75)
+          ..color = casing.withValues(alpha: 0.9)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 9
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawPath(
+        road,
+        Paint()
+          ..color = accent.withValues(alpha: 0.95)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 5
-          ..strokeJoin = StrokeJoin.round,
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round,
       );
     } else if (data.stops.length > 1) {
       final path = Path()..moveTo(at(data.stops.first).dx, at(data.stops.first).dy);

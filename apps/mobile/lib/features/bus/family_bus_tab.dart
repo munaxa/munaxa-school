@@ -21,7 +21,12 @@ class FamilyBusTab extends ConsumerStatefulWidget {
     required this.loader,
     required this.loaderKey,
     this.active = true,
+    this.bottomSafeArea = true,
   });
+
+  /// Keep the card above the phone's bottom edge (a full-screen map). False when the map sits
+  /// inside a page, as on the Parent Bus tab.
+  final bool bottomSafeArea;
 
   final FamilyBusLoader loader;
 
@@ -122,19 +127,43 @@ class _FamilyBusTabState extends ConsumerState<FamilyBusTab> {
         body: s.t('bus.notAssignedHint'),
       );
     }
-    return BusStatusView(view: view, now: DateTime.now());
+    return BusStatusView(view: view, now: DateTime.now(), bottomSafeArea: widget.bottomSafeArea);
   }
 }
 
 /// The map with the status card over it. Public for tests and design screenshots.
-class BusStatusView extends ConsumerWidget {
-  const BusStatusView({super.key, required this.view, required this.now});
+///
+/// The card starts small (status, bus, distance) so the map stays clear; a tap opens the details
+/// (owner, 29 Dec 2026: "the card covers the map").
+class BusStatusView extends ConsumerStatefulWidget {
+  const BusStatusView({
+    super.key,
+    required this.view,
+    required this.now,
+    this.expanded = false,
+    this.bottomSafeArea = true,
+  });
+
+  /// See [FamilyBusTab.bottomSafeArea].
+  final bool bottomSafeArea;
 
   final FamilyBusView view;
   final DateTime now;
 
+  /// Start with the details open (screenshots).
+  final bool expanded;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BusStatusView> createState() => _BusStatusViewState();
+}
+
+class _BusStatusViewState extends ConsumerState<BusStatusView> {
+  late bool _expanded = widget.expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = widget.view;
+    final now = widget.now;
     final s = ref.watch(stringsProvider);
     final fmt = ref.watch(formatsProvider);
     final theme = Theme.of(context);
@@ -146,6 +175,9 @@ class BusStatusView extends ConsumerWidget {
     final stop = view.stop;
     final stopPoint = stop != null && stop.hasLocation ? MapPoint(stop.lat!, stop.lng!) : null;
     final busPoint = position == null ? null : MapPoint(position.lat, position.lng);
+    final road = [
+      for (final p in view.liveBus?.trip?.road ?? const <(double, double)>[]) MapPoint(p.$1, p.$2),
+    ];
 
     final _State state = view.liveBus == null
         ? _State.idle
@@ -186,7 +218,9 @@ class BusStatusView extends ConsumerWidget {
               busHeading: position?.heading,
               busFresh: state == _State.live,
               stop: stopPoint,
-              bottomInset: 300,
+              path: road,
+              bottomInset: _expanded ? 300 : 120,
+              recentreLabel: s.t('bus.recentre'),
             ),
           ),
         ),
@@ -196,142 +230,184 @@ class BusStatusView extends ConsumerWidget {
           bottom: 12,
           child: SafeArea(
             top: false,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surface,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x29000000), blurRadius: 24, offset: Offset(0, 8)),
-                ],
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+            bottom: widget.bottomSafeArea,
+            child: Material(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              elevation: 6,
+              shadowColor: const Color(0x40000000),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _StatusChip(
-                          state: state,
-                          label: switch (state) {
-                            _State.live => s.t('bus.onTheWay'),
-                            _State.stale => s.t('bus.waitingSignal'),
-                            _State.idle => s.t('bus.notOnTrip'),
-                          },
+                        Row(
+                          children: [
+                            _StatusChip(
+                              state: state,
+                              label: switch (state) {
+                                _State.live => s.t('bus.onTheWay'),
+                                _State.stale => s.t('bus.waitingSignal'),
+                                _State.idle => s.t('bus.notOnTrip'),
+                              },
+                            ),
+                            const Spacer(),
+                            if (updated != null)
+                              Text(
+                                updated,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            Tooltip(
+                              message: _expanded ? s.t('bus.hideDetails') : s.t('bus.showDetails'),
+                              child: Icon(
+                                _expanded
+                                    ? Icons.keyboard_arrow_down_rounded
+                                    : Icons.keyboard_arrow_up_rounded,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
-                        const Spacer(),
-                        if (updated != null)
+                        if (!_expanded) ...[
+                          const SizedBox(height: 8),
                           Text(
-                            updated,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                            [
+                              if (bus != null) bus.name,
+                              if (state == _State.idle)
+                                s.t('bus.notOnTripHint')
+                              else if (distance != null)
+                                distance,
+                            ].join(' · '),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    if (bus != null)
-                      Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: scheme.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(Icons.directions_bus_rounded, color: scheme.primary),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  bus.name,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  [
-                                    if (bus.label != null && bus.label!.isNotEmpty) bus.plateNumber,
-                                    if (view.routeName != null) view.routeName!,
-                                    round,
-                                  ].join(' · '),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
-                      ),
-                    if (state == _State.idle) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        s.t('bus.notOnTripHint'),
-                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                    if (stop != null) ...[
-                      const Divider(height: 28),
-                      Row(
-                        children: [
-                          Icon(Icons.place_rounded, color: scheme.primary, size: 22),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                        if (_expanded) ...[
+                          const SizedBox(height: 14),
+                          if (bus != null)
+                            Row(
                               children: [
-                                Text(
-                                  stop.home ? s.t('bus.pickedUpAt') : s.t('bus.yourStop'),
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: scheme.onSurfaceVariant,
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
+                                  child: Icon(Icons.directions_bus_rounded, color: scheme.primary),
                                 ),
-                                Text(
-                                  stop.home ? s.t('bus.yourHome') : stop.name,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  [
-                                    if (stop.pickupTime != null)
-                                      s.f('bus.pickupAt', {'t': stop.pickupTime!}),
-                                    if (distance != null) distance,
-                                  ].join(' · '),
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        bus.name,
+                                        style: theme.textTheme.titleMedium?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        [
+                                          if (bus.label != null && bus.label!.isNotEmpty)
+                                            bus.plateNumber,
+                                          if (view.routeName != null) view.routeName!,
+                                          round,
+                                        ].join(' · '),
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
+                          if (state == _State.idle) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              s.t('bus.notOnTripHint'),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                          if (stop != null) ...[
+                            const Divider(height: 28),
+                            Row(
+                              children: [
+                                Icon(Icons.place_rounded, color: scheme.primary, size: 22),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        stop.home ? s.t('bus.pickedUpAt') : s.t('bus.yourStop'),
+                                        style: theme.textTheme.labelMedium?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      Text(
+                                        stop.home ? s.t('bus.yourHome') : stop.name,
+                                        style: theme.textTheme.bodyLarge?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        [
+                                          if (stop.pickupTime != null)
+                                            s.f('bus.pickupAt', {'t': stop.pickupTime!}),
+                                          if (distance != null) distance,
+                                        ].join(' · '),
+                                        style: theme.textTheme.bodySmall?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.lock_outline_rounded,
+                                size: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  s.t('bus.privacy'),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Icon(Icons.lock_outline_rounded, size: 14, color: scheme.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            s.t('bus.privacy'),
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),

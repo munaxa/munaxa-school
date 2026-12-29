@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { BusTrip, BusTripEndReason, Prisma } from '@prisma/client';
+import { Prisma, type BusTrip, type BusTripEndReason } from '@prisma/client';
 import { TenantRepository } from '../../common/tenant.repository';
 import type { TxClient } from '../../prisma/tenant.helpers';
 import { TenantContextStore } from '../../prisma/tenant-context';
@@ -32,7 +32,9 @@ export type StartOutcome =
   | { kind: 'wrong_round' };
 
 export type PointsOutcome =
-  { kind: 'stored'; accepted: number; dropped: number } | { kind: 'not_found' } | { kind: 'ended' };
+  | { kind: 'stored'; accepted: number; dropped: number }
+  | { kind: 'not_found' }
+  | { kind: 'ended' };
 
 export type EndOutcome = { kind: 'ended'; trip: BusTrip } | { kind: 'not_found' };
 
@@ -50,6 +52,13 @@ const TRIP_LIVE_SELECT = {
 } satisfies Prisma.BusTripSelect;
 
 export type LiveTrip = Prisma.BusTripGetPayload<{ select: typeof TRIP_LIVE_SELECT }>;
+
+/** A family's view of an open trip: the live fields and the kept road path (cut in the service). */
+const TRIP_FAMILY_SELECT = {
+  ...TRIP_LIVE_SELECT,
+  roadAhead: true,
+  roadAheadAt: true,
+} satisfies Prisma.BusTripSelect;
 
 const PERSON_NAME = {
   firstNameEn: true,
@@ -540,6 +549,19 @@ export class BusTripRepository extends TenantRepository {
     });
   }
 
+  /**
+   * Keeps the Driver app's newest road path on the open trip, so families can see the road to
+   * their own stop without asking Amazon again. Nothing is kept on an ended trip.
+   */
+  saveRoadAhead(tripId: string, legs: { to: string; path: [number, number][] }[]): Promise<void> {
+    return this.run(async (tx) => {
+      await tx.busTrip.updateMany({
+        where: { id: tripId, ...OPEN },
+        data: { roadAhead: legs, roadAheadAt: new Date() },
+      });
+    });
+  }
+
   /** The children of an open trip for its driver or assistant. */
   tripRiders(
     employeeId: string,
@@ -992,7 +1014,7 @@ export class BusTripRepository extends TenantRepository {
           route: {
             select: { id: true, name: true, morningTime: true, round1Time: true, round2Time: true },
           },
-          stop: { select: { name: true, lat: true, lng: true, pickupTime: true } },
+          stop: { select: { id: true, name: true, lat: true, lng: true, pickupTime: true } },
         },
       });
       if (!assignment) return null;
@@ -1011,7 +1033,7 @@ export class BusTripRepository extends TenantRepository {
           plateNumber: true,
           label: true,
           tripRound: true,
-          trips: { where: OPEN, select: TRIP_LIVE_SELECT, take: 1 },
+          trips: { where: OPEN, select: TRIP_FAMILY_SELECT, take: 1 },
         },
       });
       return { assignment, home, buses };
@@ -1124,6 +1146,9 @@ export class BusTripRepository extends TenantRepository {
         lastHeading: null,
         anchorLat: null,
         anchorLng: null,
+        // The road path ran through the children's stops: it goes with the trip.
+        roadAhead: Prisma.DbNull,
+        roadAheadAt: null,
       },
     });
     await tx.bus.updateMany({

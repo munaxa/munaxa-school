@@ -11,9 +11,17 @@ import { NotificationEventBus } from '../../communication/engine/notification-ev
 import { NotificationEventType } from '../../communication/engine/notification-events';
 import { ParentScopeService } from '../../parent-portal/common/parent-scope.service';
 import { StudentScopeService } from '../../student-portal/common/student-scope.service';
-import { BusTripRepository, dayDate, type LiveTrip, type MarkOutcome } from './bus-trip.repository';
 import {
+  BusTripRepository,
+  dayDate,
+  homeStopId,
+  type LiveTrip,
+  type MarkOutcome,
+} from './bus-trip.repository';
+import {
+  keptLegs,
   LIVE_FRESH_MS,
+  roadAhead,
   reminderMinute,
   schoolClock,
   servesRound,
@@ -381,7 +389,15 @@ export class BusTripService {
     if (allowed !== 'ok') {
       return { route: null, retryLater: allowed === 'too_soon' };
     }
-    return { route: await this.directions.route({ lat: dto.lat, lng: dto.lng }, found.stops) };
+    const route = await this.directions.route({ lat: dto.lat, lng: dto.lng }, found.stops);
+    if (route) {
+      // Families on this trip reuse it for the road to their own stop (no extra route request).
+      await this.repo.saveRoadAhead(
+        tripId,
+        route.legs.map((l) => ({ to: l.to, path: l.path })),
+      );
+    }
+    return { route };
   }
 
   async endMyTrip(tripId: string) {
@@ -425,6 +441,8 @@ export class BusTripService {
     const { assignment, home, buses } = found;
     const round = assignment.tripRound;
     const now = new Date();
+    // The key the Driver app's path uses for this child's stop.
+    const stopKey = assignment.stop ? assignment.stop.id : home ? homeStopId(studentId) : null;
     return {
       assigned: true as const,
       route: {
@@ -435,7 +453,13 @@ export class BusTripService {
       },
       tripRound: round,
       stop: assignment.stop
-        ? { ...assignment.stop, home: false }
+        ? {
+            name: assignment.stop.name,
+            lat: assignment.stop.lat,
+            lng: assignment.stop.lng,
+            pickupTime: assignment.stop.pickupTime,
+            home: false,
+          }
         : home
           ? { name: '', lat: home.lat, lng: home.lng, pickupTime: null, home: true }
           : null,
@@ -446,10 +470,21 @@ export class BusTripService {
           // Only a trip this child rides shows a position: never the other round's trip.
           const visible =
             open && servesRound(round, bus.tripRound, open.tripRound) ? open : undefined;
+          const trip = live(visible, now);
           return {
             plateNumber: bus.plateNumber,
             label: bus.label,
-            trip: live(visible, now),
+            trip: trip && {
+              ...trip,
+              // The road from the bus to this child's stop only (never past it, no other stops).
+              road: roadAhead({
+                legs: keptLegs(visible?.roadAhead),
+                keptAt: visible?.roadAheadAt ?? null,
+                stopKey,
+                bus: trip.position,
+                now,
+              }),
+            },
           };
         }),
     };
