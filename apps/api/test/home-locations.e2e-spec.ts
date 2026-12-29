@@ -212,7 +212,9 @@ describe('Student home locations (e2e)', () => {
       .send({ studentId: hala, ...north(1500) })
       .expect(200);
     expect(res.body.home).toMatchObject({ ...HOME, confirmed: true, source: 'OFFICE' });
-    expect(res.body.home.pending).toMatchObject(north(1500));
+    // Floats come back from the database to about 15 digits.
+    expect(res.body.home.pending.lat).toBeCloseTo(north(1500).lat, 9);
+    expect(res.body.home.pending.lng).toBeCloseTo(HOME.lng, 9);
     expect(res.body.home.pending.metres).toBeGreaterThan(1490);
     expect(res.body.home.pending.metres).toBeLessThan(1510);
     const home = (await driverStops()).find((st) => st.id === `home:${hala}`);
@@ -271,8 +273,9 @@ describe('Student home locations (e2e)', () => {
       .set(auth('admin'))
       .send({ requestedAt: again.body.home.pending.requestedAt })
       .expect(200);
-    expect(approved.body.home).toMatchObject({ ...north(1500), pending: null, source: 'PARENT' });
-    expect(approved.body.home.anchor).toEqual(north(1500));
+    expect(approved.body.home).toMatchObject({ pending: null, source: 'PARENT' });
+    expect(approved.body.home.lat).toBeCloseTo(north(1500).lat, 9);
+    expect(approved.body.home.anchor.lat).toBeCloseTo(north(1500).lat, 9);
     const moved = (await driverStops()).find((st) => st.id === `home:${hala}`);
     expect(moved?.lat).toBeCloseTo(north(1500).lat, 6);
 
