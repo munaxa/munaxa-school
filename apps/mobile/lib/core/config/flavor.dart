@@ -66,4 +66,9 @@ class AppConfig {
   }
 
   static void init(AppConfig config) => _instance = config;
+
+  /// The config, or null before [init] (some widget tests build screens without one).
+  static AppConfig? get maybeInstance => _instance;
+
+  static Flavor? get maybeFlavor => _instance?.flavor;
 }

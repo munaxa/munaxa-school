@@ -6,12 +6,13 @@ import '../../l10n/strings.dart';
 import '../auth/auth_controller.dart';
 import '../settings/app_lock_widgets.dart';
 import '../settings/locale_controller.dart';
+import '../settings/you_items.dart';
 import '../student/student_ui.dart';
 import 'parent_portal_providers.dart';
 import 'parent_ui.dart';
 
-/// You (owner, 26 Dec 2026): the parent's children, fees, settings and Sign out, in place of
-/// the account button that sat at the top.
+/// You (owner, 26 Dec 2026): the parent's children, fees, security (password, how to delete my
+/// account, privacy), settings (language, appearance, fingerprint lock), Sign out and the version.
 class ParentYouTab extends ConsumerWidget {
   const ParentYouTab({super.key});
 
@@ -72,21 +73,14 @@ class ParentYouTab extends ConsumerWidget {
                   ],
                 ),
               ],
+              StudentSectionTitle(title: s.t('you.security')),
+              StudentPanelRows(
+                children: [for (final item in youSecurityItems(context, ref)) parentYouRow(context, item)],
+              ),
               StudentSectionTitle(title: s.t('parent.you.settings')),
               StudentPanelRows(
                 children: [
-                  ParentRow(
-                    icon: Icons.language_rounded,
-                    iconColor: const Color(0xFF0062CE),
-                    title: s.t('parent.you.language'),
-                    trailing: Text(
-                      isAr ? s.t('common.arabic') : s.t('common.english'),
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    onTap: () => ref.read(localeProvider.notifier).toggle(),
-                  ),
+                  for (final item in youSettingsItems(context, ref)) parentYouRow(context, item),
                   const AppLockTile(),
                 ],
               ),
@@ -108,6 +102,7 @@ class ParentYouTab extends ConsumerWidget {
                   ),
                 ),
               ),
+              const YouVersionLine(),
             ],
           ),
         ),
@@ -115,3 +110,15 @@ class ParentYouTab extends ConsumerWidget {
     );
   }
 }
+
+/// A You row in the Parent and Student look.
+Widget parentYouRow(BuildContext context, YouItem item) => ParentRow(
+  key: item.key,
+  icon: item.icon,
+  iconColor: item.color,
+  title: item.title,
+  subtitle: item.detail,
+  trailing: youTrailing(context, item),
+  chevron: !item.external,
+  onTap: item.onTap,
+);

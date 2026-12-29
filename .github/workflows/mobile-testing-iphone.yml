@@ -65,7 +65,8 @@ jobs:
           IDENTITY_URL: https://id.test.munaxa.com
           RUN_NUMBER: ${{ github.run_number }}
         run: |
-          common=(--release --no-codesign --build-number="$RUN_NUMBER" --build-name="1.0.$RUN_NUMBER" --dart-define=API_URL="$API_URL")
+          common=(--release --no-codesign --build-number="$RUN_NUMBER" --build-name="1.0.$RUN_NUMBER" --dart-define=API_URL="$API_URL"
+            --dart-define=MUNAXA_APP_VERSION="1.0.$RUN_NUMBER")
           mkdir -p ../../ipa
           for app in parent student teacher driver; do
             extra=()

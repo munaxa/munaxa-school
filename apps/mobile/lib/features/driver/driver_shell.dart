@@ -9,11 +9,9 @@ import '../../data/bus/bus_api.dart';
 import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
 import '../auth/auth_controller.dart';
-import '../auth/staff_sign_in_controller.dart';
 import '../bus/bus_map.dart';
 import '../settings/app_lock_widgets.dart';
-import '../settings/locale_controller.dart';
-import '../settings/two_step_screen.dart';
+import '../settings/you_items.dart';
 import 'driver_directions.dart';
 import 'driver_marks_controller.dart';
 import 'driver_students.dart';
@@ -1018,7 +1016,6 @@ class DriverYouTab extends ConsumerWidget {
       if (first.isNotEmpty) first.characters.first,
       if (last.isNotEmpty) last.characters.first,
     ].join().toUpperCase();
-    final isAr = ref.watch(localeProvider).languageCode == 'ar';
 
     return DriverPage(
       heroHeight: 64,
@@ -1082,26 +1079,15 @@ class DriverYouTab extends ConsumerWidget {
             ],
           ),
         ],
+        DriverSection(s.t('you.security')),
+        DriverGroup(
+          children: [for (final item in youSecurityItems(context, ref)) _youRow(item)],
+        ),
         DriverSection(s.t('driver.settings')),
         DriverGroup(
           children: [
-            DriverRow(
-              icon: Icons.language_rounded,
-              iconColour: const Color(0xFF0062CE),
-              title: s.t('driver.language'),
-              value: isAr ? 'العربية' : 'English',
-              onTap: () => ref.read(localeProvider.notifier).toggle(),
-            ),
+            for (final item in youSettingsItems(context, ref)) _youRow(item),
             const AppLockTile(),
-            if (ref.read(identityFormProvider) != null)
-              DriverRow(
-                icon: Icons.key_rounded,
-                iconColour: const Color(0xFF248A3D),
-                title: s.t('twoStep.title'),
-                onTap: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute<void>(builder: (_) => const TwoStepScreen())),
-              ),
           ],
         ),
         const SizedBox(height: 22),
@@ -1136,9 +1122,20 @@ class DriverYouTab extends ConsumerWidget {
             ),
           ],
         ),
+        const YouVersionLine(),
       ],
     );
   }
+
+  Widget _youRow(YouItem item) => DriverRow(
+    key: item.key,
+    icon: item.icon,
+    iconColour: item.color,
+    title: item.title,
+    subtitle: item.detail,
+    value: item.value,
+    onTap: item.onTap,
+  );
 }
 
 // --- Notices ------------------------------------------------------------------------------------

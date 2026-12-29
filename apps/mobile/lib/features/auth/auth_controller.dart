@@ -39,6 +39,10 @@ class AuthController extends Notifier<AuthStatus> {
 
   AuthApi get _api => ref.read(authApiProvider);
 
+  /// The name and school of this session's School password sign-in, kept in memory only (never the
+  /// password), so [passwordChanged] can sign in again with the new password.
+  ({String identifier, String? tenantSlug})? _passwordSignIn;
+
   /// Restore a session from secure storage on startup (call from a splash screen).
   Future<void> restore() async {
     final storage = ref.read(tokenStorageProvider);
@@ -72,6 +76,7 @@ class AuthController extends Notifier<AuthStatus> {
       tenantSlug: tenantSlug,
     );
     await ref.read(tokenStorageProvider).save(access: pair.accessToken, refresh: pair.refreshToken);
+    _passwordSignIn = (identifier: identifier, tenantSlug: tenantSlug);
     final principal = await _api.me();
     state = AuthAuthenticated(principal, mustChangePassword: pair.mustChangePassword);
     if (!pair.mustChangePassword) _registerPush();
@@ -115,6 +120,7 @@ class AuthController extends Notifier<AuthStatus> {
   /// the keystore, then the person's School identity is read and the app opens.
   Future<void> acceptSession(TokenPair pair) async {
     await ref.read(tokenStorageProvider).save(access: pair.accessToken, refresh: pair.refreshToken);
+    _passwordSignIn = null;
     final principal = await _api.me();
     state = AuthAuthenticated(principal, mustChangePassword: pair.mustChangePassword);
     if (!pair.mustChangePassword) _registerPush();
@@ -130,12 +136,35 @@ class AuthController extends Notifier<AuthStatus> {
     );
   }
 
-  /// Called after a successful first-login password change to clear the gate.
-  void markPasswordChanged() {
-    final current = state;
-    if (current is AuthAuthenticated) {
-      state = AuthAuthenticated(current.principal);
+  /// Called after School accepted a password change. School ends every session of the account on a
+  /// change, and the access token this phone holds keeps the "must change password" mark of a first
+  /// sign-in, so School would refuse every screen with it. The app signs in again with the new
+  /// password (same name and school as this session's sign-in). Without those, or if that sign-in
+  /// fails, the session is ended here and the person signs in again on the sign-in screen.
+  Future<void> passwordChanged(String newPassword) async {
+    final signIn = _passwordSignIn;
+    if (signIn != null) {
+      try {
+        await login(
+          identifier: signIn.identifier,
+          password: newPassword,
+          tenantSlug: signIn.tenantSlug,
+        );
+        return;
+      } catch (_) {
+        // Falls through to a fresh sign-in.
+      }
     }
+    await _endLocalSession();
+  }
+
+  /// Forgets this phone's session without calling School (School already ended it).
+  Future<void> _endLocalSession() async {
+    await _stopDriverTrip(endOnServer: false);
+    unawaited(PushService.instance.forgetLocally());
+    await ref.read(tokenStorageProvider).clear();
+    _passwordSignIn = null;
+    state = const AuthUnauthenticated();
   }
 
   /// Force the app back to the sign-in screen (e.g. when refresh fails). No network call.
@@ -178,6 +207,7 @@ class AuthController extends Notifier<AuthStatus> {
       }
     }
     await storage.clear();
+    _passwordSignIn = null;
     state = const AuthUnauthenticated();
     // The next person to sign in on this phone starts without the lock (they turn it on themselves).
     unawaited(ref.read(appLockProvider.notifier).clear());

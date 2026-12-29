@@ -38,7 +38,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
             currentPassword: _current.text,
             newPassword: _next.text,
           );
-      ref.read(authControllerProvider.notifier).markPasswordChanged();
+      await ref.read(authControllerProvider.notifier).passwordChanged(_next.text);
     } catch (e) {
       setState(() => _error = ref.read(stringsProvider).t('auth.changePasswordFailed'));
     } finally {

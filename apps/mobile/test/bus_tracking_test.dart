@@ -294,7 +294,8 @@ void main() {
       // Sign out waits until the trip ends.
       await tester.tap(find.text('You'));
       await tester.pumpAndSettle();
-      expect(find.text('End the trip first'), findsOneWidget);
+      // Below the Security and Settings rows, so it may be out of view.
+      expect(find.text('End the trip first', skipOffstage: false), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 

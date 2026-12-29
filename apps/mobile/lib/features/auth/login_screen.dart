@@ -11,6 +11,7 @@ import '../settings/locale_controller.dart';
 import 'auth_controller.dart';
 import 'auth_providers.dart';
 import 'forgot_password_screen.dart';
+import 'sign_in_look.dart';
 import 'staff_sign_in_controller.dart';
 
 /// The first screen: a light header with the Munaxa School logo and a faint Munaxa mark, and the
@@ -39,116 +40,126 @@ class LoginScreen extends ConsumerWidget {
     } else {
       card = const _SchoolPasswordSignIn();
     }
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final scheme = theme.colorScheme;
-    return Scaffold(
-      backgroundColor: scheme.surface,
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          // The light header (Daylight split, owner, 14 Dec 2026): a pale wash of the School colour,
-          // the logo, the app's name, a welcome and one line about the app, and the large faint
-          // Munaxa mark on the right in both languages.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [dark ? SchoolBrand.shade950 : SchoolBrand.shade50, scheme.surface],
+    final arabic = ref.watch(localeProvider).languageCode == 'ar';
+    final look = SignInLook(dark: Theme.of(context).brightness == Brightness.dark, arabic: arabic);
+    final theme = look.theme(Theme.of(context));
+    final dark = look.dark;
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        backgroundColor: look.page,
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            // The light header (Daylight split, owner, 14 Dec 2026): a pale wash of the School colour,
+            // the logo, the app's name, a welcome and one line about the app, and the large faint
+            // Munaxa mark on the right in both languages.
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [look.tint, look.page],
+                ),
               ),
-            ),
-            child: Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                Positioned(
-                  // The artwork has a margin around the mark: 300 here draws the mark ~175 high.
-                  right: -90,
-                  top: -10,
-                  child: ExcludeSemantics(
-                    child: Image.asset(
-                      'assets/munaxa-symbol.png',
-                      height: 300,
-                      color: (dark ? SchoolBrand.shade400 : SchoolBrand.brand).withValues(alpha: 0.08),
-                      colorBlendMode: BlendMode.srcIn,
+              child: Stack(
+                clipBehavior: Clip.hardEdge,
+                children: [
+                  Positioned(
+                    // The artwork has a margin around the mark: 300 here draws the mark ~175 high.
+                    right: -90,
+                    top: -10,
+                    child: ExcludeSemantics(
+                      child: Image.asset(
+                        'assets/munaxa-symbol.png',
+                        height: 300,
+                        color: (dark ? SchoolBrand.shade400 : SchoolBrand.brand).withValues(
+                          alpha: 0.08,
+                        ),
+                        colorBlendMode: BlendMode.srcIn,
+                      ),
                     ),
                   ),
-                ),
-                SafeArea(
-                  bottom: false,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Align(alignment: AlignmentDirectional.centerEnd, child: _LanguageButton()),
-                            const SizedBox(height: 4),
-                            Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Semantics(
-                                label: 'Munaxa School',
-                                image: true,
-                                child: Image.asset(
-                                  // The platform's School lockup (@munaxa/platform), for the scheme.
-                                  dark ? 'assets/munaxa-logo-dark.png' : 'assets/munaxa-logo-light.png',
-                                  height: 44,
-                                  fit: BoxFit.contain,
-                                  filterQuality: FilterQuality.medium,
-                                  excludeFromSemantics: true,
+                  SafeArea(
+                    bottom: false,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: _LanguageButton(),
+                              ),
+                              const SizedBox(height: 4),
+                              // The logo stays on the left in Arabic too, as in Munaxa Work: it is
+                              // artwork in Latin letters.
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Semantics(
+                                  label: 'Munaxa School',
+                                  image: true,
+                                  child: Image.asset(
+                                    // The platform's School lockup (@munaxa/platform), for the scheme.
+                                    dark
+                                        ? 'assets/munaxa-logo-dark.png'
+                                        : 'assets/munaxa-logo-light.png',
+                                    height: 40,
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.medium,
+                                    excludeFromSemantics: true,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 24),
-                            Text(
-                              config.appName,
-                              style: theme.textTheme.labelLarge
-                                  ?.copyWith(color: dark ? SchoolBrand.shade300 : SchoolBrand.brand),
-                            ),
-                            const SizedBox(height: 4),
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                s.t('auth.welcome'),
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  color: dark ? scheme.onSurface : SchoolBrand.shade900,
-                                  fontWeight: FontWeight.w700,
+                              const SizedBox(height: 24),
+                              // Which of the four School apps this is: they share one logo.
+                              Text(
+                                config.appName,
+                                style: look.small(color: look.brandText, weight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 4),
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  s.t('auth.welcome'),
+                                  style: look.title(color: look.brandText),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              s.t('auth.tagline.${config.flavor.name}'),
-                              style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
-                            ),
-                          ],
+                              const SizedBox(height: 6),
+                              Text(
+                                s.t('auth.tagline.${config.flavor.name}'),
+                                style: look.body(color: look.muted),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          SafeArea(
-            top: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                  child: AnimatedSize(
-                    duration: const Duration(milliseconds: 200),
-                    alignment: Alignment.topCenter,
-                    child: card,
+            SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 200),
+                      alignment: Alignment.topCenter,
+                      child: card,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -364,7 +375,6 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
             labelText: s.t('auth.form.organization'),
             helperText: s.t('auth.form.organizationHint'),
             prefixIcon: const Icon(Icons.apartment_outlined),
-            border: const OutlineInputBorder(),
           ),
           onSubmitted: (_) => _numberFocus.requestFocus(),
         ),
@@ -384,7 +394,6 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
         decoration: InputDecoration(
           labelText: s.t('auth.form.employeeNumber'),
           prefixIcon: const Icon(Icons.badge_outlined),
-          border: const OutlineInputBorder(),
         ),
         onSubmitted: (_) => _passwordFocus.requestFocus(),
       ),
@@ -396,7 +405,6 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
     final s = ref.watch(stringsProvider);
     final state = ref.watch(staffSignInProvider);
     final controller = ref.read(staffSignInProvider.notifier);
-    final theme = Theme.of(context);
     final error = state.error;
     final errorText = error == null
         ? null
@@ -407,16 +415,6 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(s.t('auth.form.title'), style: theme.textTheme.titleLarge),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            s.t(_byNumber ? 'auth.form.numberBody' : 'auth.form.staffBody'),
-            style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 16),
           if (_byNumber)
             ..._numberFields(s, enabled: !state.busy)
           else
@@ -433,7 +431,6 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
               decoration: InputDecoration(
                 labelText: s.t('auth.form.email'),
                 prefixIcon: const Icon(Icons.mail_outline),
-                border: const OutlineInputBorder(),
               ),
               onSubmitted: (_) => _passwordFocus.requestFocus(),
             ),
@@ -453,7 +450,6 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
             decoration: InputDecoration(
               labelText: s.t('auth.password'),
               prefixIcon: const Icon(Icons.lock_outline),
-              border: const OutlineInputBorder(),
               suffixIcon: IconButton(
                 tooltip: s.t(_hidden ? 'auth.form.showPassword' : 'auth.form.hidePassword'),
                 icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
@@ -477,7 +473,7 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
           FilledButton(
             key: const ValueKey('staff-sign-in'),
             onPressed: state.busy ? null : _submit,
-            style: _bigButton,
+            style: _busyStyle(context),
             child: state.working ? _Busy(label: s.t('auth.signingIn')) : Text(s.t('auth.signIn')),
           ),
           Align(
@@ -502,7 +498,6 @@ class _StaffPasswordFormState extends ConsumerState<_StaffPasswordForm> {
             OutlinedButton.icon(
               key: const ValueKey('staff-company'),
               onPressed: state.busy ? null : _company,
-              style: _bigButton,
               icon: const Icon(Icons.open_in_new, size: 18),
               label: Text(
                 s.t(state.inBrowser ? 'auth.form.waitingForBrowser' : 'auth.form.company'),
@@ -587,7 +582,6 @@ class _TwoStepFormState extends ConsumerState<_TwoStepForm> {
             decoration: InputDecoration(
               labelText: s.t('auth.form.recoveryCode'),
               floatingLabelAlignment: FloatingLabelAlignment.center,
-              border: const OutlineInputBorder(),
             ),
             onSubmitted: (_) => _submit(),
           )
@@ -626,7 +620,7 @@ class _TwoStepFormState extends ConsumerState<_TwoStepForm> {
         const SizedBox(height: 16),
         FilledButton(
           onPressed: state.working ? null : _submit,
-          style: _bigButton,
+          style: _busyStyle(context),
           child: state.working
               ? _Busy(label: s.t('auth.signingIn'))
               : Text(s.t('auth.form.verify')),
@@ -753,11 +747,6 @@ class _BrowserSignInState extends ConsumerState<_BrowserSignIn> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          header: true,
-          child: Text(s.t('auth.form.title'), style: theme.textTheme.titleLarge),
-        ),
-        const SizedBox(height: 4),
         Text(
           s.t('auth.form.staffBody'),
           style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -767,17 +756,13 @@ class _BrowserSignInState extends ConsumerState<_BrowserSignIn> {
           TextField(
             controller: _school,
             autocorrect: false,
-            decoration: InputDecoration(
-              labelText: s.t('auth.schoolCode'),
-              border: const OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: s.t('auth.schoolCode')),
           ),
           const SizedBox(height: 12),
         ],
         if (_error != null) ...[_ErrorBox(outcomeText(s, _error!)), const SizedBox(height: 12)],
         FilledButton(
           onPressed: _loading ? null : _signIn,
-          style: _bigButton,
           child: Text(s.t(_loading ? 'auth.form.waitingForBrowser' : 'auth.signInWithMunaxa')),
         ),
         if (!_withCode)
@@ -853,18 +838,12 @@ class _SchoolPasswordSignInState extends ConsumerState<_SchoolPasswordSignIn> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final theme = Theme.of(context);
     return Form(
       key: _formKey,
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              child: Text(s.t('auth.form.title'), style: theme.textTheme.titleLarge),
-            ),
-            const SizedBox(height: 16),
             if (_withCode) ...[
               TextFormField(
                 controller: _school,
@@ -873,7 +852,6 @@ class _SchoolPasswordSignInState extends ConsumerState<_SchoolPasswordSignIn> {
                 decoration: InputDecoration(
                   labelText: s.t('auth.schoolCode'),
                   prefixIcon: const Icon(Icons.school_outlined),
-                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -890,7 +868,6 @@ class _SchoolPasswordSignInState extends ConsumerState<_SchoolPasswordSignIn> {
               decoration: InputDecoration(
                 labelText: s.t('auth.identifier'),
                 prefixIcon: const Icon(Icons.person_outline),
-                border: const OutlineInputBorder(),
               ),
               validator: (v) =>
                   (v == null || v.trim().isEmpty) ? s.t('auth.identifierRequired') : null,
@@ -911,7 +888,6 @@ class _SchoolPasswordSignInState extends ConsumerState<_SchoolPasswordSignIn> {
               decoration: InputDecoration(
                 labelText: s.t('auth.password'),
                 prefixIcon: const Icon(Icons.lock_outline),
-                border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   tooltip: s.t(_hidden ? 'auth.form.showPassword' : 'auth.form.hidePassword'),
                   icon: Icon(_hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
@@ -925,7 +901,7 @@ class _SchoolPasswordSignInState extends ConsumerState<_SchoolPasswordSignIn> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _loading ? null : _submit,
-              style: _bigButton,
+              style: _busyStyle(context),
               child: _loading ? _Busy(label: s.t('auth.signingIn')) : Text(s.t('auth.signIn')),
             ),
             if (!_withCode)
@@ -947,10 +923,15 @@ class _SchoolPasswordSignInState extends ConsumerState<_SchoolPasswordSignIn> {
 // Pieces
 // -------------------------------------------------------------------------------------------------
 
-final ButtonStyle _bigButton = ButtonStyle(
-  minimumSize: WidgetStateProperty.all(const Size.fromHeight(52)),
-  shape: WidgetStateProperty.all(RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-);
+/// While a step is with Munaxa the button keeps its colour, so the spinner on it stays visible
+/// (as in Munaxa Work).
+ButtonStyle _busyStyle(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  return FilledButton.styleFrom(
+    disabledBackgroundColor: scheme.primary.withValues(alpha: 0.85),
+    disabledForegroundColor: scheme.onPrimary,
+  );
+}
 
 class _StepHeader extends StatelessWidget {
   const _StepHeader({required this.title, required this.backLabel, required this.onBack});
@@ -1049,8 +1030,9 @@ class _ErrorBox extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: scheme.onErrorContainer),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
           ],
