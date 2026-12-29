@@ -32,9 +32,7 @@ export type StartOutcome =
   | { kind: 'wrong_round' };
 
 export type PointsOutcome =
-  | { kind: 'stored'; accepted: number; dropped: number }
-  | { kind: 'not_found' }
-  | { kind: 'ended' };
+  { kind: 'stored'; accepted: number; dropped: number } | { kind: 'not_found' } | { kind: 'ended' };
 
 export type EndOutcome = { kind: 'ended'; trip: BusTrip } | { kind: 'not_found' };
 

@@ -153,12 +153,7 @@ export const LATE_MARK_MS = 2 * 60 * 60 * 1000;
 export const MARK_KINDS: readonly MarkKind[] = ['on', 'off', 'not_here'];
 
 export type BusEvent =
-  | 'BOARD_AM'
-  | 'ARRIVE_SCHOOL'
-  | 'BOARD_PM'
-  | 'ARRIVE_HOME'
-  | 'NOT_HERE_AM'
-  | 'NOT_HERE_PM';
+  'BOARD_AM' | 'ARRIVE_SCHOOL' | 'BOARD_PM' | 'ARRIVE_HOME' | 'NOT_HERE_AM' | 'NOT_HERE_PM';
 
 /** The stored event for a tap on a trip: the morning trip ends at school, afternoon trips at home. */
 export function markEvent(tripRound: number | null, kind: MarkKind): BusEvent {
