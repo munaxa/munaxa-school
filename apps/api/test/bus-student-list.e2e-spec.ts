@@ -32,6 +32,7 @@ describe('Bus student list (e2e)', () => {
   let sara: string; // stop A, afternoon 2nd trip only
   let otherRouteKid: string;
   let parent1UserId: string;
+  let parent2UserId: string;
   let tripId: string;
   let ref = 0;
 
@@ -133,6 +134,7 @@ describe('Bus student list (e2e)', () => {
       const p1 = await mkParent('p1@list.example');
       const p2 = await mkParent('p2@list.example');
       parent1UserId = p1.userId;
+      parent2UserId = p2.userId;
 
       const route = await tx.busRoute.create({
         data: { tenantId: TENANT, name: 'North', morningTime: '06:40' },
@@ -486,5 +488,42 @@ describe('Bus student list (e2e)', () => {
       }),
     );
     expect(off.occurredAt.getTime()).toBeLessThanOrEqual(trip.endedAt!.getTime());
+  });
+
+  it("tells parents when their child's stop is the next drop-off", async () => {
+    const nextNotices = (userId: string) =>
+      withPlatform(prisma, (tx) =>
+        tx.notification.findMany({ where: { tenantId: TENANT, userId, type: 'BusNextDropOff' } }),
+      );
+    const start = await http()
+      .post('/api/v1/driver/trips')
+      .set(auth('d1'))
+      .send({ busId, tripRound: 1 })
+      .expect(201);
+    const marks = `/api/v1/driver/trips/${start.body.id}/marks`;
+    // Lina is still to get on at school: nobody is next yet.
+    await http()
+      .post(marks)
+      .set(auth('a1'))
+      .send({ marks: [mark(omar, 'on')] })
+      .expect(200);
+    expect(await nextNotices(parent2UserId)).toHaveLength(0);
+    // Everyone is on: Stop B (last in the morning order) is first off, so Omar's mother is told.
+    await http()
+      .post(marks)
+      .set(auth('a1'))
+      .send({ marks: [mark(lina, 'on')] })
+      .expect(200);
+    expect(await nextNotices(parent2UserId)).toHaveLength(1);
+    expect(await nextNotices(parent1UserId)).toHaveLength(0);
+    // Omar gets off: Lina's stop is next. Each family is told once.
+    await http()
+      .post(marks)
+      .set(auth('a1'))
+      .send({ marks: [mark(omar, 'off')] })
+      .expect(200);
+    expect(await nextNotices(parent1UserId)).toHaveLength(1);
+    expect(await nextNotices(parent2UserId)).toHaveLength(1);
+    await http().post(`/api/v1/driver/trips/${start.body.id}/end`).set(auth('d1')).expect(200);
   });
 });

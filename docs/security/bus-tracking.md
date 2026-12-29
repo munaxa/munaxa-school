@@ -74,3 +74,8 @@ Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) an
   (`RateLimitCounter`) so new trips and restarts give no new allowance; if the count can't be
   read, no path is asked. Only stops of the trip's own
   route are accepted.
+- **Your stop is next (owner, 29 Dec 2026).** On an afternoon trip, once every child who rides has
+  got on at school, the parents of the children at the next drop-off (the route's morning order
+  backwards, as the Driver app shows it) get one notice, so they can watch the bus and meet it;
+  the assistant no longer needs to phone. It names only their own child, the bus and their stop.
+  Families see the bus and their own stop as dots only: no road line, no other stops.

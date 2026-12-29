@@ -32,6 +32,7 @@ export const NotificationEventType = {
   BusBoarded: 'BusBoarded',
   BusArrivedSchool: 'BusArrivedSchool',
   BusDroppedHome: 'BusDroppedHome',
+  BusNextDropOff: 'BusNextDropOff',
   BusNotHere: 'BusNotHere',
   BusNotRidingReminder: 'BusNotRidingReminder',
   // Academics
@@ -94,6 +95,7 @@ export const EVENT_DEFAULTS: Record<
   BusBoarded: { category: 'ATTENDANCE', priority: 'NORMAL' },
   BusArrivedSchool: { category: 'ATTENDANCE', priority: 'NORMAL' },
   BusDroppedHome: { category: 'ATTENDANCE', priority: 'NORMAL' },
+  BusNextDropOff: { category: 'ATTENDANCE', priority: 'HIGH' },
   BusNotHere: { category: 'ATTENDANCE', priority: 'HIGH' },
   BusNotRidingReminder: { category: 'ATTENDANCE', priority: 'NORMAL' },
   HomeworkAssigned: { category: 'ACADEMIC', priority: 'NORMAL' },

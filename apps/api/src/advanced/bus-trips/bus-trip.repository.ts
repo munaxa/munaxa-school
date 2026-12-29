@@ -9,6 +9,7 @@ import {
   filterPoints,
   LATE_MARK_MS,
   markEvent,
+  nextDropOff,
   riderStatus,
   servesRound,
   skipCovers,
@@ -139,6 +140,8 @@ export type MarkOutcome =
       skipped: string[];
       busId: string;
       riders: Rider[];
+      /** Children whose stop just became the next drop-off (afternoon): their parents are told. */
+      nowNext: string[];
     }
   | { kind: 'not_found' }
   | { kind: 'ended' }
@@ -577,6 +580,7 @@ export class BusTripRepository extends TenantRepository {
       if (access.kind !== 'ok') return access;
       if (!access.marker) return { kind: 'not_marker' };
       let riders = await this.riders(tx, access, day);
+      const nextBefore = new Set(nextDropOff(riders, access.trip.tripRound));
       const byId = new Map(riders.map((r) => [r.studentId, r]));
       const created: { studentId: string; event: BusEvent; at: Date }[] = [];
       const skipped: string[] = [];
@@ -628,7 +632,11 @@ export class BusTripRepository extends TenantRepository {
         });
         riders = await this.riders(tx, access, day);
       }
-      return { kind: 'ok', created, skipped, busId: access.trip.busId, riders };
+      const nowNext =
+        created.length > 0
+          ? nextDropOff(riders, access.trip.tripRound).filter((id) => !nextBefore.has(id))
+          : [];
+      return { kind: 'ok', created, skipped, busId: access.trip.busId, riders, nowNext };
     });
   }
 
@@ -669,6 +677,7 @@ export class BusTripRepository extends TenantRepository {
         skipped: [],
         busId: access.trip.busId,
         riders: await this.riders(tx, access, day),
+        nowNext: [],
       };
     });
   }

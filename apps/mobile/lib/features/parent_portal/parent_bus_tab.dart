@@ -45,6 +45,7 @@ class ParentBusTab extends ConsumerWidget {
                     ? const Center(child: CircularProgressIndicator())
                     : FamilyBusTab(
                         active: active,
+                        bottomSafeArea: false,
                         loaderKey: studentId,
                         loader: (api) => api.childBus(studentId),
                       ),

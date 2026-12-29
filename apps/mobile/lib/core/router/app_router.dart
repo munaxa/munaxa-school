@@ -55,19 +55,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/messages', builder: (_, __) => const MessagesScreen()),
       // Daily summaries and exam schedules (the push the school office sends opens here).
       GoRoute(path: '/study', builder: (_, __) => const ClassNewsScreen()),
+      // "Your child's stop is next" opens the Parent app on the Bus tab for that child.
+      GoRoute(
+        path: '/bus',
+        builder: (_, state) => _FlavorHome(busChildId: state.uri.queryParameters['child'] ?? ''),
+      ),
     ],
   );
 });
 
 /// Picks the home screen for the active build flavor.
 class _FlavorHome extends StatelessWidget {
-  const _FlavorHome();
+  const _FlavorHome({this.busChildId});
+
+  /// Open the Bus tab (Parent app) for this child; '' opens it for the child already chosen.
+  final String? busChildId;
 
   @override
   Widget build(BuildContext context) {
     switch (AppConfig.instance.flavor) {
       case Flavor.parent:
-        return const ParentShell();
+        return ParentShell(busChildId: busChildId);
       case Flavor.student:
         return const StudentShell();
       case Flavor.teacher:

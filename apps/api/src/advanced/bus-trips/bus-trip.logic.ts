@@ -270,3 +270,31 @@ export function schoolClock(timeZone: string, now: Date): { day: string; minute:
     };
   }
 }
+
+/**
+ * The children at the bus's next drop-off on an afternoon trip (owner, 29 Dec 2026: "when my
+ * child turns to drop off, tell me so I can watch the map and meet the bus"). Nothing while any
+ * child who rides is still to get on at school, and nothing on the morning trip. The order is the
+ * Driver app's: the route's morning order backwards, children with no stop never next.
+ */
+export function nextDropOff(
+  riders: readonly {
+    studentId: string;
+    status: RiderStatus;
+    notRiding: boolean;
+    stop: { id: string; sequence: number } | null;
+  }[],
+  tripRound: number | null,
+): string[] {
+  if (tripRound === null || tripRound === MORNING_TRIP) return [];
+  const riding = riders.filter((r) => !r.notRiding);
+  if (riding.some((r) => r.status === 'waiting')) return [];
+  let next: { id: string; sequence: number } | null = null;
+  for (const r of riding) {
+    if (r.status !== 'on' || !r.stop) continue;
+    if (!next || r.stop.sequence > next.sequence) next = r.stop;
+  }
+  if (!next) return [];
+  const key = next.id;
+  return riding.filter((r) => r.status === 'on' && r.stop?.id === key).map((r) => r.studentId);
+}

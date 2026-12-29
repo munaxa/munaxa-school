@@ -189,6 +189,7 @@ export class BusTripService {
       if (c.event === 'ARRIVE_SCHOOL') await this.arrived(c.studentId, c.at);
       await this.tellParents(c, outcome.busId, timeZone);
     }
+    for (const studentId of outcome.nowNext) await this.tellNextDropOff(studentId, outcome.busId);
     return { riders: outcome.riders, saved: outcome.created.length, skipped: outcome.skipped };
   }
 
@@ -240,6 +241,32 @@ export class BusTripService {
       });
     } catch (err) {
       this.logger.warn(`Bus notice for ${created.studentId} failed: ${(err as Error).message}`);
+    }
+  }
+
+  /**
+   * The child's stop is the bus's next drop-off (afternoon): their parents are told once, so they
+   * can watch the bus on the map and meet it (owner, 29 Dec 2026). A failure never undoes a tap.
+   */
+  private async tellNextDropOff(studentId: string, busId: string): Promise<void> {
+    try {
+      const family = await this.repo.familyOf(studentId);
+      if (!family || family.parentUserIds.length === 0) return;
+      const ctx = await this.repo.markContext(busId, studentId);
+      await this.bus.emit({
+        type: NotificationEventType.BusNextDropOff,
+        recipients: { userIds: family.parentUserIds },
+        context: {
+          StudentName: family.nameEn,
+          StudentNameAr: family.nameAr,
+          Bus: ctx.bus,
+          Stop: ctx.stop || 'your stop',
+          StopAr: ctx.stop || 'محطتكم',
+        },
+        data: { route: `/bus?child=${studentId}`, studentId, event: 'NEXT_DROP_OFF' },
+      });
+    } catch (err) {
+      this.logger.warn(`Next drop-off notice for ${studentId} failed: ${(err as Error).message}`);
     }
   }
 

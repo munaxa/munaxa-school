@@ -14,14 +14,31 @@ import 'parent_you_screen.dart';
 /// glass bar. Every tab draws its own teal top; Documents is a folder of Requests,
 /// and the account lives in You.
 class ParentShell extends ConsumerStatefulWidget {
-  const ParentShell({super.key});
+  const ParentShell({super.key, this.busChildId});
+
+  /// Start on the Bus tab for this child (a "stop is next" notification); '' keeps the child.
+  final String? busChildId;
 
   @override
   ConsumerState<ParentShell> createState() => _ParentShellState();
 }
 
 class _ParentShellState extends ConsumerState<ParentShell> {
-  int _index = 0;
+  late int _index = widget.busChildId == null ? 0 : 1;
+
+  @override
+  void initState() {
+    super.initState();
+    final child = widget.busChildId;
+    if (child != null && child.isNotEmpty) {
+      // Only one of this parent's own children (the school checks access on every read too).
+      ref.read(childrenProvider.future).then((mine) {
+        if (mounted && mine.any((c) => c.studentId == child)) {
+          ref.read(selectedChildIdProvider.notifier).state = child;
+        }
+      }, onError: (Object _) {});
+    }
+  }
 
   static const _tabs = [
     (key: 'parent.tab.home', icon: Icons.home_outlined, selected: Icons.home_rounded),

@@ -16,6 +16,7 @@ import {
   MORNING_TRIP,
   servesRound,
   type IncomingPoint,
+  nextDropOff,
 } from './bus-trip.logic';
 
 const start = new Date('2026-12-01T06:00:00Z');
@@ -177,5 +178,37 @@ describe('not-riding reminder time', () => {
     const now = new Date('2026-12-26T22:30:00Z');
     expect(schoolClock('Asia/Amman', now)).toEqual({ day: '2026-12-27', minute: 90 });
     expect(schoolClock('Not/AZone', now).day).toBe('2026-12-26');
+  });
+});
+
+describe('the next drop-off (afternoon)', () => {
+  const r = (
+    studentId: string,
+    status: 'waiting' | 'on' | 'off' | 'not_here',
+    stop: { id: string; sequence: number } | null,
+    notRiding = false,
+  ) => ({ studentId, status, stop, notRiding });
+  const a = { id: 'stop-a', sequence: 1 };
+  const b = { id: 'home:b', sequence: 2 };
+  const c = { id: 'stop-c', sequence: 3 };
+
+  it('waits until every child who rides got on (or is not here) at school', () => {
+    expect(nextDropOff([r('1', 'on', a), r('2', 'waiting', c)], 1)).toEqual([]);
+    expect(nextDropOff([r('1', 'on', a), r('2', 'waiting', c, true)], 1)).toEqual(['1']);
+    expect(nextDropOff([r('1', 'on', a), r('2', 'not_here', c)], 1)).toEqual(['1']);
+  });
+
+  it('is the stop last in the morning order, every child still on there', () => {
+    const riders = [r('1', 'on', a), r('2', 'on', c), r('3', 'on', c), r('4', 'on', b)];
+    expect(nextDropOff(riders, 2)).toEqual(['2', '3']);
+    const after = [r('1', 'on', a), r('2', 'off', c), r('3', 'off', c), r('4', 'on', b)];
+    expect(nextDropOff(after, 2)).toEqual(['4']);
+  });
+
+  it('never on the morning trip, never a child with no stop, nothing once all are off', () => {
+    expect(nextDropOff([r('1', 'on', a)], MORNING_TRIP)).toEqual([]);
+    expect(nextDropOff([r('1', 'on', a)], null)).toEqual([]);
+    expect(nextDropOff([r('1', 'on', null)], 1)).toEqual([]);
+    expect(nextDropOff([r('1', 'off', a)], 1)).toEqual([]);
   });
 });
