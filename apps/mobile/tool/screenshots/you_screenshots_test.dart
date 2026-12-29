@@ -94,6 +94,17 @@ final _childDashboard = ChildDashboard.fromJson(const {
   'unreadNotifications': 1,
 });
 
+final _omarDashboard = ChildDashboard.fromJson(const {
+  'student': {'id': 's2'},
+  'attendanceLast30Days': {'PRESENT': 20},
+  'upcomingHomework': 0,
+  'outstandingBalance': '0.000',
+  'pendingLeaveRequests': 0,
+  'upcomingPtmBookings': 0,
+  'documentCount': 0,
+  'unreadNotifications': 0,
+});
+
 final _teacher = TeacherProfile.fromJson(const {
   'firstNameEn': 'Rana',
   'lastNameEn': 'Khalil',
@@ -150,6 +161,9 @@ Future<void> _pump(WidgetTester tester, Flavor flavor, String lang, bool dark, W
           identityFormProvider.overrideWithValue(null),
         childrenProvider.overrideWith((ref) async => _children),
         childDashboardProvider.overrideWith((ref) async => _childDashboard),
+        childDashboardForProvider.overrideWith(
+          (ref, id) async => id == 's1' ? _childDashboard : _omarDashboard,
+        ),
         studentDashboardProvider.overrideWith(
           (ref) async => const StudentDashboard(
             studentId: 's1',

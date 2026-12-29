@@ -493,10 +493,10 @@ const Map<String, Map<String, String>> _catalog = {
   'parent.grades.averageOf': {'en': 'Average of {n} subjects', 'ar': 'معدل {n} مواد'},
   'parent.grades.subjects': {'en': 'Subjects', 'ar': 'المواد'},
   'parent.you.children': {'en': 'Children', 'ar': 'الأبناء'},
-  'parent.you.showing': {'en': 'Shown in the app now', 'ar': 'المعروض الآن'},
   'parent.you.money': {'en': 'Money', 'ar': 'المالية'},
   'parent.you.feesFor': {'en': 'Fees for {name}', 'ar': 'رسوم {name}'},
   'parent.you.nothingOwed': {'en': 'Nothing to pay', 'ar': 'لا شيء للدفع'},
+  'parent.you.feesUnknown': {'en': "Couldn't load the fees", 'ar': 'تعذّر تحميل الرسوم'},
   'parent.you.settings': {'en': 'Settings', 'ar': 'الإعدادات'},
   'parent.you.language': {'en': 'Language', 'ar': 'اللغة'},
 
