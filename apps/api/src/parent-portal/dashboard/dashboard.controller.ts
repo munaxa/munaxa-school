@@ -1,13 +1,13 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Permission } from '@school/domain';
-import { RequireAnyPermission } from '../../auth/decorators/require-permissions.decorator';
+import { RequirePermissions } from '../../auth/decorators/require-permissions.decorator';
 import { DashboardService } from './dashboard.service';
 
 @ApiTags('parent-portal')
 @ApiBearerAuth()
 @Controller({ path: 'parent', version: '1' })
-@RequireAnyPermission(Permission.LEAVE_REQUEST, Permission.PTM_BOOK)
+@RequirePermissions(Permission.LEAVE_REQUEST)
 export class DashboardController {
   constructor(private readonly service: DashboardService) {}
 

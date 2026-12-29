@@ -50,7 +50,6 @@ class ChildDashboard {
     required this.upcomingHomework,
     required this.outstandingBalance,
     required this.pendingLeaveRequests,
-    required this.upcomingPtmBookings,
     required this.documentCount,
     required this.unreadNotifications,
   });
@@ -60,7 +59,6 @@ class ChildDashboard {
   final int upcomingHomework;
   final String outstandingBalance;
   final int pendingLeaveRequests;
-  final int upcomingPtmBookings;
   final int documentCount;
   final int unreadNotifications;
 
@@ -73,7 +71,6 @@ class ChildDashboard {
       upcomingHomework: json['upcomingHomework'] as int,
       outstandingBalance: json['outstandingBalance'] as String,
       pendingLeaveRequests: json['pendingLeaveRequests'] as int,
-      upcomingPtmBookings: json['upcomingPtmBookings'] as int,
       documentCount: json['documentCount'] as int,
       unreadNotifications: json['unreadNotifications'] as int,
     );
@@ -107,54 +104,6 @@ class LeaveRequest {
         startDate: json['startDate'] as String,
         endDate: json['endDate'] as String,
         reason: json['reason'] as String,
-      );
-}
-
-class PtmSlot {
-  const PtmSlot({
-    required this.id,
-    required this.teacherId,
-    required this.startsAt,
-    required this.endsAt,
-    required this.status,
-    this.location,
-  });
-
-  final String id;
-  final String teacherId;
-  final String startsAt;
-  final String endsAt;
-  final String status;
-  final String? location;
-
-  factory PtmSlot.fromJson(Map<String, dynamic> json) => PtmSlot(
-        id: json['id'] as String,
-        teacherId: json['teacherId'] as String,
-        startsAt: json['startsAt'] as String,
-        endsAt: json['endsAt'] as String,
-        status: json['status'] as String,
-        location: json['location'] as String?,
-      );
-}
-
-class PtmBooking {
-  const PtmBooking({
-    required this.id,
-    required this.slotId,
-    required this.studentId,
-    required this.status,
-  });
-
-  final String id;
-  final String slotId;
-  final String studentId;
-  final String status;
-
-  factory PtmBooking.fromJson(Map<String, dynamic> json) => PtmBooking(
-        id: json['id'] as String,
-        slotId: json['slotId'] as String,
-        studentId: json['studentId'] as String,
-        status: json['status'] as String,
       );
 }
 
@@ -235,7 +184,7 @@ class GradeMark {
 }
 
 /// Parent-app access to the Parent Portal: multi-child switcher + dashboard,
-/// leave/absence requests, PTM slot booking, and the document vault. Every call is
+/// leave/absence requests and the document vault. Every call is
 /// row-scoped server-side to the parent's own children.
 class ParentPortalApi {
   ParentPortalApi(this._dio);
@@ -309,37 +258,6 @@ class ParentPortalApi {
 
   Future<void> cancelLeaveRequest(String id) async {
     await _dio.delete<void>('/leave-requests/$id');
-  }
-
-  // ----- PTM booking ---------------------------------------------------------
-  Future<List<PtmSlot>> openSlots({String? teacherId}) async {
-    final res = await _dio.get<List<dynamic>>('/ptm/slots', queryParameters: {
-      'open': 'true',
-      if (teacherId != null) 'teacherId': teacherId,
-    });
-    return (res.data ?? []).map((e) => PtmSlot.fromJson(e as Map<String, dynamic>)).toList();
-  }
-
-  Future<List<PtmBooking>> myBookings() async {
-    final res = await _dio.get<List<dynamic>>('/ptm/bookings');
-    return (res.data ?? []).map((e) => PtmBooking.fromJson(e as Map<String, dynamic>)).toList();
-  }
-
-  Future<PtmBooking> bookSlot({
-    required String slotId,
-    required String studentId,
-    String? note,
-  }) async {
-    final res = await _dio.post<Map<String, dynamic>>('/ptm/bookings', data: {
-      'slotId': slotId,
-      'studentId': studentId,
-      if (note != null) 'note': note,
-    });
-    return PtmBooking.fromJson(res.data!);
-  }
-
-  Future<void> cancelBooking(String id) async {
-    await _dio.delete<void>('/ptm/bookings/$id');
   }
 
   // ----- Document vault ------------------------------------------------------

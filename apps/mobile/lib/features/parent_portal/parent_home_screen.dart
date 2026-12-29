@@ -81,7 +81,7 @@ class ParentDashboardTab extends ConsumerWidget {
               const SizedBox(height: AppSpace.sm),
               const _NextExam(),
               _Today(onOpenBus: onOpenBus, onOpenGrades: onOpenGrades, onOpenRequests: onOpenRequests),
-              _QuickActions(onOpenRequests: onOpenRequests),
+              const _QuickActions(),
               const _DailySummary(),
               _ChildAtSchool(name: name),
               _NeedsYou(onOpenRequests: onOpenRequests),
@@ -205,9 +205,7 @@ class _Today extends ConsumerWidget {
 }
 
 class _QuickActions extends ConsumerWidget {
-  const _QuickActions({required this.onOpenRequests});
-
-  final ValueChanged<int> onOpenRequests;
+  const _QuickActions();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -226,12 +224,6 @@ class _QuickActions extends ConsumerWidget {
               title: s.t('parent.home.askLeave'),
               subtitle: s.t('parent.home.askLeaveHint'),
               onTap: () => showNewLeaveSheet(context),
-            ),
-            ParentQuickAction(
-              icon: Icons.groups_outlined,
-              title: s.t('parent.home.bookMeeting'),
-              subtitle: s.f('parent.home.bookMeetingHint', {'name': name}),
-              onTap: () => onOpenRequests(1),
             ),
             ParentQuickAction(
               icon: Icons.upload_file_outlined,
@@ -322,13 +314,6 @@ class _NeedsYou extends ConsumerWidget {
           title: s.t('parent.home.leaveWaiting'),
           subtitle: s.f('parent.home.leaveWaitingN', {'n': f.number(d.pendingLeaveRequests)}),
           onTap: () => onOpenRequests(0),
-        ),
-      if (d.upcomingPtmBookings > 0)
-        ParentRow(
-          icon: Icons.groups_outlined,
-          title: s.t('parent.home.meetingsBooked'),
-          subtitle: s.f('parent.home.meetingsBookedN', {'n': f.number(d.upcomingPtmBookings)}),
-          onTap: () => onOpenRequests(1),
         ),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();

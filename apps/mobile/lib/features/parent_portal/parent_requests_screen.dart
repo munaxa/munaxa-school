@@ -7,7 +7,6 @@ import '../../l10n/formats.dart';
 import '../../l10n/strings.dart';
 import '../student/student_ui.dart';
 import 'parent_documents_screen.dart';
-import 'parent_meetings_screen.dart';
 import 'parent_portal_providers.dart';
 import 'parent_ui.dart';
 
@@ -43,7 +42,8 @@ Future<bool> confirmParentStep(
   return ok ?? false;
 }
 
-/// Requests (owner, 26 Dec 2026): folder tabs for Leave, Meetings and Documents.
+/// Requests (owner, 26 Dec 2026): folder tabs for Leave and Documents. No
+/// meetings: some schools do not let parents contact teachers directly (owner, 29 Dec 2026).
 class ParentRequestsTab extends ConsumerWidget {
   const ParentRequestsTab({super.key});
 
@@ -65,8 +65,6 @@ class ParentRequestsTab extends ConsumerWidget {
             ),
       onRefresh: () async {
         ref.invalidate(leaveRequestsProvider);
-        ref.invalidate(openPtmSlotsProvider);
-        ref.invalidate(ptmBookingsProvider);
         ref.invalidate(childDocumentsProvider);
       },
       slivers: [
@@ -78,7 +76,6 @@ class ParentRequestsTab extends ConsumerWidget {
               ParentFolderTabs(
                 labels: [
                   s.t('requests.leave'),
-                  s.t('parent.tab.meetings'),
                   s.t('parent.tab.documents'),
                 ],
                 index: folder,
@@ -86,8 +83,7 @@ class ParentRequestsTab extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpace.lg),
               switch (folder) {
-                1 => const ParentMeetingsFolder(),
-                2 => const ParentDocumentsFolder(),
+                1 => const ParentDocumentsFolder(),
                 _ => const _LeaveFolder(),
               },
             ],
