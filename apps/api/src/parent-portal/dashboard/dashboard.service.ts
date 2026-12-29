@@ -20,7 +20,6 @@ export interface ChildDashboard {
   recentGrades: GradeRecord[];
   outstandingBalance: string;
   pendingLeaveRequests: number;
-  upcomingPtmBookings: number;
   documentCount: number;
   unreadNotifications: number;
 }
@@ -114,7 +113,6 @@ export class DashboardService {
       recentGrades,
       outstandingBalance,
       pendingLeaveRequests,
-      upcomingPtmBookings,
       documentCount,
       unreadNotifications,
     ] = await Promise.all([
@@ -123,7 +121,6 @@ export class DashboardService {
       this.repo.recentGrades(studentId),
       this.repo.outstandingBalance(studentId),
       this.repo.pendingLeaveCount(studentId),
-      this.repo.upcomingPtmCount(studentId, now),
       this.repo.documentCount(studentId),
       this.repo.unreadNotificationCount(),
     ]);
@@ -143,7 +140,6 @@ export class DashboardService {
       recentGrades,
       outstandingBalance,
       pendingLeaveRequests,
-      upcomingPtmBookings,
       documentCount,
       unreadNotifications,
     };

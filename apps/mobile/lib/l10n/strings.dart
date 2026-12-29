@@ -438,7 +438,6 @@ const Map<String, Map<String, String>> _catalog = {
   // Parent tabs
   'parent.tab.home': {'en': 'Home', 'ar': 'الرئيسية'},
   'parent.tab.requests': {'en': 'Requests', 'ar': 'الطلبات'},
-  'parent.tab.meetings': {'en': 'Meetings', 'ar': 'الاجتماعات'},
   'parent.tab.documents': {'en': 'Documents', 'ar': 'المستندات'},
   'parent.tab.grades': {'en': 'Grades', 'ar': 'الدرجات'},
   // Parent app redesign (owner, 26 Dec 2026)
@@ -457,8 +456,6 @@ const Map<String, Map<String, String>> _catalog = {
   'parent.home.quick': {'en': 'Quick actions', 'ar': 'إجراءات سريعة'},
   'parent.home.askLeave': {'en': 'Ask for leave', 'ar': 'طلب إجازة'},
   'parent.home.askLeaveHint': {'en': 'Absence or early pickup', 'ar': 'غياب أو خروج مبكر'},
-  'parent.home.bookMeeting': {'en': 'Book a meeting', 'ar': 'حجز اجتماع'},
-  'parent.home.bookMeetingHint': {'en': 'Open times with {name}\'s teachers', 'ar': 'مواعيد معلمي {name} المتاحة'},
   'parent.home.addDocument': {'en': 'Add a document', 'ar': 'إضافة مستند'},
   'parent.home.addDocumentHint': {'en': 'To {name}\'s folder', 'ar': 'إلى ملف {name}'},
   'parent.home.messages': {'en': 'Messages', 'ar': 'الرسائل'},
@@ -470,8 +467,6 @@ const Map<String, Map<String, String>> _catalog = {
   'parent.home.feesOwed': {'en': '{amount} still to pay', 'ar': '{amount} متبقية للدفع'},
   'parent.home.leaveWaiting': {'en': 'Leave requests', 'ar': 'طلبات الإجازة'},
   'parent.home.leaveWaitingN': {'en': '{n} waiting for the school', 'ar': '{n} بانتظار المدرسة'},
-  'parent.home.meetingsBooked': {'en': 'Meetings', 'ar': 'الاجتماعات'},
-  'parent.home.meetingsBookedN': {'en': '{n} booked', 'ar': '{n} محجوز'},
   'parent.keep': {'en': 'Keep it', 'ar': 'إبقاء'},
   'parent.new': {'en': 'New', 'ar': 'جديد'},
   'parent.add': {'en': 'Add', 'ar': 'إضافة'},
@@ -487,12 +482,6 @@ const Map<String, Map<String, String>> _catalog = {
   'parent.status.rejected': {'en': 'Not approved', 'ar': 'غير موافق عليه'},
   'parent.status.cancelled': {'en': 'Cancelled', 'ar': 'ملغى'},
   'parent.status.booked': {'en': 'Booked', 'ar': 'محجوز'},
-  'parent.meetings.booked': {'en': 'Meetings booked', 'ar': 'الاجتماعات المحجوزة'},
-  'parent.meetings.openN': {'en': '{n} open times to book', 'ar': '{n} مواعيد متاحة للحجز'},
-  'parent.meetings.meeting': {'en': 'Meeting with a teacher', 'ar': 'اجتماع مع معلم'},
-  'parent.meetings.open': {'en': 'Open times', 'ar': 'المواعيد المتاحة'},
-  'parent.meetings.cancelAsk': {'en': 'Cancel this meeting?', 'ar': 'إلغاء هذا الاجتماع؟'},
-  'parent.meetings.cancel': {'en': 'Cancel meeting', 'ar': 'إلغاء الاجتماع'},
   'parent.docs.folder': {'en': 'Documents', 'ar': 'المستندات'},
   'parent.docs.hint': {'en': 'Report cards, medical notes, IDs', 'ar': 'الشهادات والتقارير الطبية والهويات'},
   'parent.docs.reportCard': {'en': 'Report card', 'ar': 'شهادة'},
@@ -917,7 +906,6 @@ const Map<String, Map<String, String>> _catalog = {
   'metric.outstanding': {'en': 'Outstanding', 'ar': 'المبلغ المستحق'},
   'metric.unread': {'en': 'Unread', 'ar': 'غير مقروء'},
   'metric.pendingLeave': {'en': 'Pending leave', 'ar': 'إجازات معلّقة'},
-  'metric.ptmBookings': {'en': 'PTM bookings', 'ar': 'حجوزات اللقاءات'},
   'metric.points': {'en': 'Points', 'ar': 'النقاط'},
   'metric.level': {'en': 'Level', 'ar': 'المستوى'},
   'metric.streak': {'en': 'Streak', 'ar': 'التتابع'},
@@ -969,13 +957,6 @@ const Map<String, Map<String, String>> _catalog = {
   },
   'common.cancel': {'en': 'Cancel', 'ar': 'إلغاء'},
 
-  // Meetings (PTM)
-  'meetings.yourBookings': {'en': 'Your bookings', 'ar': 'حجوزاتك'},
-  'meetings.openSlots': {'en': 'Open slots', 'ar': 'المواعيد المتاحة'},
-  'meetings.book': {'en': 'Book', 'ar': 'حجز'},
-  'meetings.booking': {'en': 'Booking', 'ar': 'حجز'},
-  'meetings.locationTbd': {'en': 'Location TBD', 'ar': 'الموقع لاحقًا'},
-  'meetings.bookFailed': {'en': 'Could not book this slot.', 'ar': 'تعذّر حجز هذا الموعد.'},
 
   // Documents
   'documents.upload': {'en': 'Upload', 'ar': 'رفع'},

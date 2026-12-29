@@ -36,16 +36,6 @@ final leaveRequestsProvider = FutureProvider<List<LeaveRequest>>((ref) async {
   return ref.watch(parentPortalApiProvider).leaveRequests();
 });
 
-/// Open PTM slots available to book.
-final openPtmSlotsProvider = FutureProvider<List<PtmSlot>>((ref) async {
-  return ref.watch(parentPortalApiProvider).openSlots();
-});
-
-/// The parent's PTM bookings.
-final ptmBookingsProvider = FutureProvider<List<PtmBooking>>((ref) async {
-  return ref.watch(parentPortalApiProvider).myBookings();
-});
-
 /// Vault documents for the selected child.
 final childDocumentsProvider = FutureProvider<List<VaultDocument>>((ref) async {
   final studentId = ref.watch(selectedChildIdProvider);
@@ -53,7 +43,7 @@ final childDocumentsProvider = FutureProvider<List<VaultDocument>>((ref) async {
   return ref.watch(parentPortalApiProvider).documents(studentId);
 });
 
-/// Which folder of the Requests tab is open (0 Leave, 1 Meetings, 2 Documents), so Home's quick
+/// Which folder of the Requests tab is open (0 Leave, 1 Documents), so Home's quick
 /// actions can open the right one.
 final parentRequestsFolderProvider = StateProvider<int>((ref) => 0);
 

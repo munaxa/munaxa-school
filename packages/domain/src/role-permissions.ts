@@ -348,7 +348,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<RoleKey, Permission[] | '*'> = {
     Permission.RECEIPT_UPLOAD,
     Permission.FINANCE_READ,
     Permission.LEAVE_REQUEST,
-    Permission.PTM_BOOK,
     Permission.DOCUMENT_MANAGE,
     Permission.RESOURCE_READ,
     Permission.ACHIEVEMENT_READ,

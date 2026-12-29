@@ -11,7 +11,7 @@ import 'parent_ui.dart';
 import 'parent_you_screen.dart';
 
 /// The Parent app frame (owner, 26 Dec 2026): Home, Bus, Grades, Requests and You in a floating
-/// glass bar. Every tab draws its own teal top; Meetings and Documents are folders of Requests,
+/// glass bar. Every tab draws its own teal top; Documents is a folder of Requests,
 /// and the account lives in You.
 class ParentShell extends ConsumerStatefulWidget {
   const ParentShell({super.key});

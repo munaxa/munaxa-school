@@ -326,14 +326,6 @@ export class DashboardRepository extends TenantRepository {
     return this.run((tx) => tx.leaveRequest.count({ where: { studentId, status: 'PENDING' } }));
   }
 
-  upcomingPtmCount(studentId: string, from: Date): Promise<number> {
-    return this.run((tx) =>
-      tx.ptmBooking.count({
-        where: { studentId, status: 'BOOKED', slot: { startsAt: { gte: from } } },
-      }),
-    );
-  }
-
   documentCount(studentId: string): Promise<number> {
     return this.run((tx) => tx.document.count({ where: { studentId, deletedAt: null } }));
   }
