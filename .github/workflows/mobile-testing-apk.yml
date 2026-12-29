@@ -65,7 +65,8 @@ jobs:
             # shellcheck disable=SC2046
             flutter build apk --profile --flavor "$app" -t "lib/main_$app.dart" \
               --build-number="$RUN_NUMBER" --build-name="1.0.$RUN_NUMBER" \
-              --dart-define=API_URL="$API_URL" "${extra[@]}" $(tool/firebase_defines.sh "$app")
+              --dart-define=API_URL="$API_URL" --dart-define=MUNAXA_APP_VERSION="1.0.$RUN_NUMBER" \
+              "${extra[@]}" $(tool/firebase_defines.sh "$app")
             cp "build/app/outputs/flutter-apk/app-$app-profile.apk" "../../apk/munaxa-$app-testing-1.0.$RUN_NUMBER.apk"
           done
           ls -l ../../apk
