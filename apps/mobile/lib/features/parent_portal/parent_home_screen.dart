@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -161,10 +163,10 @@ class ChildSwitch extends ConsumerWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
             decoration: BoxDecoration(
               color: on ? Colors.white : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               boxShadow: on
                   ? [
                       BoxShadow(
@@ -220,16 +222,21 @@ class ChildSwitch extends ConsumerWidget {
             ],
           );
 
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: const Color(0xFF042A30),
-        borderRadius: BorderRadius.circular(19),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 14, offset: const Offset(0, 4)),
-        ],
+    // Liquid Glass: a frosted, see-through bar; the page shows softly through it as it scrolls.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: const Color(0xFF042A30).withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 0.8),
+          ),
+          child: row,
+        ),
       ),
-      child: row,
     );
   }
 }
@@ -693,30 +700,29 @@ class _Action extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final fg = light ? colors.onSurface : Colors.white;
+    final fg = colors.onSurface;
     return Semantics(
       button: true,
       child: Material(
-        color: light ? studentPanelColor(context) : Colors.transparent,
-        borderRadius: BorderRadius.circular(18),
+        color: studentPanelColor(context),
+        borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: Ink(
-          decoration: light ? null : BoxDecoration(gradient: ParentTeal.gradient(context)),
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+              padding: const EdgeInsets.all(AppSpace.lg - 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 34,
-                    height: 34,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
-                      color: light ? colors.surfaceContainerHighest : Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(10),
+                      color: studentAccent(context).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(icon, size: 19, color: light ? studentAccent(context) : Colors.white),
+                    child: Icon(icon, size: 20, color: studentAccent(context)),
                   ),
                   const SizedBox(height: AppSpace.lg),
                   const Spacer(),
@@ -759,8 +765,7 @@ class _NeedsYou extends ConsumerWidget {
     final rows = <Widget>[
       if (owed > 0)
         ParentRow(
-          icon: Icons.account_balance_wallet_outlined,
-          iconColor: StudentWarm.of(context),
+          leading: const _RowIcon(Icons.account_balance_wallet_outlined),
           title: s.f('parent.home.childFees', {'name': name}),
           subtitle: s.t('parent.home.stillToPay'),
           chevron: false,
@@ -774,7 +779,7 @@ class _NeedsYou extends ConsumerWidget {
         ),
       if (d.pendingLeaveRequests > 0)
         ParentRow(
-          icon: Icons.event_busy_outlined,
+          leading: const _RowIcon(Icons.event_busy_outlined),
           title: s.t('parent.home.leaveWaiting'),
           subtitle: s.f('parent.home.leaveWaitingN', {'n': f.number(d.pendingLeaveRequests)}),
           onTap: () => onOpenRequests(0),
@@ -789,6 +794,24 @@ class _NeedsYou extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// The one icon style of Home: an outline icon in the accent colour on a faint accent square.
+class _RowIcon extends StatelessWidget {
+  const _RowIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 32,
+    height: 32,
+    decoration: BoxDecoration(
+      color: studentAccent(context).withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Icon(icon, size: 20, color: studentAccent(context)),
+  );
 }
 
 class _DailySummary extends ConsumerWidget {
