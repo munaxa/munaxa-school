@@ -24,8 +24,12 @@ class LocaleController extends Notifier<Locale> {
   }
 
   /// Flip between English and Arabic and persist the choice.
-  Future<void> toggle() async {
-    final next = state.languageCode == 'ar' ? 'en' : 'ar';
+  Future<void> toggle() => set(state.languageCode == 'ar' ? 'en' : 'ar');
+
+  /// Pick English (`en`) or Arabic (`ar`) and persist the choice.
+  Future<void> set(String code) async {
+    if (code != 'ar' && code != 'en') return;
+    final next = code;
     state = Locale(next);
     try {
       await _storage.write(key: _key, value: next);

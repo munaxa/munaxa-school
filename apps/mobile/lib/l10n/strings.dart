@@ -504,10 +504,10 @@ const Map<String, Map<String, String>> _catalog = {
   'parent.grades.averageOf': {'en': 'Average of {n} subjects', 'ar': 'معدل {n} مواد'},
   'parent.grades.subjects': {'en': 'Subjects', 'ar': 'المواد'},
   'parent.you.children': {'en': 'Children', 'ar': 'الأبناء'},
-  'parent.you.showing': {'en': 'Shown in the app now', 'ar': 'المعروض الآن'},
   'parent.you.money': {'en': 'Money', 'ar': 'المالية'},
   'parent.you.feesFor': {'en': 'Fees for {name}', 'ar': 'رسوم {name}'},
   'parent.you.nothingOwed': {'en': 'Nothing to pay', 'ar': 'لا شيء للدفع'},
+  'parent.you.feesUnknown': {'en': "Couldn't load the fees", 'ar': 'تعذّر تحميل الرسوم'},
   'parent.you.settings': {'en': 'Settings', 'ar': 'الإعدادات'},
   'parent.you.language': {'en': 'Language', 'ar': 'اللغة'},
 
@@ -1023,7 +1023,10 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'غير محدد بعد. تستخدمه الحافلة عندما لا يوجد موقف مشترك.',
   },
   'home.saved': {'en': 'Saved by the school', 'ar': 'حفظته المدرسة'},
-  'home.yourChange': {'en': 'You changed it', 'ar': 'قمت بتغييره'},
+  'home.yourChange': {
+    'en': 'Your change, approved by the school',
+    'ar': 'تغييرك، وافقت عليه المدرسة',
+  },
   'home.waiting': {
     'en': 'Sent. Waiting for the school to accept it',
     'ar': 'أُرسل. بانتظار موافقة المدرسة',
@@ -1046,8 +1049,16 @@ const Map<String, Map<String, String>> _catalog = {
     'ar': 'تتحقق المدرسة من هذا المكان قبل أن تستخدمه الحافلة.',
   },
   'home.limitNote': {
-    'en': 'You can move it up to {km} km from the place the school saved.',
-    'ar': 'يمكنك تحريكه حتى {km} كم من المكان الذي حفظته المدرسة.',
+    'en': 'You can move it up to {km} km from the place the school saved. The school checks every change before the bus uses it.',
+    'ar': 'يمكنك تحريكه حتى {km} كم من المكان الذي حفظته المدرسة. تتحقق المدرسة من كل تغيير قبل أن تستخدمه الحافلة.',
+  },
+  'home.changeWaiting': {
+    'en': 'Your change is waiting for the school. The bus uses the old place until then.',
+    'ar': 'تغييرك بانتظار موافقة المدرسة. تستخدم الحافلة المكان القديم حتى ذلك.',
+  },
+  'home.changeBack': {
+    'en': 'Change taken back. The bus keeps the place the school saved.',
+    'ar': 'تم إلغاء التغيير. تبقى الحافلة على المكان الذي حفظته المدرسة.',
   },
   'home.tooFarHere': {
     'en': 'This is more than {km} km away. For a bigger change, ask the school office.',
@@ -1057,7 +1068,7 @@ const Map<String, Map<String, String>> _catalog = {
     'en': 'Too far from the place the school saved. Ask the school office.',
     'ar': 'بعيد جدًا عن المكان الذي حفظته المدرسة. اطلب من مكتب المدرسة.',
   },
-  'home.save': {'en': 'Save home', 'ar': 'حفظ البيت'},
+  'home.save': {'en': 'Send to the school', 'ar': 'إرسال إلى المدرسة'},
   'home.saving': {'en': 'Saving…', 'ar': 'جارٍ الحفظ…'},
   'home.savedNow': {
     'en': 'Home saved. The bus uses it from now on.',
@@ -1321,5 +1332,76 @@ const Map<String, Map<String, String>> _catalog = {
   'driver.notificationText': {
     'en': 'Sharing the bus location with families',
     'ar': 'تتم مشاركة موقع الحافلة مع الأهالي',
+  },
+
+  // You tab, all four apps (like the Work app's You tab)
+  'you.security': {'en': 'Security', 'ar': 'الأمان'},
+  'you.settings': {'en': 'Settings', 'ar': 'الإعدادات'},
+  'you.changePassword': {'en': 'Change password', 'ar': 'تغيير كلمة المرور'},
+  'you.changePasswordMunaxa': {
+    'en': 'Your Munaxa password, for every Munaxa app',
+    'ar': 'كلمة مرور Munaxa، لكل تطبيقات Munaxa',
+  },
+  'you.passkeys': {'en': 'Passkeys', 'ar': 'مفاتيح المرور'},
+  'you.passkeysHint': {
+    'en': 'Sign in with your fingerprint or face. Opens in the browser.',
+    'ar': 'سجّل الدخول ببصمتك أو وجهك. يفتح في المتصفح.',
+  },
+  'you.deleteAccount': {'en': 'How to delete my account', 'ar': 'كيف أحذف حسابي'},
+  'you.deleteAccountHint': {
+    'en': 'Your school holds your account. See how to ask.',
+    'ar': 'مدرستك هي التي تملك حسابك. اعرف كيف تطلب الحذف.',
+  },
+  'you.privacyPolicy': {'en': 'Privacy policy', 'ar': 'سياسة الخصوصية'},
+  'you.privacyPolicyHint': {
+    'en': 'What the app keeps and why',
+    'ar': 'ما يحفظه التطبيق ولماذا',
+  },
+  'you.openFailed': {
+    'en': 'Could not open the page. Check your internet and try again.',
+    'ar': 'تعذّر فتح الصفحة. تحقّق من الإنترنت وحاول مرة أخرى.',
+  },
+  'you.language': {'en': 'Language', 'ar': 'اللغة'},
+  'you.appearance': {'en': 'Appearance', 'ar': 'المظهر'},
+  'you.appearanceLight': {'en': 'Light', 'ar': 'فاتح'},
+  'you.appearanceDark': {'en': 'Dark', 'ar': 'داكن'},
+  'you.appearanceSystem': {'en': 'As the phone', 'ar': 'حسب الهاتف'},
+  'you.version': {'en': 'Version {v}', 'ar': 'الإصدار {v}'},
+  'you.student': {'en': 'Student', 'ar': 'طالب'},
+  'you.password.current': {'en': 'Current password', 'ar': 'كلمة المرور الحالية'},
+  'you.password.again': {'en': 'New password again', 'ar': 'أعد كتابة كلمة المرور الجديدة'},
+  'you.password.rule': {
+    'en': 'At least 8 characters, with a small and a capital letter, a number and a symbol',
+    'ar': '8 أحرف على الأقل، فيها حرف صغير وحرف كبير ورقم ورمز',
+  },
+  'you.password.same': {
+    'en': 'Choose a password different from the current one',
+    'ar': 'اختر كلمة مرور مختلفة عن الحالية',
+  },
+  'you.password.mismatch': {
+    'en': 'The two new passwords are not the same',
+    'ar': 'كلمتا المرور الجديدتان غير متطابقتين',
+  },
+  'you.password.fillAll': {'en': 'Fill in every field', 'ar': 'املأ كل الحقول'},
+  'you.password.wrongCurrent': {
+    'en': 'The current password is not right.',
+    'ar': 'كلمة المرور الحالية غير صحيحة.',
+  },
+  'you.password.refused': {
+    'en': 'This password can not be used. Choose a stronger one that is not easy to guess.',
+    'ar': 'لا يمكن استخدام كلمة المرور هذه. اختر كلمة أقوى يصعب تخمينها.',
+  },
+  'you.password.familyBody': {
+    'en': 'Your other phones and browsers are signed out. This phone signs in again with the new password.',
+    'ar': 'ستُسجَّل هواتفك ومتصفحاتك الأخرى خارجًا. يعيد هذا الهاتف تسجيل الدخول بكلمة المرور الجديدة.',
+  },
+  'you.password.staffBody': {
+    'en': 'Your Munaxa password is the same in every Munaxa app. Your other Munaxa sign-ins end, this app stays signed in.',
+    'ar': 'كلمة مرور Munaxa واحدة في كل تطبيقات Munaxa. تنتهي جلساتك الأخرى في Munaxa، ويبقى هذا التطبيق مسجّلًا.',
+  },
+  'you.password.changed': {'en': 'Password changed', 'ar': 'تم تغيير كلمة المرور'},
+  'you.password.changedMunaxa': {
+    'en': 'Munaxa password changed',
+    'ar': 'تم تغيير كلمة مرور Munaxa',
   },
 };

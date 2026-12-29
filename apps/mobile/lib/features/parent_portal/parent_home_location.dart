@@ -43,6 +43,8 @@ class ParentHomeSection extends ConsumerWidget {
         ? s.t('home.none')
         : !value.confirmed
         ? s.t('home.waiting')
+        : value.hasPending
+        ? s.t('home.changeWaiting')
         : value.byParent
         ? s.t('home.yourChange')
         : s.t('home.saved');
@@ -75,7 +77,11 @@ class ParentHomeSection extends ConsumerWidget {
     ref.invalidate(childHomeProvider(studentId));
     if (saved != null && context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(saved.confirmed ? s.t('home.savedNow') : s.t('home.sentNow'))),
+        SnackBar(
+          content: Text(
+            !saved.confirmed || saved.hasPending ? s.t('home.sentNow') : s.t('home.changeBack'),
+          ),
+        ),
       );
     }
   }
@@ -160,7 +166,11 @@ class _HomePickerScreenState extends ConsumerState<HomePickerScreen> {
     super.initState();
     final h = widget.home;
     // Amman until a home is known.
-    _at = h == null ? const MapPoint(31.9539, 35.9106) : MapPoint(h.lat, h.lng);
+    _at = h == null
+        ? const MapPoint(31.9539, 35.9106)
+        : h.hasPending
+        ? MapPoint(h.pendingLat!, h.pendingLng!)
+        : MapPoint(h.lat, h.lng);
   }
 
   bool get _tooFar {

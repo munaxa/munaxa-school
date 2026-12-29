@@ -159,10 +159,6 @@ class _ClassChip extends ConsumerWidget {
 
 /// Tile colours, light and dark. One main colour (owner video, 29 Dec 2026): every tile is teal.
 abstract final class _TileColors {
-  static Color blue(bool dark) =>
-      dark ? const Color(0xFF409CFF) : const Color(0xFF0062CE);
-  static Color purple(bool dark) =>
-      dark ? const Color(0xFFDA8FFF) : const Color(0xFF8944AB);
   static Color red(bool dark) =>
       dark ? const Color(0xFFFF6961) : const Color(0xFFD70015);
   static Color teal(bool dark) =>

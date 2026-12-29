@@ -6,12 +6,13 @@ import '../../l10n/strings.dart';
 import '../auth/auth_controller.dart';
 import '../settings/app_lock_widgets.dart';
 import '../settings/locale_controller.dart';
+import '../settings/you_items.dart';
 import '../student/student_ui.dart';
 import 'parent_portal_providers.dart';
 import 'parent_ui.dart';
 
-/// You (owner, 26 Dec 2026): the parent's children, fees, settings and Sign out, in place of
-/// the account button that sat at the top.
+/// You (owner, 26 Dec 2026): the parent's children, fees, security (password, how to delete my
+/// account, privacy), settings (language, appearance, fingerprint lock), Sign out and the version.
 class ParentYouTab extends ConsumerWidget {
   const ParentYouTab({super.key});
 
@@ -19,11 +20,7 @@ class ParentYouTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
     final children = ref.watch(childrenProvider).valueOrNull ?? const [];
-    final selected = ref.watch(selectedChildIdProvider);
-    final dash = ref.watch(childDashboardProvider).valueOrNull;
     final isAr = ref.watch(localeProvider).languageCode == 'ar';
-    final owed = double.tryParse(dash?.outstandingBalance ?? '') ?? 0;
-    final name = childFirstName(ref);
 
     return ParentTealPage(
       title: s.t('parent.tab.you'),
@@ -31,7 +28,7 @@ class ParentYouTab extends ConsumerWidget {
       bell: false,
       onRefresh: () async {
         ref.invalidate(childrenProvider);
-        ref.invalidate(childDashboardProvider);
+        ref.invalidate(childDashboardForProvider);
       },
       slivers: [
         SliverToBoxAdapter(
@@ -41,52 +38,38 @@ class ParentYouTab extends ConsumerWidget {
               StudentSectionTitle(title: s.t('parent.you.children')),
               if (children.isEmpty)
                 StudentQuiet(text: s.t('empty.noChildren'))
-              else
+              else ...[
                 StudentPanelRows(
                   children: [
                     for (final c in children)
                       ParentRow(
+                        key: ValueKey('you-child-${c.studentId}'),
                         leading: ChildAvatar(name: isAr ? c.firstNameAr : c.firstNameEn, size: 30),
                         title: isAr ? '${c.firstNameAr} ${c.lastNameAr}' : '${c.firstNameEn} ${c.lastNameEn}',
-                        subtitle: c.studentId == selected ? s.t('parent.you.showing') : null,
-                        trailing: c.studentId == selected
-                            ? Icon(Icons.check_rounded, color: studentAccent(context))
-                            : null,
                         chevron: false,
-                        onTap: () => ref.read(selectedChildIdProvider.notifier).state = c.studentId,
                       ),
                   ],
                 ),
-              if (dash != null) ...[
                 StudentSectionTitle(title: s.t('parent.you.money')),
                 StudentPanelRows(
                   children: [
-                    ParentRow(
-                      icon: Icons.account_balance_wallet_outlined,
-                      iconColor: StudentWarm.of(context),
-                      title: s.f('parent.you.feesFor', {'name': name}),
-                      subtitle: owed > 0
-                          ? s.f('parent.home.feesOwed', {'amount': dash.outstandingBalance})
-                          : s.t('parent.you.nothingOwed'),
-                    ),
+                    for (final c in children)
+                      _ChildFeesRow(
+                        key: ValueKey('you-fees-${c.studentId}'),
+                        studentId: c.studentId,
+                        name: isAr ? c.firstNameAr : c.firstNameEn,
+                      ),
                   ],
                 ),
               ],
+              StudentSectionTitle(title: s.t('you.security')),
+              StudentPanelRows(
+                children: [for (final item in youSecurityItems(context, ref)) parentYouRow(context, item)],
+              ),
               StudentSectionTitle(title: s.t('parent.you.settings')),
               StudentPanelRows(
                 children: [
-                  ParentRow(
-                    icon: Icons.language_rounded,
-                    iconColor: const Color(0xFF0062CE),
-                    title: s.t('parent.you.language'),
-                    trailing: Text(
-                      isAr ? s.t('common.arabic') : s.t('common.english'),
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    onTap: () => ref.read(localeProvider.notifier).toggle(),
-                  ),
+                  for (final item in youSettingsItems(context, ref)) parentYouRow(context, item),
                   const AppLockTile(),
                 ],
               ),
@@ -108,6 +91,7 @@ class ParentYouTab extends ConsumerWidget {
                   ),
                 ),
               ),
+              const YouVersionLine(),
             ],
           ),
         ),
@@ -115,3 +99,44 @@ class ParentYouTab extends ConsumerWidget {
     );
   }
 }
+
+/// One child's fees under Money: what is owed, or nothing to pay.
+class _ChildFeesRow extends ConsumerWidget {
+  const _ChildFeesRow({super.key, required this.studentId, required this.name});
+
+  final String studentId;
+  final String name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final dash = ref.watch(childDashboardForProvider(studentId));
+    final balance = dash.valueOrNull?.outstandingBalance;
+    final owed = double.tryParse(balance ?? '') ?? 0;
+    return ParentRow(
+      icon: Icons.account_balance_wallet_outlined,
+      iconColor: StudentWarm.of(context),
+      title: s.f('parent.you.feesFor', {'name': name}),
+      subtitle: dash.isLoading
+          ? '…'
+          : dash.hasError || dash.valueOrNull == null
+              ? s.t('parent.you.feesUnknown')
+              : owed > 0
+                  ? s.f('parent.home.feesOwed', {'amount': balance!})
+                  : s.t('parent.you.nothingOwed'),
+      chevron: false,
+    );
+  }
+}
+
+/// A You row in the Parent and Student look.
+Widget parentYouRow(BuildContext context, YouItem item) => ParentRow(
+  key: item.key,
+  icon: item.icon,
+  iconColor: item.color,
+  title: item.title,
+  subtitle: item.detail,
+  trailing: youTrailing(context, item),
+  chevron: !item.external,
+  onTap: item.onTap,
+);

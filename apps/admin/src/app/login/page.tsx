@@ -680,8 +680,8 @@ function BrandPanel({ t }: { t: (k: string) => string }) {
         {/* Facts only (M-10): no certification or compliance claim the company does not hold. */}
         <ComplianceBadge
           icon={<ShieldIcon />}
-          title={t('auth.badgeTwoStep')}
-          sub={t('auth.badgeTwoStepDesc')}
+          title={t('auth.badgePasskeys')}
+          sub={t('auth.badgePasskeysDesc')}
         />
         <ComplianceBadge
           icon={<CheckBadgeIcon />}

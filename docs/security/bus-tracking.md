@@ -45,10 +45,16 @@ Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) an
 
 - **Who sets a home.** The office (`bus:assign` or `bus:manage`), on the student's Transport tab,
   usually with the parent pointing at the map at registration. That point is the anchor. A parent
-  may send or move their own child's home from the Parent app, but only within 2 km of the anchor
-  (`MAX_PARENT_MOVE_M`); further is refused (`HOME_TOO_FAR`). With no anchor yet, a parent's point
-  waits (`confirmedAt` null) until the office accepts it. Every parent change shows on the
-  Transport page for the office. **Drivers and bus assistants never set or move a home.**
+  may ask to set or move their own child's home from the Parent app, but only within 2 km of the
+  anchor (`MAX_PARENT_MOVE_M`); further is refused (`HOME_TOO_FAR`). **Every parent change waits
+  for the school** (owner, 29 Dec 2026): it is kept apart (`pendingLat`/`pendingLng`) and drivers
+  keep the approved place until the office approves it on the Transport page, where it sees the
+  old and new place and the distance between them. Approving makes the new place the anchor;
+  refusing keeps the old one (a refused first point is removed). Approve and refuse name the
+  change the office looked at (`requestedAt`), so a newer one sent meanwhile is never approved
+  unseen (`HOME_CHANGED_AGAIN`; checked in the same transaction as the write, and a waiting
+  change can't be decided without naming it, `HOME_REQUEST_UNNAMED`). A parent's first point, with no anchor yet, waits the same way
+  (`confirmedAt` null). **Drivers and bus assistants never set or move a home.**
 - **Who sees a home.** The office roles (`bus:assign` or `bus:manage`; `bus:read` alone is not
   enough, so a bus assistant or a principal cannot look a child up), the child's own parents
   (`ParentScopeService`), and the driver or assistant of the child's own bus and round, through

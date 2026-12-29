@@ -153,8 +153,8 @@
     "featureParentsDesc": "Announcements and absence notices in the parent app.",
     "featureTransport": "Transport",
     "featureTransportDesc": "Routes, buses and pick-ups.",
-    "badgeTwoStep": "Two-step verification",
-    "badgeTwoStepDesc": "Required for school administrators",
+    "badgePasskeys": "Passkeys",
+    "badgePasskeysDesc": "Sign in with a fingerprint or face",
     "badgeRoles": "Role-based access",
     "badgeRolesDesc": "Each person sees only their work",
     "badgeArabic": "Arabic and English",
@@ -1675,13 +1675,24 @@
       "removeBody": "The bus will no longer have a home to go to for {name}.",
       "removed": "Home location removed.",
       "mapLabel": "Map of the child's home",
-      "privacy": "Only the office, the child's parents and the driver of the child's bus can see this. Parents can move it up to 2 km from here; for more, they ask the office."
+      "privacy": "Only the office, the child's parents and the driver of the child's bus can see this. Parents can ask to move it up to 2 km from here; every change waits for you.",
+      "changeWaiting": "The parent asked to move it {km} km. Waiting for you",
+      "changeHelp": "The parent asked to move the home to pin 2, {km} km from the home the driver uses now (pin 1). The driver keeps the old place until you approve.",
+      "approve": "Approve new place",
+      "refuse": "Keep old place",
+      "refused": "Kept the old place.",
+      "oldPlace": "1  Home now",
+      "newPlace": "2  Asked by the parent"
     },
     "homeReview": {
       "title": "Homes from parents ({n})",
-      "help": "Parents sent or moved these homes from the Parent app. Moves within 2 km are already in use; new homes wait for you.",
+      "help": "Parents asked to set or move these homes from the Parent app. The driver keeps the old place until you approve.",
       "moved": "Moved",
-      "waiting": "Waiting for you"
+      "waiting": "Waiting for you",
+      "moveBy": "Move {km} km",
+      "first": "New home",
+      "approve": "Approve",
+      "refuse": "Keep old"
     },
     "placeSearch": {
       "label": "Search the map",
@@ -2637,7 +2648,7 @@
   },
   "signInRule": {
     "title": "Sign-in and passkeys",
-    "subtitle": "A passkey signs people in with their fingerprint, face or screen lock instead of a password. It stays on their phone or computer and counts as two-step sign-in.",
+    "subtitle": "A passkey signs people in with their fingerprint, face or screen lock instead of a password. It stays on their phone or computer.",
     "unavailable": "This school signs in with its own passwords, not with Munaxa, so there is nothing to set here.",
     "question": "Who signs in with a passkey only?",
     "counts": "{with} of {people} people have a passkey.",
