@@ -4081,10 +4081,6 @@ model BusTrip {
   anchorLat   Float?
   anchorLng   Float?
   movedAt     DateTime?         @db.Timestamptz(6)
-  // The Driver app's last road path (legs to the stops ahead), so families see the road to their
-  // own stop without a new route request. Kept only while the trip is open; cleared when it ends.
-  roadAhead   Json?
-  roadAheadAt DateTime?         @db.Timestamptz(6)
   pointCount  Int               @default(0)
   createdAt   DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime          @updatedAt @db.Timestamptz(6)

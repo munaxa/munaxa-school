@@ -16,11 +16,7 @@ import {
   MORNING_TRIP,
   servesRound,
   type IncomingPoint,
-  keptLegs,
-  type KeptLeg,
-  roadAhead,
-  ROAD_AHEAD_MAX_AGE_MS,
-  ROAD_AHEAD_MAX_POINTS,
+  nextDropOff,
 } from './bus-trip.logic';
 
 const start = new Date('2026-12-01T06:00:00Z');
@@ -185,89 +181,34 @@ describe('not-riding reminder time', () => {
   });
 });
 
-describe('the road ahead for a family', () => {
-  const now = new Date('2026-12-29T07:00:00Z');
-  const keptAt = new Date('2026-12-29T06:58:00Z');
-  // Bus at A, then another child's home (B), then ours (C), then a third home (D).
-  const legs: KeptLeg[] = [
-    {
-      to: 'home:other',
-      path: [
-        [35.86, 31.97],
-        [35.861, 31.971],
-        [35.862, 31.972],
-      ],
-    },
-    {
-      to: 'stop-ours',
-      path: [
-        [35.862, 31.972],
-        [35.863, 31.973],
-        [35.864, 31.974],
-      ],
-    },
-    {
-      to: 'home:third',
-      path: [
-        [35.864, 31.974],
-        [35.865, 31.975],
-      ],
-    },
-  ];
-  const bus = { lat: 31.9705, lng: 35.8605 };
+describe('the next drop-off (afternoon)', () => {
+  const r = (
+    studentId: string,
+    status: 'waiting' | 'on' | 'off' | 'not_here',
+    stop: { id: string; sequence: number } | null,
+    notRiding = false,
+  ) => ({ studentId, status, stop, notRiding });
+  const a = { id: 'stop-a', sequence: 1 };
+  const b = { id: 'home:b', sequence: 2 };
+  const c = { id: 'stop-c', sequence: 3 };
 
-  it('runs from the bus to our stop only, as one line', () => {
-    const road = roadAhead({ legs, keptAt, stopKey: 'stop-ours', bus, now })!;
-    expect(road[0]).toEqual([bus.lng, bus.lat]);
-    expect(road[road.length - 1]).toEqual([35.864, 31.974]);
-    // Never past our stop: the third home is not in it.
-    expect(road).not.toContainEqual([35.865, 31.975]);
-    // The joint between legs is not repeated (no hint of where a leg ends).
-    expect(road.filter((p) => p[0] === 35.862 && p[1] === 31.972)).toHaveLength(1);
+  it('waits until every child who rides got on (or is not here) at school', () => {
+    expect(nextDropOff([r('1', 'on', a), r('2', 'waiting', c)], 1)).toEqual([]);
+    expect(nextDropOff([r('1', 'on', a), r('2', 'waiting', c, true)], 1)).toEqual(['1']);
+    expect(nextDropOff([r('1', 'on', a), r('2', 'not_here', c)], 1)).toEqual(['1']);
   });
 
-  it('shows nothing once our stop is behind the bus, or for an unknown stop', () => {
-    expect(roadAhead({ legs: legs.slice(2), keptAt, stopKey: 'stop-ours', bus, now })).toBeNull();
-    expect(roadAhead({ legs, keptAt, stopKey: null, bus, now })).toBeNull();
+  it('is the stop last in the morning order, every child still on there', () => {
+    const riders = [r('1', 'on', a), r('2', 'on', c), r('3', 'on', c), r('4', 'on', b)];
+    expect(nextDropOff(riders, 2)).toEqual(['2', '3']);
+    const after = [r('1', 'on', a), r('2', 'off', c), r('3', 'off', c), r('4', 'on', b)];
+    expect(nextDropOff(after, 2)).toEqual(['4']);
   });
 
-  it('shows nothing when the path is old, the bus left it, or the bus is unknown', () => {
-    const old = new Date(now.getTime() - ROAD_AHEAD_MAX_AGE_MS - 1);
-    expect(roadAhead({ legs, keptAt: old, stopKey: 'stop-ours', bus, now })).toBeNull();
-    const away = { lat: 31.99, lng: 35.9 };
-    expect(roadAhead({ legs, keptAt, stopKey: 'stop-ours', bus: away, now })).toBeNull();
-    expect(roadAhead({ legs, keptAt, stopKey: 'stop-ours', bus: null, now })).toBeNull();
-  });
-
-  it('thins a long line to at most the point limit', () => {
-    const path: [number, number][] = Array.from({ length: 2000 }, (_, i) => [
-      35.86 + i * 0.00001,
-      31.97,
-    ]);
-    const road = roadAhead({
-      legs: [{ to: 'x', path }],
-      keptAt,
-      stopKey: 'x',
-      bus: { lat: 31.97, lng: 35.86 },
-      now,
-    })!;
-    expect(road.length).toBeLessThanOrEqual(ROAD_AHEAD_MAX_POINTS);
-    expect(road[road.length - 1]).toEqual(path[path.length - 1]);
-  });
-
-  it('reads only well-formed kept paths', () => {
-    expect(keptLegs(null)).toBeNull();
-    expect(keptLegs([{ to: 1, path: [] }])).toBeNull();
-    expect(
-      keptLegs([
-        {
-          to: 'a',
-          path: [
-            [1, 2],
-            ['x', 3],
-          ],
-        },
-      ]),
-    ).toEqual([{ to: 'a', path: [[1, 2]] }]);
+  it('never on the morning trip, never a child with no stop, nothing once all are off', () => {
+    expect(nextDropOff([r('1', 'on', a)], MORNING_TRIP)).toEqual([]);
+    expect(nextDropOff([r('1', 'on', a)], null)).toEqual([]);
+    expect(nextDropOff([r('1', 'on', null)], 1)).toEqual([]);
+    expect(nextDropOff([r('1', 'off', a)], 1)).toEqual([]);
   });
 });

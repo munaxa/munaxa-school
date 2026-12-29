@@ -11,17 +11,9 @@ import { NotificationEventBus } from '../../communication/engine/notification-ev
 import { NotificationEventType } from '../../communication/engine/notification-events';
 import { ParentScopeService } from '../../parent-portal/common/parent-scope.service';
 import { StudentScopeService } from '../../student-portal/common/student-scope.service';
+import { BusTripRepository, dayDate, type LiveTrip, type MarkOutcome } from './bus-trip.repository';
 import {
-  BusTripRepository,
-  dayDate,
-  homeStopId,
-  type LiveTrip,
-  type MarkOutcome,
-} from './bus-trip.repository';
-import {
-  keptLegs,
   LIVE_FRESH_MS,
-  roadAhead,
   reminderMinute,
   schoolClock,
   servesRound,
@@ -197,6 +189,7 @@ export class BusTripService {
       if (c.event === 'ARRIVE_SCHOOL') await this.arrived(c.studentId, c.at);
       await this.tellParents(c, outcome.busId, timeZone);
     }
+    for (const studentId of outcome.nowNext) await this.tellNextDropOff(studentId, outcome.busId);
     return { riders: outcome.riders, saved: outcome.created.length, skipped: outcome.skipped };
   }
 
@@ -248,6 +241,32 @@ export class BusTripService {
       });
     } catch (err) {
       this.logger.warn(`Bus notice for ${created.studentId} failed: ${(err as Error).message}`);
+    }
+  }
+
+  /**
+   * The child's stop is the bus's next drop-off (afternoon): their parents are told once, so they
+   * can watch the bus on the map and meet it (owner, 29 Dec 2026). A failure never undoes a tap.
+   */
+  private async tellNextDropOff(studentId: string, busId: string): Promise<void> {
+    try {
+      const family = await this.repo.familyOf(studentId);
+      if (!family || family.parentUserIds.length === 0) return;
+      const ctx = await this.repo.markContext(busId, studentId);
+      await this.bus.emit({
+        type: NotificationEventType.BusNextDropOff,
+        recipients: { userIds: family.parentUserIds },
+        context: {
+          StudentName: family.nameEn,
+          StudentNameAr: family.nameAr,
+          Bus: ctx.bus,
+          Stop: ctx.stop || 'your stop',
+          StopAr: ctx.stop || 'محطتكم',
+        },
+        data: { route: `/bus?child=${studentId}`, studentId, event: 'NEXT_DROP_OFF' },
+      });
+    } catch (err) {
+      this.logger.warn(`Next drop-off notice for ${studentId} failed: ${(err as Error).message}`);
     }
   }
 
@@ -389,15 +408,7 @@ export class BusTripService {
     if (allowed !== 'ok') {
       return { route: null, retryLater: allowed === 'too_soon' };
     }
-    const route = await this.directions.route({ lat: dto.lat, lng: dto.lng }, found.stops);
-    if (route) {
-      // Families on this trip reuse it for the road to their own stop (no extra route request).
-      await this.repo.saveRoadAhead(
-        tripId,
-        route.legs.map((l) => ({ to: l.to, path: l.path })),
-      );
-    }
-    return { route };
+    return { route: await this.directions.route({ lat: dto.lat, lng: dto.lng }, found.stops) };
   }
 
   async endMyTrip(tripId: string) {
@@ -441,8 +452,6 @@ export class BusTripService {
     const { assignment, home, buses } = found;
     const round = assignment.tripRound;
     const now = new Date();
-    // The key the Driver app's path uses for this child's stop.
-    const stopKey = assignment.stop ? assignment.stop.id : home ? homeStopId(studentId) : null;
     return {
       assigned: true as const,
       route: {
@@ -453,13 +462,7 @@ export class BusTripService {
       },
       tripRound: round,
       stop: assignment.stop
-        ? {
-            name: assignment.stop.name,
-            lat: assignment.stop.lat,
-            lng: assignment.stop.lng,
-            pickupTime: assignment.stop.pickupTime,
-            home: false,
-          }
+        ? { ...assignment.stop, home: false }
         : home
           ? { name: '', lat: home.lat, lng: home.lng, pickupTime: null, home: true }
           : null,
@@ -470,21 +473,10 @@ export class BusTripService {
           // Only a trip this child rides shows a position: never the other round's trip.
           const visible =
             open && servesRound(round, bus.tripRound, open.tripRound) ? open : undefined;
-          const trip = live(visible, now);
           return {
             plateNumber: bus.plateNumber,
             label: bus.label,
-            trip: trip && {
-              ...trip,
-              // The road from the bus to this child's stop only (never past it, no other stops).
-              road: roadAhead({
-                legs: keptLegs(visible?.roadAhead),
-                keptAt: visible?.roadAheadAt ?? null,
-                stopKey,
-                bus: trip.position,
-                now,
-              }),
-            },
+            trip: live(visible, now),
           };
         }),
     };

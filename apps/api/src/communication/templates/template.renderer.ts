@@ -73,6 +73,13 @@ const DEFAULTS: Record<string, DefaultTemplate> = {
     bodyEn: '{{Bus}} · {{Stop}} · {{Time}}',
     bodyAr: '{{Bus}} · {{Stop}} · {{Time}}',
   },
+  // Owner, 29 Dec 2026: the parent meets the bus, so the assistant need not phone.
+  BusNextDropOff: {
+    titleEn: "{{StudentName}}'s stop is next",
+    titleAr: 'محطة {{StudentNameAr}} هي التالية',
+    bodyEn: '{{Bus}} is heading to {{Stop}} now. Open the map to meet the bus.',
+    bodyAr: '{{Bus}} في الطريق إلى {{StopAr}} الآن. افتح الخريطة لاستقبال الحافلة.',
+  },
   BusNotHere: {
     titleEn: '{{StudentName}} did not get on the bus',
     titleAr: 'لم يصعد {{StudentNameAr}} إلى الحافلة',

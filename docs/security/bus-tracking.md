@@ -68,11 +68,8 @@ Tests: `apps/api/src/advanced/bus-trips/bus-trip.logic.spec.ts` (point rules) an
   (`RateLimitCounter`) so new trips and restarts give no new allowance; if the count can't be
   read, no path is asked. Only stops of the trip's own
   route are accepted.
-- **The road to a family's own stop (owner, 29 Dec 2026).** The Driver app's newest path is kept
-  on the open trip (`BusTrip.roadAhead`), so the Parent and Student apps draw the road without a
-  new Amazon request. A family receives only the part from where the bus is now to their own stop
-  (`roadAhead()`): one plain line, no other stops marked, no leg breaks, nothing past their stop,
-  and nothing once their stop is behind the bus, the path is over 15 minutes old or the bus left
-  it. The kept path is cleared when the trip ends. What a careful parent can still read from the
-  line: where the road turns off before their stop (for example into a side street and back), a
-  hint that the bus stops there, which they would also see by watching the live bus.
+- **Your stop is next (owner, 29 Dec 2026).** On an afternoon trip, once every child who rides has
+  got on at school, the parents of the children at the next drop-off (the route's morning order
+  backwards, as the Driver app shows it) get one notice, so they can watch the bus and meet it;
+  the assistant no longer needs to phone. It names only their own child, the bus and their stop.
+  Families see the bus and their own stop as dots only: no road line, no other stops.

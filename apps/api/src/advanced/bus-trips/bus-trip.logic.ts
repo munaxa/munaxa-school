@@ -271,77 +271,30 @@ export function schoolClock(timeZone: string, now: Date): { day: string; minute:
   }
 }
 
-// --- The road ahead for a family (owner, 29 Dec 2026) -----------------------------------------
-
-/** The Driver app's last road path is kept on the open trip; older than this, it is not shown. */
-export const ROAD_AHEAD_MAX_AGE_MS = 15 * 60 * 1000;
-/** Further than this from the kept path, the bus took another road: show no line until a new one. */
-export const ROAD_AHEAD_OFF_PATH_M = 300;
-/** At most this many points go to a phone (the line is thinned evenly past it). */
-export const ROAD_AHEAD_MAX_POINTS = 400;
-
-/** One leg of the kept path: to a stop key (a shared stop's id or `home:<studentId>`). */
-export interface KeptLeg {
-  to: string;
-  /** [lng, lat] pairs along the road. */
-  path: [number, number][];
-}
-
 /**
- * The road from the bus to this family's own stop, as one line of [lng, lat] pairs, or null.
- *
- * Privacy: the kept path runs through other children's stops. A family gets only the part from
- * where the bus is now to their own stop: one plain line with no stop marks or leg breaks, never
- * the road past their stop, and nothing once their stop is behind the bus.
+ * The children at the bus's next drop-off on an afternoon trip (owner, 29 Dec 2026: "when my
+ * child turns to drop off, tell me so I can watch the map and meet the bus"). Nothing while any
+ * child who rides is still to get on at school, and nothing on the morning trip. The order is the
+ * Driver app's: the route's morning order backwards, children with no stop never next.
  */
-export function roadAhead(input: {
-  legs: readonly KeptLeg[] | null;
-  keptAt: Date | null;
-  stopKey: string | null;
-  bus: { lat: number; lng: number } | null;
-  now: Date;
-}): [number, number][] | null {
-  const { legs, keptAt, stopKey, bus, now } = input;
-  if (!legs || !keptAt || !stopKey || !bus) return null;
-  if (now.getTime() - keptAt.getTime() > ROAD_AHEAD_MAX_AGE_MS) return null;
-  const end = legs.findIndex((l) => l.to === stopKey);
-  if (end < 0) return null;
-  const line: [number, number][] = [];
-  for (const leg of legs.slice(0, end + 1)) {
-    for (const p of leg.path) {
-      const last = line[line.length - 1];
-      if (!last || last[0] !== p[0] || last[1] !== p[1]) line.push(p);
-    }
+export function nextDropOff(
+  riders: readonly {
+    studentId: string;
+    status: RiderStatus;
+    notRiding: boolean;
+    stop: { id: string; sequence: number } | null;
+  }[],
+  tripRound: number | null,
+): string[] {
+  if (tripRound === null || tripRound === MORNING_TRIP) return [];
+  const riding = riders.filter((r) => !r.notRiding);
+  if (riding.some((r) => r.status === 'waiting')) return [];
+  let next: { id: string; sequence: number } | null = null;
+  for (const r of riding) {
+    if (r.status !== 'on' || !r.stop) continue;
+    if (!next || r.stop.sequence > next.sequence) next = r.stop;
   }
-  if (line.length < 2) return null;
-  // Start the line where the bus is: the closest point of the path.
-  // Where a road is driven twice (into a dead end and back), the earlier pass wins.
-  const gaps = line.map((p) => distanceMetres(bus.lat, bus.lng, p[1], p[0]));
-  const best = Math.min(...gaps);
-  if (best > ROAD_AHEAD_OFF_PATH_M) return null;
-  const from = gaps.findIndex((d) => d <= best + 40);
-  const ahead: [number, number][] = [[bus.lng, bus.lat], ...line.slice(from + 1)];
-  if (ahead.length < 2) return null;
-  if (ahead.length <= ROAD_AHEAD_MAX_POINTS) return ahead;
-  const step = (ahead.length - 1) / (ROAD_AHEAD_MAX_POINTS - 1);
-  return Array.from({ length: ROAD_AHEAD_MAX_POINTS }, (_, i) => ahead[Math.round(i * step)]!);
-}
-
-/** Reads the kept path from the database's JSON, dropping anything malformed. */
-export function keptLegs(value: unknown): KeptLeg[] | null {
-  if (!Array.isArray(value)) return null;
-  const legs: KeptLeg[] = [];
-  for (const leg of value) {
-    if (!leg || typeof leg !== 'object') return null;
-    const { to, path } = leg as { to?: unknown; path?: unknown };
-    if (typeof to !== 'string' || !Array.isArray(path)) return null;
-    legs.push({
-      to,
-      path: path.filter(
-        (p): p is [number, number] =>
-          Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number',
-      ),
-    });
-  }
-  return legs;
+  if (!next) return [];
+  const key = next.id;
+  return riding.filter((r) => r.status === 'on' && r.stop?.id === key).map((r) => r.studentId);
 }

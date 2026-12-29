@@ -175,9 +175,6 @@ class _BusStatusViewState extends ConsumerState<BusStatusView> {
     final stop = view.stop;
     final stopPoint = stop != null && stop.hasLocation ? MapPoint(stop.lat!, stop.lng!) : null;
     final busPoint = position == null ? null : MapPoint(position.lat, position.lng);
-    final road = [
-      for (final p in view.liveBus?.trip?.road ?? const <(double, double)>[]) MapPoint(p.$1, p.$2),
-    ];
 
     final _State state = view.liveBus == null
         ? _State.idle
@@ -218,7 +215,6 @@ class _BusStatusViewState extends ConsumerState<BusStatusView> {
               busHeading: position?.heading,
               busFresh: state == _State.live,
               stop: stopPoint,
-              path: road,
               bottomInset: _expanded ? 300 : 120,
               recentreLabel: s.t('bus.recentre'),
             ),

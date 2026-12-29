@@ -123,18 +123,6 @@ Map<String, dynamic> familyView({DateTime? at, bool fresh = true, bool trip = tr
                     .toIso8601String(),
                 'fresh': fresh,
               },
-              // The road from the bus to this family's stop only ([lng, lat]).
-              'road': [
-                [35.8628, 31.9712],
-                [35.8601, 31.9731],
-                [35.8566, 31.9738],
-                [35.8541, 31.9766],
-                [35.8512, 31.9779],
-                [35.8489, 31.9808],
-                [35.8452, 31.9817],
-                [35.8431, 31.9838],
-                [35.84, 31.985],
-              ],
             }
           : null,
     },
