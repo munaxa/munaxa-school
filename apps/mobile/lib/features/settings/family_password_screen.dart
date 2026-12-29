@@ -71,10 +71,13 @@ class _FamilyPasswordScreenState extends ConsumerState<FamilyPasswordScreen> {
       });
       return;
     }
+    // Read before leaving the screen: once it is closed, ref can no longer be used.
+    final auth = ref.read(authControllerProvider.notifier);
+    final next = _next.text;
     messenger?.showSnackBar(SnackBar(content: Text(s.t('you.password.changed'))));
     navigator.pop();
     // School has ended every session of this account: sign in again with the new password.
-    await ref.read(authControllerProvider.notifier).passwordChanged(_next.text);
+    await auth.passwordChanged(next);
   }
 
   @override
