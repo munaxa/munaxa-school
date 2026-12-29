@@ -22,10 +22,10 @@ import 'parent_portal_providers.dart';
 import 'parent_requests_screen.dart';
 import 'parent_ui.dart';
 
-/// Parent Home (owner, 29 Dec 2026, look B): a teal top with a big switch between the children,
-/// then the picked child's name, class and status, the day from the bus, and three numbers. The
-/// date, bell and switch stay fixed in place (owner: "not to move at all"); everything under them,
-/// the child's teal part included, scrolls beneath. Home is the only place to switch children.
+/// Parent Home (owner, 29 Dec 2026, look B): a teal top with the date, a big switch between the
+/// children, the picked child's name, class and status, the day from the bus, and three numbers.
+/// The whole screen scrolls except the switch, which stays in its one place (owner: "all the
+/// screen will scroll but the switch"). Home is the only place to switch children.
 class ParentDashboardTab extends ConsumerStatefulWidget {
   const ParentDashboardTab({
     super.key,
@@ -47,9 +47,8 @@ class ParentDashboardTab extends ConsumerStatefulWidget {
 }
 
 class _ParentDashboardTabState extends ConsumerState<ParentDashboardTab> {
-  /// The fixed bar below the safe area: a gap and the date row; then the switch with its gaps.
-  static const _barHeight = 8.0 + 44 + 4;
-  static const _switchHeight = 6.0 + 54 + 6;
+  /// Where the switch stays, below the safe area: under the date row.
+  static const _switchTop = 8.0 + 44 + 10;
 
   Future<void> _refresh() async {
     ref.invalidate(childrenProvider);
@@ -73,7 +72,6 @@ class _ParentDashboardTabState extends ConsumerState<ParentDashboardTab> {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final children = ref.watch(childrenProvider).valueOrNull ?? const [];
     final canSwitch = children.length > 1;
-    final headerHeight = safeTop + _barHeight + (canSwitch ? _switchHeight : 0);
 
     return ColoredBox(
       color: studentPageColor(context),
@@ -81,46 +79,43 @@ class _ParentDashboardTabState extends ConsumerState<ParentDashboardTab> {
         value: SystemUiOverlayStyle.light,
         child: Stack(
           children: [
-            Positioned.fill(
-              top: headerHeight,
-              child: ClipRect(
-                child: RefreshIndicator.adaptive(
-                  onRefresh: _refresh,
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: _Hero(
-                          now: widget.now,
-                          onOpenBus: widget.onOpenBus,
-                          onOpenGrades: widget.onOpenGrades,
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const _NextExam(),
-                            const _Actions(),
-                            _NeedsYou(onOpenRequests: widget.onOpenRequests),
-                            const _DailySummary(),
-                            const _ChildAtSchool(),
-                            SizedBox(height: bottom + AppSpace.xxl + 72),
-                          ],
-                        ),
-                      ),
-                    ],
+            RefreshIndicator.adaptive(
+              onRefresh: _refresh,
+              edgeOffset: safeTop,
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _Hero(
+                      canSwitch: canSwitch,
+                      now: widget.now,
+                      onOpenBus: widget.onOpenBus,
+                      onOpenGrades: widget.onOpenGrades,
+                    ),
                   ),
-                ),
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const _NextExam(),
+                        const _Actions(),
+                        _NeedsYou(onOpenRequests: widget.onOpenRequests),
+                        const _DailySummary(),
+                        const _ChildAtSchool(),
+                        SizedBox(height: bottom + AppSpace.xxl + 72),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            // The date, the bell and the children switch never move: the page scrolls under them.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: headerHeight,
-              child: _FixedTop(canSwitch: canSwitch, now: widget.now),
-            ),
+            // Everything scrolls except the children switch, which stays in this one place.
+            if (canSwitch)
+              PositionedDirectional(
+                top: safeTop + _switchTop,
+                start: AppSpace.lg,
+                end: AppSpace.lg,
+                child: const ChildSwitch(),
+              ),
           ],
         ),
       ),
@@ -134,66 +129,8 @@ List<Color> _teal(BuildContext context) => Theme.of(context).brightness == Brigh
     ? const [Color(0xFF03252B), Color(0xFF02161A)]
     : const [Color(0xFF074650), Color(0xFF033038)];
 
-/// The part of the top that stays put: date, bell and the switch.
-class _FixedTop extends ConsumerWidget {
-  const _FixedTop({required this.canSwitch, this.now});
-
-  final bool canSwitch;
-  final DateTime? now;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final f = ref.watch(formatsProvider);
-    final theme = Theme.of(context);
-    final safeTop = MediaQuery.paddingOf(context).top;
-    const white = Colors.white;
-    final glass = theme.copyWith(
-      iconTheme: theme.iconTheme.copyWith(color: white),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          foregroundColor: white,
-          backgroundColor: white.withValues(alpha: 0.16),
-          fixedSize: const Size(44, 44),
-          shape: CircleBorder(side: BorderSide(color: white.withValues(alpha: 0.3), width: 0.5)),
-        ),
-      ),
-    );
-    return ColoredBox(
-      color: _teal(context).first,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(AppSpace.lg, safeTop + 8, AppSpace.lg, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              height: 44,
-              child: Row(
-                children: [
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      DateFormat.MMMMEEEEd(f.lang).format(now ?? DateTime.now()),
-                      maxLines: 1,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: white.withValues(alpha: 0.8),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Theme(data: glass, child: const MessagesBellButton()),
-                ],
-              ),
-            ),
-            if (canSwitch) ...[const SizedBox(height: 10), const ChildSwitch()],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// The big switch between the parent's children: one segment per child, the picked one white.
-/// It sits in a darker groove on the fixed teal top.
+/// A solid dark teal bar, so it reads both on the teal top and over the page scrolling under it.
 class ChildSwitch extends ConsumerWidget {
   const ChildSwitch({super.key});
 
@@ -286,8 +223,11 @@ class ChildSwitch extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.22),
+        color: const Color(0xFF042A30),
         borderRadius: BorderRadius.circular(19),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 14, offset: const Offset(0, 4)),
+        ],
       ),
       child: row,
     );
@@ -327,10 +267,11 @@ class _MiniAvatar extends StatelessWidget {
   }
 }
 
-/// The child's part of the teal top, which scrolls: name, class, status, day line, numbers.
+/// The teal top, which scrolls: date and bell, room for the switch, the child, day line, numbers.
 class _Hero extends ConsumerWidget {
-  const _Hero({required this.onOpenBus, required this.onOpenGrades, this.now});
+  const _Hero({required this.canSwitch, required this.onOpenBus, required this.onOpenGrades, this.now});
 
+  final bool canSwitch;
   final VoidCallback onOpenBus;
   final VoidCallback onOpenGrades;
   final DateTime? now;
@@ -338,7 +279,20 @@ class _Hero extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
+    final f = ref.watch(formatsProvider);
     final theme = Theme.of(context);
+    final safeTop = MediaQuery.paddingOf(context).top;
+    final glass = theme.copyWith(
+      iconTheme: theme.iconTheme.copyWith(color: Colors.white),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: Colors.white,
+          backgroundColor: Colors.white.withValues(alpha: 0.16),
+          fixedSize: const Size(44, 44),
+          shape: CircleBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.3), width: 0.5)),
+        ),
+      ),
+    );
     final today = now ?? DateTime.now();
     final children = ref.watch(childrenProvider).valueOrNull ?? const [];
     final id = ref.watch(selectedChildIdProvider);
@@ -383,10 +337,31 @@ class _Hero extends ConsumerWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xl),
+        padding: EdgeInsets.fromLTRB(AppSpace.lg, safeTop + 8, AppSpace.lg, AppSpace.xl),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      DateFormat.MMMMEEEEd(f.lang).format(today),
+                      maxLines: 1,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Theme(data: glass, child: const MessagesBellButton()),
+                ],
+              ),
+            ),
+            // Room for the switch, which stays on top while this scrolls.
+            SizedBox(height: canSwitch ? 10 + 54 + AppSpace.lg : AppSpace.lg),
             if (child == null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
