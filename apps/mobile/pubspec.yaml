@@ -87,3 +87,23 @@ flutter:
     - assets/munaxa-logo-dark.png
     # The faint mark on the sign-in header (Daylight split, 14 Dec 2026).
     - assets/munaxa-symbol.png
+  # The sign-in screen's type, the same as Munaxa Work's (owner, 29 Dec 2026: every sign-in looks
+  # like Work's): Sora for headings and Inter for text in English, IBM Plex Sans Arabic in Arabic.
+  # SIL Open Font License; the licence texts are beside the fonts.
+  fonts:
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/sora_variable.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter_variable.ttf
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/ibm_plex_sans_arabic_regular.ttf
+          weight: 400
+        - asset: assets/fonts/ibm_plex_sans_arabic_medium.ttf
+          weight: 500
+        - asset: assets/fonts/ibm_plex_sans_arabic_semi_bold.ttf
+          weight: 600
+        - asset: assets/fonts/ibm_plex_sans_arabic_bold.ttf
+          weight: 700

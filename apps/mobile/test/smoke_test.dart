@@ -36,8 +36,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The card's title and its button.
-    expect(find.text('Sign in'), findsNWidgets(2));
+    // Only the button says Sign in: no title over the form, as in Munaxa Work (owner, 29 Dec 2026).
+    expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Email or username'), findsOneWidget);
     // Parents sign in with the School password; the school code is one tap away.
     expect(find.text('I have a school code'), findsOneWidget);
