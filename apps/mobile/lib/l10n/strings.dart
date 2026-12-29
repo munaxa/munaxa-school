@@ -1330,4 +1330,75 @@ const Map<String, Map<String, String>> _catalog = {
     'en': 'Sharing the bus location with families',
     'ar': 'تتم مشاركة موقع الحافلة مع الأهالي',
   },
+
+  // You tab, all four apps (like the Work app's You tab)
+  'you.security': {'en': 'Security', 'ar': 'الأمان'},
+  'you.settings': {'en': 'Settings', 'ar': 'الإعدادات'},
+  'you.changePassword': {'en': 'Change password', 'ar': 'تغيير كلمة المرور'},
+  'you.changePasswordMunaxa': {
+    'en': 'Your Munaxa password, for every Munaxa app',
+    'ar': 'كلمة مرور Munaxa، لكل تطبيقات Munaxa',
+  },
+  'you.passkeys': {'en': 'Passkeys', 'ar': 'مفاتيح المرور'},
+  'you.passkeysHint': {
+    'en': 'Sign in with your fingerprint or face. Opens in the browser.',
+    'ar': 'سجّل الدخول ببصمتك أو وجهك. يفتح في المتصفح.',
+  },
+  'you.deleteAccount': {'en': 'How to delete my account', 'ar': 'كيف أحذف حسابي'},
+  'you.deleteAccountHint': {
+    'en': 'Your school holds your account. See how to ask.',
+    'ar': 'مدرستك هي التي تملك حسابك. اعرف كيف تطلب الحذف.',
+  },
+  'you.privacyPolicy': {'en': 'Privacy policy', 'ar': 'سياسة الخصوصية'},
+  'you.privacyPolicyHint': {
+    'en': 'What the app keeps and why',
+    'ar': 'ما يحفظه التطبيق ولماذا',
+  },
+  'you.openFailed': {
+    'en': 'Could not open the page. Check your internet and try again.',
+    'ar': 'تعذّر فتح الصفحة. تحقّق من الإنترنت وحاول مرة أخرى.',
+  },
+  'you.language': {'en': 'Language', 'ar': 'اللغة'},
+  'you.appearance': {'en': 'Appearance', 'ar': 'المظهر'},
+  'you.appearanceLight': {'en': 'Light', 'ar': 'فاتح'},
+  'you.appearanceDark': {'en': 'Dark', 'ar': 'داكن'},
+  'you.appearanceSystem': {'en': 'As the phone', 'ar': 'حسب الهاتف'},
+  'you.version': {'en': 'Version {v}', 'ar': 'الإصدار {v}'},
+  'you.student': {'en': 'Student', 'ar': 'طالب'},
+  'you.password.current': {'en': 'Current password', 'ar': 'كلمة المرور الحالية'},
+  'you.password.again': {'en': 'New password again', 'ar': 'أعد كتابة كلمة المرور الجديدة'},
+  'you.password.rule': {
+    'en': 'At least 8 characters, with a small and a capital letter, a number and a symbol',
+    'ar': '8 أحرف على الأقل، فيها حرف صغير وحرف كبير ورقم ورمز',
+  },
+  'you.password.same': {
+    'en': 'Choose a password different from the current one',
+    'ar': 'اختر كلمة مرور مختلفة عن الحالية',
+  },
+  'you.password.mismatch': {
+    'en': 'The two new passwords are not the same',
+    'ar': 'كلمتا المرور الجديدتان غير متطابقتين',
+  },
+  'you.password.fillAll': {'en': 'Fill in every field', 'ar': 'املأ كل الحقول'},
+  'you.password.wrongCurrent': {
+    'en': 'The current password is not right.',
+    'ar': 'كلمة المرور الحالية غير صحيحة.',
+  },
+  'you.password.refused': {
+    'en': 'This password can not be used. Choose a stronger one that is not easy to guess.',
+    'ar': 'لا يمكن استخدام كلمة المرور هذه. اختر كلمة أقوى يصعب تخمينها.',
+  },
+  'you.password.familyBody': {
+    'en': 'Your other phones and browsers are signed out. This phone signs in again with the new password.',
+    'ar': 'ستُسجَّل هواتفك ومتصفحاتك الأخرى خارجًا. يعيد هذا الهاتف تسجيل الدخول بكلمة المرور الجديدة.',
+  },
+  'you.password.staffBody': {
+    'en': 'Your Munaxa password is the same in every Munaxa app. Your other Munaxa sign-ins end, this app stays signed in.',
+    'ar': 'كلمة مرور Munaxa واحدة في كل تطبيقات Munaxa. تنتهي جلساتك الأخرى في Munaxa، ويبقى هذا التطبيق مسجّلًا.',
+  },
+  'you.password.changed': {'en': 'Password changed', 'ar': 'تم تغيير كلمة المرور'},
+  'you.password.changedMunaxa': {
+    'en': 'Munaxa password changed',
+    'ar': 'تم تغيير كلمة مرور Munaxa',
+  },
 };
