@@ -256,8 +256,9 @@ class _ParentTealPageState extends ConsumerState<ParentTealPage> {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 );
+                                // Children are switched on Home only; other tabs just name the child.
                                 final menu = widget.childMenu && canSwitch && !widget.titleMenu
-                                    ? const ChildMenuButton(child: _ChildNameLabel())
+                                    ? const _ChildNameLabel()
                                     : null;
                                 return Stack(
                                   alignment: AlignmentDirectional.centerStart,
@@ -327,8 +328,6 @@ class _ChildNameLabel extends ConsumerWidget {
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(width: 6),
-        const _MenuChevron(size: 22),
       ],
     );
   }
