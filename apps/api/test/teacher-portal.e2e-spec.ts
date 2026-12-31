@@ -384,7 +384,9 @@ describe('Teacher app (e2e)', () => {
           sectionId: sectionA,
           subject: 'Mathematics',
           title: 'Times tables',
-          dueDate: '2026-11-30',
+          // Due a few days ago, so it is past due and still inside the class page's 30-day window
+          // ("shows an overview of own classes only" counts it). A fixed date ran out of the window.
+          dueDate: new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10),
         })
         .expect(201);
 
