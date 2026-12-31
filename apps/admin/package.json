@@ -18,6 +18,7 @@
     "@munaxa/theme": "^1.1.1",
     "@munaxa/tokens": "^1.1.1",
     "@munaxa/ui": "^1.1.1",
+    "@number-flow/react": "0.6.2",
     "@school/brand": "workspace:*",
     "@school/contracts": "workspace:*",
     "@school/domain": "workspace:*",
