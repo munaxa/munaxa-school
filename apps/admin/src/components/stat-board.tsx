@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import { Children, type ReactNode } from 'react';
 import Link from 'next/link';
 import { cn } from '@munaxa/ui';
-import { rollable } from '@/components/flow-number';
+import { rollable } from '@/components/rollable';
 
 /**
  * School's number cards (owner, 21 Dec 2026: "redesign the School cards as we did in Work, to not

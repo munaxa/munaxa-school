@@ -64,8 +64,8 @@ importers:
   apps/admin:
     dependencies:
       '@munaxa/platform':
-        specifier: ^1.9.0
-        version: 1.9.0(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
+        specifier: ^1.11.1
+        version: 1.11.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
       '@munaxa/theme':
         specifier: ^1.1.1
         version: 1.1.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
@@ -75,9 +75,6 @@ importers:
       '@munaxa/ui':
         specifier: ^1.1.1
         version: 1.1.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
-      '@number-flow/react':
-        specifier: 0.6.2
-        version: 0.6.2(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
       '@school/brand':
         specifier: workspace:*
         version: link:../../packages/brand
@@ -640,12 +637,12 @@ packages:
     resolution: {integrity: sha512-8/Oft9MWQtbG6p9f8eY5fsKC2CcO5YVDlwive8eUYS9mEbgnyQxm68OyH26WvsSTykQ9QkIbR+fOG56RsIBODw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-lambda@3.984.0':
-    resolution: {integrity: sha512-kqwNBIGNxGVhINwgN/UQfdsQkaMjbu9PFV2EhATWouV+RT60uMjK9JENgLDwbgJmEVbbnPsh9HaZ5KKwPSdiDg==}
-    engines: {node: '>=20.0.0'}
-
   '@aws-sdk/client-geo-routes@3.1101.0':
     resolution: {integrity: sha512-SRZ0m76aTGChD55SKDjNHAlZTO3Gc1LmKytHpw5dDO87oC3qzh9tZ5Ks6m4vPjFGF76LWe9qbmlM0GYa8scU/g==}
+    engines: {node: '>=20.0.0'}
+
+  '@aws-sdk/client-lambda@3.984.0':
+    resolution: {integrity: sha512-kqwNBIGNxGVhINwgN/UQfdsQkaMjbu9PFV2EhATWouV+RT60uMjK9JENgLDwbgJmEVbbnPsh9HaZ5KKwPSdiDg==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/client-s3@3.1101.0':
@@ -2003,15 +2000,15 @@ packages:
     resolution: {integrity: sha512-Frrz+wsbsE9on7i4m45I7H+2Ylt473mfCUl9DU2+phqINC9pwPQx1KOTkfmoRL3/G5mSDc4sIov6++sY3ZEYKw==, tarball: https://npm.pkg.github.com/download/@munaxa/licensing/0.2.0/18cbfd6962b0b218253250007cc6eec72c8a52ce}
     engines: {node: '>=22.12.0'}
 
-  '@munaxa/platform@1.8.0':
-    resolution: {integrity: sha512-ts6youJIf60fV1btGLHD7VgCgchXXcfFzDWjzjxYhXBTumJTC6G+1PZprEgJj6ZcNLiBaVFW93UT94OuGCNB1w==, tarball: https://npm.pkg.github.com/download/@munaxa/platform/1.8.0/d3db5a2a4cb0bd4e8ac9bef52b1de8c85aa524bc}
+  '@munaxa/platform@1.11.1':
+    resolution: {integrity: sha512-9OsydxZJMWOmknKKGb68a+G5CM7Q9QCGVLH2z5HECV9hlzJs5tH/3MHdQoiZjsE9RZ8PjNHp/EUyuRTyh7NdzA==, tarball: https://npm.pkg.github.com/download/@munaxa/platform/1.11.1/88a98a972a4bf2cc14b38d00685c6570167c618a}
     hasBin: true
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
 
-  '@munaxa/platform@1.9.0':
-    resolution: {integrity: sha512-m5RcohPF7Cj2Xw2o/cymB11jF3aZQdqeW9JVOcSNhPX+F3qjtrYYopgliFomOykuwfeMU6W8ZYWWLKmMNB16lA==, tarball: https://npm.pkg.github.com/download/@munaxa/platform/1.9.0/3c996313f0cd48cc5afa705a5cc87e66019061b6}
+  '@munaxa/platform@1.8.0':
+    resolution: {integrity: sha512-ts6youJIf60fV1btGLHD7VgCgchXXcfFzDWjzjxYhXBTumJTC6G+1PZprEgJj6ZcNLiBaVFW93UT94OuGCNB1w==, tarball: https://npm.pkg.github.com/download/@munaxa/platform/1.8.0/d3db5a2a4cb0bd4e8ac9bef52b1de8c85aa524bc}
     hasBin: true
     peerDependencies:
       react: ^19.0.0
@@ -2022,12 +2019,22 @@ packages:
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   '@munaxa/tokens@1.1.1':
     resolution: {integrity: sha512-J24v4XDz1e2r3fcskUyOznrb1JgD6wdn25UNtwjrUr9KQ76whX8/rojl+hford2nen8cM4xgf6TYrelP2LB3Gg==, tarball: https://npm.pkg.github.com/download/@munaxa/tokens/1.1.1/fab67a85ba841cca4f4b119048a4a731260e75e5}
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   '@munaxa/types@2.4.1':
     resolution: {integrity: sha512-2r4zSkoT6HSmPecNXlokSDyUgpPV9I4rqDIuTXnssR3vyvr9Px/wWv3Y0XxaHlmupOrKTcoRxevU9gykKtYmcg==, tarball: https://npm.pkg.github.com/download/@munaxa/types/2.4.1/2bcf26d26f9f9313ea3434ad7c41c08d110bbd9b}
@@ -2038,6 +2045,11 @@ packages:
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   '@nestjs/cli@11.0.24':
     resolution: {integrity: sha512-aIHxQLSYtXShifA3zwWIeznEsZnNa3Iz2QRykFj+sl9IcbERBHr5nH87FRgywM+He3NxoF5WazHfR8FsmVeWxw==}
@@ -7567,6 +7579,17 @@ snapshots:
       '@smithy/util-waiter': 4.5.16
       tslib: 2.8.1
 
+  '@aws-sdk/client-geo-routes@3.1101.0':
+    dependencies:
+      '@aws-sdk/core': 3.977.4
+      '@aws-sdk/credential-provider-node': 3.972.76
+      '@aws-sdk/types': 3.974.2
+      '@smithy/core': 3.31.1
+      '@smithy/fetch-http-handler': 5.6.13
+      '@smithy/node-http-handler': 4.9.13
+      '@smithy/types': 4.16.1
+      tslib: 2.8.1
+
   '@aws-sdk/client-lambda@3.984.0':
     dependencies:
       '@aws-crypto/sha256-browser': 5.2.0
@@ -7612,17 +7635,6 @@ snapshots:
       '@smithy/util-stream': 4.7.16
       '@smithy/util-utf8': 4.4.16
       '@smithy/util-waiter': 4.5.16
-      tslib: 2.8.1
-
-  '@aws-sdk/client-geo-routes@3.1101.0':
-    dependencies:
-      '@aws-sdk/core': 3.977.4
-      '@aws-sdk/credential-provider-node': 3.972.76
-      '@aws-sdk/types': 3.974.2
-      '@smithy/core': 3.31.1
-      '@smithy/fetch-http-handler': 5.6.13
-      '@smithy/node-http-handler': 4.9.13
-      '@smithy/types': 4.16.1
       tslib: 2.8.1
 
   '@aws-sdk/client-s3@3.1101.0':
@@ -9170,12 +9182,13 @@ snapshots:
     dependencies:
       '@munaxa/crypto': 2.4.1
 
-  '@munaxa/platform@1.8.0(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)':
+  '@munaxa/platform@1.11.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)':
     dependencies:
       '@dnd-kit/core': 6.3.1(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
       '@dnd-kit/modifiers': 9.0.0(@dnd-kit/core@6.3.1(react-dom@19.0.0(react@19.0.0))(react@19.0.0))(react@19.0.0)
       '@dnd-kit/sortable': 10.0.0(@dnd-kit/core@6.3.1(react-dom@19.0.0(react@19.0.0))(react@19.0.0))(react@19.0.0)
       '@dnd-kit/utilities': 3.2.2(react@19.0.0)
+      '@number-flow/react': 0.6.2(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
       '@radix-ui/react-accordion': 1.2.20(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
       '@radix-ui/react-avatar': 1.2.6(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
       '@radix-ui/react-collapsible': 1.1.20(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
@@ -9197,7 +9210,7 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
 
-  '@munaxa/platform@1.9.0(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)':
+  '@munaxa/platform@1.8.0(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)':
     dependencies:
       '@dnd-kit/core': 6.3.1(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
       '@dnd-kit/modifiers': 9.0.0(@dnd-kit/core@6.3.1(react-dom@19.0.0(react@19.0.0))(react@19.0.0))(react@19.0.0)
@@ -9226,7 +9239,8 @@ snapshots:
 
   '@munaxa/theme@1.1.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)':
     dependencies:
-      '@munaxa/platform': 1.9.0(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
+      '@munaxa/platform': 1.11.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
+    optionalDependencies:
       react: 19.0.0
       react-dom: 19.0.0(react@19.0.0)
     transitivePeerDependencies:
@@ -9235,7 +9249,8 @@ snapshots:
 
   '@munaxa/tokens@1.1.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)':
     dependencies:
-      '@munaxa/platform': 1.9.0(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
+      '@munaxa/platform': 1.11.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
+    optionalDependencies:
       react: 19.0.0
       react-dom: 19.0.0(react@19.0.0)
     transitivePeerDependencies:
@@ -9246,7 +9261,8 @@ snapshots:
 
   '@munaxa/ui@1.1.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)':
     dependencies:
-      '@munaxa/platform': 1.9.0(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
+      '@munaxa/platform': 1.11.1(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.0.0(react@19.0.0))(react@19.0.0)
+    optionalDependencies:
       react: 19.0.0
       react-dom: 19.0.0(react@19.0.0)
     transitivePeerDependencies:
