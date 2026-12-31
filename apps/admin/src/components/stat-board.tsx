@@ -4,12 +4,14 @@ import type { Route } from 'next';
 import { Children, type ReactNode } from 'react';
 import Link from 'next/link';
 import { cn } from '@munaxa/ui';
+import { rollable } from '@/components/flow-number';
 
 /**
  * School's number cards (owner, 21 Dec 2026: "redesign the School cards as we did in Work, to not
  * be as AI created"; picked the big card with very light teal, shadowed cards). One colour only:
  * one big dark teal card for the figure that needs doing, and light teal shadowed cards with a
- * thin bar for the rest. Every figure is the caller's; nothing is worked out here.
+ * thin bar for the rest. Every figure is the caller's; nothing is worked out here. A number, a
+ * percentage or a JOD amount rolls into place (`rollable`); other text shows as it is.
  */
 
 /** One light teal card: label (and a short second line) on one side, the figure on the other. */
@@ -60,7 +62,7 @@ export function StatCard({
             tone === 'danger' && 'text-destructive-strong',
           )}
         >
-          {value}
+          {rollable(value)}
         </span>
       )}
     </div>
@@ -94,7 +96,7 @@ export function StatLead({
     >
       <div className="flex flex-col gap-2">
         <span className="font-display text-5xl leading-none font-semibold tabular-nums">
-          <bdi>{value}</bdi>
+          <bdi>{rollable(value)}</bdi>
         </span>
         <span className="text-xl font-semibold">{label}</span>
         {hint ? <span className="text-base text-white/80">{hint}</span> : null}

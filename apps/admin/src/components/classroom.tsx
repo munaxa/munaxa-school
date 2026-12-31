@@ -1,11 +1,11 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { CountUp } from '@munaxa/ui';
+import { FlowNumber } from '@/components/flow-number';
 import { StatCard } from '@/components/stat-board';
 
 /**
- * A number card for the class pages: label, big figure (counts up on first view, still under
+ * A number card for the class pages: label, big figure (rolls up on first view, still under
  * reduced motion) and a short hint. Same light teal card as everywhere (see `StatCard`).
  */
 export function StatTile({
@@ -32,7 +32,7 @@ export function StatTile({
         value === null ? (
           <span className="text-muted-foreground text-sm font-normal">{empty}</span>
         ) : (
-          <CountUp value={value} decimals={decimals} {...(suffix ? { suffix } : {})} />
+          <FlowNumber value={value} decimals={decimals} {...(suffix ? { suffix } : {})} />
         )
       }
     />
