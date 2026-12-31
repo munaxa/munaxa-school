@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { FlowNumber } from '@/components/flow-number';
+import { CountUp } from '@munaxa/ui';
 import { StatCard } from '@/components/stat-board';
 
 /**
@@ -32,7 +32,7 @@ export function StatTile({
         value === null ? (
           <span className="text-muted-foreground text-sm font-normal">{empty}</span>
         ) : (
-          <FlowNumber value={value} decimals={decimals} {...(suffix ? { suffix } : {})} />
+          <CountUp value={value} decimals={decimals} {...(suffix ? { suffix } : {})} />
         )
       }
     />
